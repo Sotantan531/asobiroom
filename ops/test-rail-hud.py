@@ -75,12 +75,19 @@ async () => {
   ctx.drawImage(sprite,0,0,200,1200)
   const ink = [0,1,2,3,4].map(row=>{
     const pixels=ctx.getImageData(0,row*240,200,240).data
-    let first=200, last=0
+    let first=200, last=0, green=0, yellow=0, white=0, navy=0
     for(let p=0;p<pixels.length;p+=4) if(pixels[p+3]>=128) {
       const x=(p/4)%200
+      const y=Math.floor(p/800)
+      const r=pixels[p],g=pixels[p+1],b=pixels[p+2]
+      if (y<100 && g>150 && g-r>55 && b<130) green++
+      if (y>140 && r>210 && g>219 && b<120) yellow++
+      if (r>235 && g>235 && b>235) white++
+      if (r<60 && g<70 && b>70) navy++
       first=Math.min(x,first)
       last=Math.max(x+1,last)
     }
+    check(green>2200 && yellow>2500 && white>800 && navy>3700,'count palette '+(row+1))
     return [first/200,last/200]
   })
   const tally = document.querySelector('#progress')
@@ -158,14 +165,14 @@ async () => {
     if (!practice) check(early.width<late.width*.5 && early.left>late.left, 'perspective expansion')
     check(left.disabled && left.style.opacity==='1' && timer.hidden, 'settled before countdown')
     for (let i=0; i<5; i++) {
-      for (const fraction of [0,.07,.25,.5,.75,.87,.95,.999]) {
+      for (const fraction of [0,.025,.07,.25,.5,.75,.85,.91,.95,.98,.999]) {
         display({phase:'ANSWERING',age:(i+fraction)*1.5,remain:(5-i-fraction)*1.5})
         check(!timer.hidden && timer.textContent===String(5-i), 'timer '+i)
         check(timer.style.backgroundPositionY===(4-i)*25+'%', 'digit '+i)
         const digit = bounds('#timer')
         const scale = digit.height / timer.offsetHeight
         const opacity = Number(timer.style.opacity)
-        if (s.reduced || (fraction>=.25 && fraction<=.75)) {
+        if (s.reduced || (fraction>=.07 && fraction<=.85)) {
           const [lo,hi]=ink[4-i]
           const a=bounds('#left'), b=bounds('#right')
           const overlaps=[a.right-(digit.left+lo*digit.width),digit.left+hi*digit.width-b.left]
@@ -174,12 +181,13 @@ async () => {
           for (const [x,id] of [[a.right-1,'left'],[b.left+1,'right']])
             check(document.elementFromPoint(x,digit.top+digit.height/2)?.closest('button')?.id===id,
                   'digit passes input through to '+id)
-          check(Math.abs(scale-1)<.055 && opacity===1,'settled digit')
-        } else if (!fraction) check(scale<.22 && opacity===0, 'enters from the distance')
-        else if (fraction===.07) check(scale>.5 && scale<.8 && opacity>.45 && opacity<.55,'soft approach')
-        else if (fraction===.87) check(scale>1.12 && opacity>.38 && opacity<.65,'forward drift')
-        else if (fraction===.95) check(scale>1.42 && opacity<.15,'expanding fade')
-        else if (fraction===.999) check(scale>1.75 && opacity<.001,'no flash at the boundary')
+          check(Math.abs(scale-1)<.012 && opacity===1,'settled digit')
+          check(Math.abs(digit.height/a.height-.5)<.02,'count size follows cards')
+        } else if (!fraction) check(scale<.45 && opacity===0, 'enters from the distance')
+        else if (fraction===.025) check(scale>.8 && scale<.9 && opacity>.45 && opacity<.55,'soft approach')
+        else if (fraction===.91) check(scale>1.12 && opacity>.45 && opacity<.6,'forward drift')
+        else if (fraction===.95) check(scale>1.22 && opacity<.15,'expanding fade')
+        else if (fraction>=.98) check(scale>1.29 && opacity===0,'clear frame at the boundary')
       }
     }
     const visible = () => [...document.querySelectorAll('#game > :not([hidden])')].map(e=>e.id)
@@ -268,7 +276,7 @@ async () => {
       const exit = document.querySelector('#countExit')
       check(!exit.hidden && exit.textContent==='5', 'exit keeps the chosen instant')
       display({age:.09})
-      check(Number(exit.style.opacity)===.5 && bounds('#countExit').height>exit.offsetHeight*1.2, 'fade on choice')
+      check(Number(exit.style.opacity)===.5 && bounds('#countExit').height>exit.offsetHeight*1.13, 'fade on choice')
       display({age:.18})
       check(exit.hidden,'exit removed')
     }

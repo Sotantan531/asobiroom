@@ -62,8 +62,8 @@ start = '''async () => {
     }
     if(window.eventsPlayed) eventsPlayed.push({when,offset,speed:this.playbackRate.value,loop:this.loop,duration:this.buffer?.duration})
     if(this.buffer?.numberOfChannels===1 && this.buffer.sampleRate===24000 &&
-       [12480,12000].includes(this.buffer.length)) {
-      const shot={when,offset,duration,kind:this.buffer.length===12480?'chime':'buzz'}
+       [15360,12000].includes(this.buffer.length)) {
+      const shot={when,offset,duration,kind:this.buffer.length===15360?'chime':'buzz',buffer:this.buffer}
       countShots.push(shot)
       shots.set(this,shot)
     }
@@ -239,7 +239,7 @@ late_score = '''async () => {
     if(drums.length!==Number(mode==='leave'||mode==='join'))
       throw Error('Unexpected late drum count '+mode)
     if(mode==='join' && (drums[0].offset<1 || drums[0].when!==now ||
-        Math.abs(now-drums[0].offset+3.36-stop)>1/32000))
+        Math.abs(now-drums[0].offset+3.245-stop)>1/32000))
       throw Error('Late roll played from the beginning')
     if(mode==='leave' ? !(cue.end<=now+.041) : cue.end!==stop)
       throw Error('Score stopped at the wrong time '+mode)
@@ -382,13 +382,35 @@ mix = '''async ({mode,route}) => {
   // the exact digit boundary and check that locking cancels future tones.
   const prompts=timeline.filter(x=>x.phase==='ANSWERING')
   if(countShots.length!==prompts.length*8) throw Error('Extra or missing countdown sound '+countShots.length)
+  if(mode==='timeout') {
+    // Measure the third partial of each electronic pip in the real buffer.
+    // The delayed reflections must be much quieter than the second pip.
+    const b=countShots[0].buffer
+    const samples=b.getChannelData(0)
+    function level(ms,hz) {
+      const start=Math.round(ms*b.sampleRate/1000)
+      const span=Math.round(.038*b.sampleRate)
+      let x=0,y=0
+      for(let i=0;i<span;i++) {
+        const phase=2*Math.PI*hz*i/b.sampleRate
+        x+=samples[start+i]*Math.cos(phase)
+        y+=samples[start+i]*Math.sin(phase)
+      }
+      return 2*Math.hypot(x,y)/span
+    }
+    if(level(15,2364)<.08 || level(15,1737)>.01 ||
+       level(95,1737)<.08 || level(95,2364)>.03 ||
+       level(258,1737)<.02 || level(258,1737)>.055 ||
+       level(420,1737)>.025 || level(580,1737)>.008)
+      throw Error('Countdown attack, reply or reflection changed')
+  }
   for (const [i,request] of prompts.entries()) {
     const lock=timeline.find(x=>x.phase==='ANSWER_LOCKED' && x.time>request.time)
     for(const [n,at] of [0,1.5,3,4.5,6,7.5,8.5,9.5].entries()) {
       const cue=countShots[8*i+n]
       const expected=request.onset+at
       if(cue.kind!==(n<5?'chime':'buzz') || Math.abs(cue.when-cue.offset-expected)>1/rate ||
-          Math.abs(cue.duration+cue.offset-(n<5 ? .52 : .5))>1/rate)
+          Math.abs(cue.duration+cue.offset-(n<5 ? .64 : .5))>1/rate)
         throw Error('Off-beat cue '+JSON.stringify({cue,expected,mode}))
       if(lock && cue.when>=lock.time && cue.end!==lock.time)
         throw Error('Cue not canceled at lock '+JSON.stringify({cue,lock,mode}))
@@ -414,10 +436,10 @@ mix = '''async ({mode,route}) => {
     const gap=hold && verdict-end
     if(hold) {
       const roll=rollShots[i]
-      const beat=(end-when-.022-.335)/.375
-      if(!(gap>=.249 && gap<=.626) || Math.abs(beat-Math.round(beat))>.00001)
-        throw Error('Missed last beat or no breathing room '+JSON.stringify({part,when,end,gap,mode}))
-      if(!roll || roll.offset!==0 || roll.end!==end || Math.abs(end-roll.when-3.36)>1/rate)
+      const pulse=(end-when-.022-.22)/.1875
+      if(!(gap>=.159 && gap<=.348) || Math.abs(pulse-Math.round(pulse))>.00001)
+        throw Error('Missed last pulse or no breathing room '+JSON.stringify({part,when,end,gap,mode}))
+      if(!roll || roll.offset!==0 || roll.end!==end || Math.abs(end-roll.when-3.245)>1/rate)
         throw Error('Drums out of sync '+JSON.stringify({part,when,end,roll,mode}))
     }
     return {part,when,offset,end,gap}
@@ -441,7 +463,7 @@ mix = '''async ({mode,route}) => {
   if(mode==='music-only'){
     const {when,end}=score[0]
     const wrong=timeline.find(p=>p.phase==='WRONG').onset
-    if(peak(when+.05,end-.4)<.07 || peak(end-.31,end-.21)<.035 || peak(end+.012,wrong+.14)>.00001)
+    if(peak(when+.05,end-.4)<.07 || peak(end-.22,end-.12)<.035 || peak(end+.012,wrong+.14)>.00001)
       throw Error('Missing accent or BGM bleed at the verdict')
   }
   if(mode==='score'){
@@ -453,16 +475,29 @@ mix = '''async ({mode,route}) => {
       for(let i=Math.round(a*rate);i<Math.round(b*rate);i++) sum+=l[i]*l[i]+r[i]*r[i]
       return sum/(b-a)
     }
+    // A first difference weights higher frequencies. Normalize to the
+    // signal energy so simply fading the track can't pass this check.
+    function brightness(a,b) {
+      let sum=0
+      for(const c of [0,1]) {
+        const samples=output.getChannelData(c)
+        for(let i=Math.round(a*rate);i<Math.round(b*rate);i++)
+          sum+=(samples[i]-samples[i-1])**2
+      }
+      return sum/((b-a)*energy(a,b))
+    }
     for(const {part,when,end} of score){
       const stamp=timeline.find(p=>p.phase==='CORRECT' && p.stage===part)
-      if(!stamp || peak(when+.05,when+.9)<.04 || peak(end-.33,end-.16)<.018 ||
+      if(!stamp || peak(when+.05,when+.9)<.04 || peak(end-.22,end-.12)<.018 ||
           peak(end+.012,stamp.time-.002)>.00001 || peak(stamp.time,stamp.time+.6)<.04)
         throw Error('Missing phrase, accent, silence or restart '+JSON.stringify({part,when,end,stamp}))
-      const hit=end-.335
+      const hit=end-.22
       const opening=energy(hit-3,hit-1.5)
       const finish=energy(hit-.75,hit+.125)
       if(!(finish>opening*1.6 && energy(hit,hit+.125)>opening*1.6))
         throw Error('Weak crescendo or accent '+JSON.stringify({part,opening,finish}))
+      if(!(brightness(hit+.055,hit+.18)<.32*brightness(hit-.75,hit-.375)))
+        throw Error('Cymbal wash was not pulled back on the last hit of part '+part)
     }
   }
   for(const {phase,time,stage,onset} of timeline) {
@@ -567,12 +602,12 @@ mix = '''async ({mode,route}) => {
       !Number.isFinite(d.duration) || Math.abs(d.duration/d.speed-span)>1/rate)
       throw Error('Fall start or duration '+mode+' '+JSON.stringify({d,offset,at,span}))
     if ((mode==='loss'||mode==='underwater') && (offset===.04||offset===2.16)) {
-      const first=pitch(at+.22*span),last=pitch(at+.74*span)
-      // Both whistle takes were raised seven semitones. Factor out the
-      // playback rate for the different distances to the landing surface.
+      const first=pitch(at+.09*span),mid=pitch(at+.5*span),last=pitch(at+.74*span)
+      // Normalize for the different flight times. A high entry falls more
+      // than an octave before the broadband rush takes over near impact.
       const high=first/d.speed, low=last/d.speed
-      if (!(high>=950 && high<=1450 && low>=490 && low<=730 && last<=first*.72))
-        throw Error('Fall pitch or descent '+JSON.stringify({mode,at,first,last,speed:d.speed}))
+      if (!(high>=1500 && high<=1850 && low>=440 && low<=605 && last<mid && mid<first*.6))
+        throw Error('Fall pitch or descent '+JSON.stringify({mode,at,first,mid,last,speed:d.speed}))
     }
   }
   let water

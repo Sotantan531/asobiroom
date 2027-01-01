@@ -349,12 +349,14 @@ function drawTime(clock, remain, reduced, leave = 0) {
     clock.textContent = value
     clock.style.backgroundPositionY = (value - 1) * 25 + '%'
   }
-  // Drift forward on the beat. Let the face fade before it reaches the cards.
+  // Come into focus with the two pulses, hold still, then fly through.
+  // Leave a clear frame between digits, even at 30 fps.
   const age = value * tuning.beat - remain
-  const arrive = 1 - (1 - unit(age / 0.37)) ** 3
-  const fly = unit(1 - (tuning.beat - age) / 0.36)
-  const scale = 0.16 + 0.81 * arrive + 0.03 * smooth(age / 1.14) + 0.82 * fly ** 2 + 0.68 * leave
-  const opacity = smooth(age / 0.21) * (1 - smooth(fly)) ** 1.2 * (1 - smooth(leave))
+  const approach = (1 - unit(age / 0.105)) ** 3
+  const exit = unit((age - tuning.beat + 0.22) / 0.18)
+  const fly = exit + (1 - exit) * leave
+  const scale = 1 - 0.6 * approach + 0.31 * fly
+  const opacity = smooth(age / 0.075) * (1 - smooth(fly))
   clock.style.transform = reduced ? '' : 'scale(' + scale + ')'
   clock.style.opacity = reduced ? 1 : opacity
 }

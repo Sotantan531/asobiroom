@@ -3,20 +3,29 @@ import { buzzer, smooth, titleCue, tuning } from './ride.mjs'
 const rate = 24000
 const rand = () => Math.random() * 2 - 1
 
-// A two-note chime for each number, then three separate warning pulses.
+// Two short electronic pips. The upper partials carry the reply through
+// the moving wheels, even on speakers with very little bass.
 export function makeCountdown(ctx) {
-  const chime = ctx.createBuffer(1, Math.round(rate * 0.52), rate)
+  const chime = ctx.createBuffer(1, Math.round(rate * 0.64), rate)
   const buzz = ctx.createBuffer(1, Math.round(rate * buzzer.length), rate)
   const { sin, exp, PI } = Math
   const tau = 2 * PI
   const bell = chime.getChannelData(0)
-  for (const [delay, pitch, decay] of [[0, 1318, 0.085], [0.145, 988, 0.115]]) {
+  for (const [delay, hz, hold, body] of [[0, 788, 0.058, 1], [0.08, 579, 0.078, 0.66]]) {
     for (let i = Math.round(delay * rate); i < bell.length; i++) {
       const t = i / rate - delay
-      const p = tau * pitch * t
-      const env = smooth(t / 0.004) * exp(-t / decay) * smooth((chime.duration - i / rate) / 0.055)
-      bell[i] += 0.22 * env * (sin(p) + 0.14 * sin(2.004 * p) + 0.08 * sin(3.01 * p) * exp(-t * 28))
+      const phase = tau * (hz * t + 0.026 * (1 - exp(-t * 120)))
+      const env = smooth(t / 0.004) * exp(-Math.max(0, t - hold) / 0.026)
+      const tone = body * sin(phase) + 0.94 * sin(3 * phase) + 0.47 * sin(5 * phase) + 0.16 * sin(7 * phase)
+      bell[i] += 0.108 * env * tone
     }
+  }
+  // Bake the short reflections into the same cancellable sound. Locking
+  // a choice cuts the tail too, without affecting the cave ambience.
+  const delay = Math.round(rate * 0.158)
+  for (let i = delay; i < bell.length; i++) {
+    bell[i] += 0.44 * bell[i - delay]
+    bell[i] *= smooth((bell.length - 1 - i) / (0.072 * rate))
   }
   const horn = buzz.getChannelData(0)
   for (let i = 0; i < horn.length; i++) {

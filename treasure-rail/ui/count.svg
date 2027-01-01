@@ -1,32 +1,45 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 600" preserveAspectRatio="none">
   <defs>
-    <linearGradient id="face" x2="0" y2="1">
-      <stop stop-color="#09a9c9"/>
-      <stop offset=".14" stop-color="#41e9da"/>
-      <stop offset=".34" stop-color="#c0ff9e"/>
-      <stop offset=".46" stop-color="#fff96b"/>
-      <stop offset=".61" stop-color="#ffdf38"/>
-      <stop offset=".89" stop-color="#fffad8"/>
-      <stop offset="1" stop-color="#fff"/>
+    <!-- Each face has its own highlight, anchored to the top right of the numeral. -->
+    <linearGradient id="face" x2="0.08" y2="1">
+      <stop stop-color="#29b373"/>
+      <stop offset=".19" stop-color="#65c344"/>
+      <stop offset=".47" stop-color="#aedd28"/>
+      <stop offset=".76" stop-color="#e5f329"/>
+      <stop offset=".94" stop-color="#fff337"/>
+      <stop offset="1" stop-color="#ffe54c"/>
     </linearGradient>
-    <linearGradient id="rim" x2=".1" y2="1">
-      <stop stop-color="#2b6ddd"/>
-      <stop offset=".25" stop-color="#072daa"/>
-      <stop offset=".7" stop-color="#0a1d83"/>
-      <stop offset="1" stop-color="#2540cf"/>
+    <radialGradient id="shine" cx=".94" cy=".023" r=".33">
+      <stop stop-color="#ffffe7" stop-opacity=".95"/>
+      <stop offset=".34" stop-color="#fbffae" stop-opacity=".69"/>
+      <stop offset=".7" stop-color="#eafa94" stop-opacity=".23"/>
+      <stop offset="1" stop-color="#dff96c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bevel" x1=".18" x2=".46" y2="1">
+      <stop stop-color="#115736"/>
+      <stop offset=".33" stop-color="#619423"/>
+      <stop offset=".78" stop-color="#a09e0c"/>
+      <stop offset="1" stop-color="#fffda5"/>
     </linearGradient>
-    <g id="digits">
-      <path d="M14 31Q43 28 46 12H86V102H43V53L14 60Z"/>
-      <path transform="translate(0 120)" d="M13 45Q11 10 51 10C76 10 87 21 87 37Q87 53 69 65L46 79H88V102H12V91C12 64 56 52 56 37Q56 30 50 30Q43 30 43 45Z"/>
-      <path transform="translate(0 240)" d="M14 40Q14 10 51 10C73 10 86 19 86 35Q86 49 72 54Q89 59 89 76Q89 104 50 104Q12 104 11 71H42Q42 83 50 83Q58 83 58 74Q58 65 46 65H38V45H47Q56 45 56 37Q56 30 50 30Q43 30 43 40Z"/>
-      <path transform="translate(0 360)" fill-rule="evenodd" d="M10 61L44 12H81V61H90V83H81V102H51V83H10ZM36 61H52V37Z"/>
-      <path transform="translate(0 480)" d="M17 12H83V34H41L40 44Q48 39 59 39Q89 39 89 70Q89 104 50 104Q14 104 11 74H41Q42 83 50 83Q58 83 58 71Q58 59 50 59Q43 59 40 65L13 62Z"/>
+    <linearGradient id="rim" x1=".1" y1=".03" x2=".47" y2=".97">
+      <stop stop-color="#1f258a"/>
+      <stop offset=".36" stop-color="#141b61"/>
+      <stop offset=".72" stop-color="#22247a"/>
+      <stop offset="1" stop-color="#191361"/>
+    </linearGradient>
+    <g id="digits" fill-rule="evenodd">
+      <path d="M16 36Q42 29 49 11H84V108H49V55Q34 63 16 66Z"/>
+      <path transform="translate(0 120)" d="M10 42C13 19 28 11 51 11C77 11 90 22 90 41C90 56 82 64 65 76L56 82H90V108H10C10 91 18 78 35 65C51 53 60 47 60 40Q60 33 52 33Q43 33 42 46Z"/>
+      <path transform="translate(0 240)" d="M11 40C13 21 27 11 51 11C75 11 88 21 88 38Q88 50 78 56Q90 63 90 78C90 99 72 108 50 108Q14 108 10 77L41 74Q42 86 51 86Q59 86 59 77Q59 68 49 68H42L43 47Q58 49 58 40Q58 33 51 33Q43 33 42 44Z"/>
+      <path transform="translate(0 360)" d="M9 66L55 11H85V66H91V92H85V108H54V92H9ZM41 66H55V48Z"/>
+      <path transform="translate(0 480)" d="M22 11H86V37H46L45 44Q52 41 59 41C79 41 90 53 90 73C90 96 74 108 50 108Q16 108 10 79L41 76Q42 86 51 86Q60 86 60 74Q60 63 51 63Q45 63 41 68L13 64Z"/>
     </g>
   </defs>
-  <g stroke-linejoin="round" paint-order="stroke fill">
-    <use href="#digits" y="4" stroke="#061048" stroke-width="16"/>
-    <use href="#digits" stroke="url(#rim)" stroke-width="14"/>
-    <use href="#digits" y="1" stroke="#86b2eb" stroke-width="6"/>
-    <use href="#digits" fill="url(#face)" stroke="#fff" stroke-width="4"/>
+  <g stroke-linejoin="round">
+    <use href="#digits" y="1" fill="#101441" stroke="#101441" stroke-width="15"/>
+    <use href="#digits" fill="url(#rim)" stroke="url(#rim)" stroke-width="14"/>
+    <use href="#digits" stroke="#fff" stroke-width="6"/>
+    <use href="#digits" fill="url(#face)" stroke="url(#bevel)" stroke-width="2.6"/>
+    <use href="#digits" fill="url(#shine)"/>
   </g>
 </svg>

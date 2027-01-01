@@ -7,10 +7,11 @@ const beat = 60 / 160
 const partLength = 32 * beat
 const entrances = [48, 0, 12, 24, 36]
 const pickup = 0.04
-// The toms enter after 25 ms of preroll. Eight beats later the choked
-// cymbal lands with the last orchestral attack, regardless of answer time.
+// The toms enter after 25 ms of preroll. Close on an eighth-note pulse
+// so the last impact stays near the verdict for every answer time.
 const rollLead = 8 * beat + 0.025
-const release = 0.335
+const release = 0.22
+const breath = 0.16
 
 // Move the cut into the quiet interval just before each downbeat. At each
 // seam blend the last 20 ms with the pickup into *that* part, independent
@@ -71,23 +72,31 @@ function partFor({ phase, stage }) {
 }
 
 function closePhrase(cue, now, remaining) {
-  // Leave at least a quarter of a second clear *after* the release.
-  // Schedule both parts from the audio clock, even through a slow frame.
+  // Schedule the music and percussion together, even through a slow frame.
   const first = cue.start + pickup - 0.018
-  const latest = now + remaining - release - 0.25
-  const accent = first + Math.floor((latest - first) / beat) * beat
+  const latest = now + remaining - release - breath
+  const pulse = beat / 2
+  const accent = first + Math.floor((latest - first) / pulse) * pulse
   const gain = cue.envelope.gain
   // The bridge starts hushed, with room for the creaking boards. Raise
   // the quieter orchestra only in the last two bars of the crossing.
   const bridge = cue.part === 4
-  const peak = bridge ? 2.5 : 1.7
+  const peak = bridge ? 2.7 : 1.82
   cue.accent = accent
   cue.stop = accent + release
   gain.setValueAtTime(1, Math.max(now, accent - (bridge ? 8 : 10) * beat))
   if (accent - 4 * beat > now) gain.linearRampToValueAtTime(1.22, accent - 4 * beat)
-  gain.linearRampToValueAtTime(peak, accent)
-  gain.setValueAtTime(peak, accent + 0.09)
+  gain.linearRampToValueAtTime(peak * 0.9, accent - 0.09)
+  gain.linearRampToValueAtTime(peak, accent + 0.015)
+  gain.setValueAtTime(peak, accent + 0.085)
   gain.linearRampToValueAtTime(0, cue.stop)
+  // Pull back the snare and cymbal wash first. Leave the drum body in
+  // the foreground until its short release, with no filter tail in the gap.
+  const tone = cue.tone.frequency
+  tone.setValueAtTime(tone.value, Math.max(now, accent - 2 * beat))
+  tone.exponentialRampToValueAtTime(4700, accent - beat)
+  tone.exponentialRampToValueAtTime(960, accent)
+  tone.exponentialRampToValueAtTime(360, cue.stop)
   cue.source.stop(cue.stop)
 }
 
@@ -101,7 +110,7 @@ function addRoll(ctx, cue, buffer, now) {
   // roll in progress without moving the final hit or replaying the intro.
   level.gain.setValueAtTime(0, when)
   level.gain.linearRampToValueAtTime(cue.part === 4 ? 0.32 : 0.57, when + 0.02)
-  source.connect(level).connect(cue.envelope)
+  source.connect(level).connect(cue.tone)
   source.onended = () => {
     source.disconnect()
     level.disconnect()
@@ -139,20 +148,24 @@ export function scorePlayer(ctx, bus) {
       if (left !== null && left < 1) return
       const source = ctx.createBufferSource()
       const mix = ctx.createGain()
+      const tone = ctx.createBiquadFilter()
+      tone.frequency.value = ctx.sampleRate / 2
+      tone.Q.value = -3
       const envelope = ctx.createGain()
       source.buffer = buffer
       source.loop = true
       source.loopStart = entrances[part]
       source.loopEnd = source.loopStart + partLength
       mix.gain.value = 0
-      source.connect(mix).connect(envelope).connect(bus)
+      source.connect(mix).connect(tone).connect(envelope).connect(bus)
       source.onended = () => {
         source.disconnect()
         mix.disconnect()
+        tone.disconnect()
         envelope.disconnect()
       }
       source.start(now, source.loopStart)
-      cue = { part, source, mix, envelope, start: now, stop: Infinity }
+      cue = { part, source, mix, tone, envelope, start: now, stop: Infinity }
     }
     if (cue.stop <= now) return
     if (left !== null && cue.stop === Infinity) closePhrase(cue, now, left)

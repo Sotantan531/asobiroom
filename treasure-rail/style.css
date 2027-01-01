@@ -483,7 +483,8 @@ nav svg,
   /* Keep the photos prominent on a 4:3 display without crowding the
      pause button or the row of five marks on wider screens. */
   --panel: min(38cqw, max(32cqw, 51cqh), 55cqh);
-  --gap: min(16.6cqw, 25.4cqh);
+  /* Keep the gap, digits and the 3D parcels on the same scale as the cards. */
+  --gap: calc(var(--panel) * 0.32);
   --separation: calc((var(--panel) + var(--gap)) / 2);
 }
 #pause {
@@ -892,20 +893,19 @@ nav svg,
   place-items: center;
   /* Let the enamel edge just overlap the two studded frames. The digit
      ignores hits so both inner edges remain selectable. */
-  width: calc(var(--gap) * 1.28);
-  height: calc(var(--gap) * 1.44);
+  width: calc(var(--gap) * 1.32);
+  height: calc(var(--gap) * 1.58);
   /* The sprite already has a navy shadow. Composite it once instead of
      blurring the whole digit again at every scale. */
   will-change: transform, opacity;
   font:
     900 calc(var(--gap) * 1.52) / 1 Arial,
     sans-serif;
-  color: #ffdd78;
+  color: #e1f540;
   text-shadow:
-    0 0.05em 0.01em #4b1602,
-    0 0.09em 0.025em #1b0b08,
-    0 0.1em 0.13em #000;
-  -webkit-text-stroke: 0.056em #29150d;
+    0 0 0.046em white,
+    0 0.03em 0.033em #121550;
+  -webkit-text-stroke: 0.085em #1a1c6c;
   paint-order: stroke fill;
 }
 .count-digit.enamel-digit {
@@ -1069,7 +1069,6 @@ nav svg,
 @media (max-aspect-ratio: 11/10) {
   #game {
     --panel: 40.5cqw;
-    --gap: 17cqw;
     --row-top: 27%;
     --board: 96%;
     --tiles: clamp(21px, min(6.8vw, 4dvh), 55px);

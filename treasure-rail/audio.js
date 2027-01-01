@@ -50,6 +50,25 @@ const dropSounds = {
   floorHit: [6.32, 0.36],
 }
 
+// Shape only the two whistles. A fast attack at the lip gives way to a
+// steeper pitch dive as the ground comes up. Both ends of the recording
+// stay fixed, so the impact still lands on the exact contact sample.
+function shapeFall(buffer, [start, duration]) {
+  const head = Math.round(start * buffer.sampleRate)
+  const length = Math.round(duration * buffer.sampleRate)
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
+    const data = buffer.getChannelData(ch)
+    const take = data.slice(head, head + length)
+    for (let i = 0; i < length - 1; i++) {
+      const u = i / (length - 1)
+      const pos = i * (1 + 0.21 * (1 - u) * (0.55 + u))
+      const j = Math.floor(pos)
+      const whistle = mix(take[j], take[j + 1], pos - j)
+      data[head + i] = whistle * (1.13 - 0.38 * smooth((u - 0.42) / 0.58))
+    }
+  }
+}
+
 // Offsets inside the recordings, in seconds. Use the same AudioBuffer across
 // transitions. Keep one-shot effects off the looping portions of each recording.
 const loops = {
@@ -257,7 +276,10 @@ export function createAudio() {
       const buffer = await decoder.decodeAudioData(await res.arrayBuffer())
       if (signal.aborted) return
       if (key === 'expedition') prepareScore(buffer)
-      else blendLoops(key, buffer)
+      else if (key === 'descent') {
+        shapeFall(buffer, dropSounds.longFall)
+        shapeFall(buffer, dropSounds.shortFall)
+      } else blendLoops(key, buffer)
       tracks.set(key, buffer)
     } catch {
       // Optional recording failures cannot take down the mechanical or UI bus.
@@ -814,23 +836,26 @@ export function createAudio() {
     )
     const cadence = mix(0.32, 0.61 + v, smooth(speed / 19))
     layer('clatter', (0.08 + v * 0.15) * roll, cadence, mix(880 + 3030 * v, 490, water), 0.054)
-    const fall = airborne ? smooth((age - edge) / (contactTime(stage) - edge)) : 0
+    const fall = airborne ? (age - edge) / (contactTime(stage) - edge) : 0
+    // Air pressure grows with the square of free-fall speed. Cut the
+    // slipstream just before contact to leave the surface hit exposed.
     const gust = atSurface
       ? 0
       : airborne
-        ? (stage < 2 ? 0.15 + 0.35 * fall : 0.08 + 0.24 * fall) * smooth((contactTime(stage) - age) / 0.16)
+        ? (0.08 + 0.52 * fall * fall) * smooth((contactTime(stage) - age) / 0.14)
         : v * v * volume * 0.25 * (1 - water) + 0.022 * platform * swell + 0.043 * dive
     // Leave the pitch sweep audible on small speakers. Keep the original
     // wind bed if the optional recordings are unavailable.
-    const wind = airborne && tracks.get('descent') ? gust * 0.28 : gust
+    const wind = airborne && tracks.get('descent') ? gust * 0.36 : gust
+    const cutoff = airborne ? 660 + 1860 * fall * fall : 240 + 1050 * v
     const gusts = frame.ice && !airborne ? jungle * volume * (0.068 + 0.036 * Math.sin(frame.time * 1.6)) : 0
     const slipstream = v * draft
     layer(
       'wind',
       wind + gusts + slipstream * 0.17,
       1,
-      240 + 1050 * (airborne ? fall : v) + (430 + 1090 * v * v) * dive + 4100 * gusts + 1600 * slipstream,
-      intro ? 0.026 : 0.052,
+      cutoff + (430 + 1090 * v * v) * dive + 4100 * gusts + 1600 * slipstream,
+      intro || airborne ? 0.026 : 0.052,
     )
     if (intro || !last || last.stage !== stage || last.phase !== phase) {
       const echoLevel = (stage < 2 || stage === 4 || (stage === 3 && sprint)) && !hold ? 0.24 : 0.06
