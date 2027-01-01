@@ -11,7 +11,7 @@ export const cues = { chain: 0, board: 0.42, slam: 0.64, text: 0.82, choices: 2.
 export const finalCue = { land: 4.16, open: 4.47, reveal: 4.79, ready: 5.6 }
 const beat = 1.5
 // The five beats earn the speed bonus. Input stays open through the last buzz.
-export const buzzer = { starts: [0, 0.375, 0.75], length: 0.3 }
+export const buzzer = { starts: [0, 1, 2], length: 0.5 }
 export const countAt = (remaining) => Math.min(5, Math.max(0, Math.ceil(remaining / beat)))
 const seconds = (s) => Math.round(s * 1000) / 1000
 const rollIn = 1,

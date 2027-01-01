@@ -890,13 +890,15 @@ nav svg,
   pointer-events: none;
   display: grid;
   place-items: center;
-  width: calc(var(--gap) * 0.94);
-  height: calc(var(--gap) * 1.06);
+  /* Let the enamel edge just overlap the two studded frames. The digit
+     ignores hits so both inner edges remain selectable. */
+  width: calc(var(--gap) * 1.28);
+  height: calc(var(--gap) * 1.44);
   /* The sprite already has a navy shadow. Composite it once instead of
      blurring the whole digit again at every scale. */
   will-change: transform, opacity;
   font:
-    900 min(6vw, 11dvh) / 1 Arial,
+    900 calc(var(--gap) * 1.52) / 1 Arial,
     sans-serif;
   color: #ffdd78;
   text-shadow:
@@ -1091,9 +1093,6 @@ nav svg,
   }
   #question {
     font-size: min(55cqh, calc(78cqw / var(--length)));
-  }
-  .count-digit {
-    font-size: min(13vw, 7.6dvh);
   }
 }
 dialog {

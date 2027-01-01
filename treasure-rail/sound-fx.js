@@ -3,8 +3,7 @@ import { buzzer, smooth, titleCue, tuning } from './ride.mjs'
 const rate = 24000
 const rand = () => Math.random() * 2 - 1
 
-// Short dry cues, with soft edges so even the low buzzer cuts cleanly
-// between pulses. Keep enough midrange for a small phone speaker.
+// A two-note chime for each number, then three separate warning pulses.
 export function makeCountdown(ctx) {
   const chime = ctx.createBuffer(1, Math.round(rate * 0.52), rate)
   const buzz = ctx.createBuffer(1, Math.round(rate * buzzer.length), rate)
@@ -22,10 +21,14 @@ export function makeCountdown(ctx) {
   const horn = buzz.getChannelData(0)
   for (let i = 0; i < horn.length; i++) {
     const t = i / rate
-    const p = tau * 184 * t
-    const env = smooth(t / 0.006) * smooth((buzzer.length - t) / 0.027)
-    const reed = sin(p) + 0.46 * sin(3 * p) + 0.24 * sin(5 * p) + 0.14 * sin(7 * p)
-    horn[i] = 0.109 * env * (reed + 0.53 * sin(tau * 193 * t) + 0.25 * sin(2 * p))
+    // A sharp onset settles to two close, steady frequencies. Their beating
+    // gives the alarm a rough edge even on a small phone speaker.
+    const attack = 1.68 * (1 - exp(-t / 0.014))
+    const p = tau * (736 * t + attack)
+    const q = tau * (778 * t + attack)
+    const env = smooth(t / 0.005) * smooth((buzzer.length - t) / 0.027)
+    const alarm = sin(p) + 0.39 * sin(q) + 0.19 * sin(2 * p) + 0.26 * sin(3 * p) + 0.09 * sin(3 * q)
+    horn[i] = 0.122 * env * alarm
   }
   return { chime, buzz }
 }

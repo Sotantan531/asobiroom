@@ -16,7 +16,7 @@
       <stop offset="1" stop-color="#2540cf"/>
     </linearGradient>
     <g id="digits">
-      <path d="M21 31Q45 28 47 12H73V102H40V53L21 59Z"/>
+      <path d="M14 31Q43 28 46 12H86V102H43V53L14 60Z"/>
       <path transform="translate(0 120)" d="M13 45Q11 10 51 10C76 10 87 21 87 37Q87 53 69 65L46 79H88V102H12V91C12 64 56 52 56 37Q56 30 50 30Q43 30 43 45Z"/>
       <path transform="translate(0 240)" d="M14 40Q14 10 51 10C73 10 86 19 86 35Q86 49 72 54Q89 59 89 76Q89 104 50 104Q12 104 11 71H42Q42 83 50 83Q58 83 58 74Q58 65 46 65H38V45H47Q56 45 56 37Q56 30 50 30Q43 30 43 40Z"/>
       <path transform="translate(0 360)" fill-rule="evenodd" d="M10 61L44 12H81V61H90V83H81V102H51V83H10ZM36 61H52V37Z"/>

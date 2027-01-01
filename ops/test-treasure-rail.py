@@ -192,7 +192,7 @@ with sync_playwright() as p:
         assert state()['phase']=='QUESTION_INTRO' and state()['side']==0
         s = step(1,'ANSWERING')
         assert s['stage']==stage and s['practice']==practice, s
-        assert s['until']==8550 and s['skippedDistance']==0,s
+        assert s['until']==10000 and s['skippedDistance']==0,s
         assert pg.locator('#timer').is_visible() and pg.locator('#timer').inner_text()=='5'
         check_straight(s)
         return s
@@ -201,7 +201,13 @@ with sync_playwright() as p:
         before = state()
         assert before['phase']=='ANSWERING' and before['side']==0 and before['until']>0,before
         panel = pg.locator('#right' if side==1 else '#left')
-        if method=='tap':
+        if method=='rim':
+            assert pg.locator('#timer').is_visible() and pg.locator('#timer').inner_text()=='5'
+            # Hit the silver rim through the enlarged numeral.
+            box = panel.bounding_box()
+            x = box['x'] + (2 if side==1 else box['width']-2)
+            pg.touchscreen.tap(x,box['y']+box['height']*.5)
+        elif method=='tap':
             panel.tap()
         elif method=='swipe':
             swipe(side)
@@ -240,16 +246,16 @@ with sync_playwright() as p:
         if selected:
             locked = s
         else:
-            assert s['phase']=='ANSWERING' and s['until']==8550,s
+            assert s['phase']=='ANSWERING' and s['until']==10000,s
             check_straight(step(7499,'ANSWERING'))
             assert pg.locator('#timer').inner_text()=='1'
-            for delta in (1,374,1,374,1,299):
+            for delta in (1,500,499,1,500,499,1,499):
                 current=step(delta,'ANSWERING')
                 check_straight(current)
                 assert current['remaining']==0 and current['side']==0
                 assert pg.locator('#timer').is_hidden() and pg.locator('#reveal').is_hidden()
                 assert pg.locator('#countExit').is_hidden()
-                assert abs(current['buzzerAge']-(1050-current['until'])/1000)<1e-6
+                assert abs(current['buzzerAge']-(2500-current['until'])/1000)<1e-6
                 assert pg.locator('#left').is_enabled() and pg.locator('#right').is_enabled()
             assert current['until']==1
             locked = step(1,'ANSWER_LOCKED')
@@ -257,8 +263,8 @@ with sync_playwright() as p:
             # No input keeps the short timeout animation. Skip the remaining
             # 2.95 seconds of straight track to meet the same junction.
             assert abs(locked['skippedDistance']-2.95*PACE)<1e-6,locked
-            assert abs(locked['d']-s['d']-(8.55+2.95)*PACE)<1e-6,locked
-            print('No choice at 8549 ms, timeout after three buzzes at 8550 ms',flush=True)
+            assert abs(locked['d']-s['d']-(10+2.95)*PACE)<1e-6,locked
+            print('No choice at 9999 ms, timeout after three buzzes at 10000 ms',flush=True)
         assert locked['phase']=='ANSWER_LOCKED' and locked['age']==0,locked
         assert locked['routes'][stage]==selected and locked['score']==s['score'],locked
         # Attempts to switch during the lock cannot affect score or UI.
@@ -615,13 +621,14 @@ with sync_playwright() as p:
             assert state()['until']==1
             pg.keyboard.press('Enter')
             assert state()['phase']=='ANSWERING'
-        choose(start['right'],['arrow','tap','swipe','screen','click'][i])
+        choose(start['right'],['arrow','rim','swipe','screen','click'][i])
         reveal(i,True)
         print('Stage',i+1,state()['stats'],flush=True)
 
     finished = state()
-    # One answer with 1 ms left, then four with 7060 ms left. Neither the
-    # attempted changes nor the time spent paused may alter the bonus.
+    # First answer 1 ms before timeout. The next four have 7060 ms on the
+    # countdown, plus 2500 ms of warnings that never earn a time bonus.
+    # Attempts to switch answers and time spent paused must not affect it.
     assert finished['score']==1000+4*1941,finished
     assert pg.locator('#log article').count()==5
     assert '完全クリア' in pg.locator('#result h2').inner_text()

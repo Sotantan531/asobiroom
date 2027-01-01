@@ -63,6 +63,26 @@ async () => {
     check(el.scrollWidth <= el.clientWidth+1, el.id + ' text overflow')
   }
   const timer = document.querySelector('#timer')
+  // The SVG has transparent margins, especially on the narrow 1. Measure
+  // the ink of each numeral, not just the bounding box of its CSS layer.
+  const sprite = new Image()
+  sprite.src = './ui/count.svg'
+  await sprite.decode()
+  const sheet = document.createElement('canvas')
+  sheet.width=200
+  sheet.height=1200
+  const ctx=sheet.getContext('2d', {willReadFrequently:true})
+  ctx.drawImage(sprite,0,0,200,1200)
+  const ink = [0,1,2,3,4].map(row=>{
+    const pixels=ctx.getImageData(0,row*240,200,240).data
+    let first=200, last=0
+    for(let p=0;p<pixels.length;p+=4) if(pixels[p+3]>=128) {
+      const x=(p/4)%200
+      first=Math.min(x,first)
+      last=Math.max(x+1,last)
+    }
+    return [first/200,last/200]
+  })
   const tally = document.querySelector('#progress')
   const tallyDone = () => [...tally.querySelectorAll('.done')].map(el=>+el.textContent)
   check(!document.querySelector('#intro'), 'unexpected stage banner')
@@ -146,8 +166,14 @@ async () => {
         const scale = digit.height / timer.offsetHeight
         const opacity = Number(timer.style.opacity)
         if (s.reduced || (fraction>=.25 && fraction<=.75)) {
-          check(bounds('#left').right <= digit.left && digit.right <= bounds('#right').left,
-                'readable digit clear of both photos')
+          const [lo,hi]=ink[4-i]
+          const a=bounds('#left'), b=bounds('#right')
+          const overlaps=[a.right-(digit.left+lo*digit.width),digit.left+hi*digit.width-b.left]
+          check(overlaps.every(v=>v>a.width*.01 && v<a.width*.06) &&
+                Math.abs(overlaps[0]-overlaps[1])<1, 'symmetric edge overlap '+(5-i))
+          for (const [x,id] of [[a.right-1,'left'],[b.left+1,'right']])
+            check(document.elementFromPoint(x,digit.top+digit.height/2)?.closest('button')?.id===id,
+                  'digit passes input through to '+id)
           check(Math.abs(scale-1)<.055 && opacity===1,'settled digit')
         } else if (!fraction) check(scale<.22 && opacity===0, 'enters from the distance')
         else if (fraction===.07) check(scale>.5 && scale<.8 && opacity>.45 && opacity<.55,'soft approach')
@@ -158,7 +184,7 @@ async () => {
     }
     const visible = () => [...document.querySelectorAll('#game > :not([hidden])')].map(e=>e.id)
     const withoutDigit = visible().filter(id=>id!=='timer')
-    for (const elapsed of [0,.374,.375,.749,.75,1.049]) {
+    for (const elapsed of [0,.499,.5,.999,1,1.499,1.5,1.999,2,2.499]) {
       display({age:7.5+elapsed,remain:0})
       check(timer.hidden && !controls.hidden && !left.disabled && !document.querySelector('#right').disabled,
             'answering during the buzzer')
@@ -190,11 +216,14 @@ async () => {
   check(upper.top>=0 && lower.bottom<=Math.min(panel.top,digit.top),'chain bounds')
   check((pause.bottom<=upper.top || pause.top>=upper.bottom) && pause.bottom<=lower.top,'pause over chain')
   boxes.forEach((a,i)=>boxes.forEach((b,j)=>{
+    if(j===3 && (i===1 || i===2)) return // digit and frame edges checked above
     if(i < j) check(a.right <= b.left || b.right <= a.left || a.bottom <= b.top ||
                     b.bottom <= a.top, [items[i],items[j]])
   }))
   const imgs = [...document.querySelectorAll('.face img')]
   const elements = [...document.querySelectorAll('#question,.face,.face b')]
+  display({age:1.13,remain:6.37})
+  const settled = bounds('#timer')
   for (const q of all) {
     display({q})
     if (q.images) await Promise.all(imgs.map(img => img.decode()))
@@ -208,6 +237,9 @@ async () => {
     check(imgs.every(img=>img.hidden===!q.images), q.id + ' images')
     check(buttons.every((el,i)=>el.getAttribute('aria-label')===q.options[i] &&
           el.querySelector('b').textContent===q.options[i]), q.id+' option text')
+    check(buttons[0].querySelector('b').getBoundingClientRect().right<=settled.left &&
+          buttons[1].querySelector('b').getBoundingClientRect().left>=settled.right,
+          q.id+' numeral covers answer text')
     if (!q.images) continue
     // Lose just one file. Both panels should stay readable, and the next
     // question must be able to show its own photos again.

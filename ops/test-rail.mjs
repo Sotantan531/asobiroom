@@ -439,14 +439,14 @@ test('both final containers open before five complete 1.5 second beats and three
         assert.equal(countAt(f.remaining), 5 - i)
       }
     }
-    for (const ms of [13900, 14275, 14650, 14949]) {
+    for (const ms of [13900, 14400, 14900, 15400, 15900, 16399]) {
       game.tick(ms)
       const f = game.frame(ms)
       assert.equal(f.phase, 'ANSWERING')
       assert.equal(countAt(f.remaining), 0)
       near(f.buzzerAge, (ms - 13900) / 1000)
     }
-    game.tick(14950)
+    game.tick(16400)
     assert.equal(game.phase, 'ANSWER_LOCKED')
     assert(!game.round.ok)
     assert.equal(game.round.side, 0)
@@ -540,7 +540,7 @@ for (const [mode, practice, duration] of [
   ['practice', true, 7500],
 ]) {
   const countEnd = start + duration
-  const end = countEnd + 1050
+  const end = countEnd + 2500
   function fresh(right = 1) {
     const ride = new Journey(undefined, (stage) => choose(bank[stage], [], () => (right === 1 ? 0.75 : 0.25)))
     ride.start(start - firstPromptMs, 0, practice)
@@ -614,9 +614,10 @@ for (const [mode, practice, duration] of [
   })
 
   test(`${mode}: all three warning sounds allow either answer without a time bonus`, () => {
-    assert.deepEqual(buzzer.starts, [0, 0.375, 0.75])
-    near(buzzer.starts.at(-1) + buzzer.length, 1.05)
-    for (const ms of [0, 374, 375, 749, 750, 1049]) {
+    assert.deepEqual(buzzer.starts, [0, 1, 2])
+    near(buzzer.length, 0.5)
+    near(tuning.grace, 2.5)
+    for (const ms of [0, 499, 500, 999, 1000, 1499, 1500, 1999, 2000, 2499]) {
       for (const side of [-1, 1]) {
         const ride = fresh(1)
         const time = countEnd + ms
@@ -708,7 +709,7 @@ for (const [mode, practice, duration] of [
 
   test(`${mode}: rail distance advances continuously for the full answering duration`, () => {
     for (const [stage, leg] of legs.entries()) {
-      const seconds = (duration + 1050) / 1000
+      const seconds = (duration + 2500) / 1000
       let previous = pose(stage, 'ANSWERING', 0, seconds)
       near(previous.d, leg.ask)
       for (let i = 1; i <= 100; i++) {
@@ -1236,7 +1237,7 @@ for (const side of [-1, 1]) {
         let t = 1,
           peak = 0
         for (const [phase, span] of [
-          ['ANSWERING', 8.55],
+          ['ANSWERING', 10],
           ['ANSWER_LOCKED', 4],
           ['SUSPENSE', l.hold],
           ['PLUNGE', tuning.plunge],
@@ -1291,7 +1292,7 @@ function checkStraight(first, last) {
 test('all five rides maintain 22.5 m/s from the countdown through the turn and the Q4 cliff', () => {
   for (const [stage, leg] of legs.entries()) {
     const phases = [
-      ['ANSWERING', 8.55],
+      ['ANSWERING', 10],
       ['ANSWER_LOCKED', 4],
       ['SUSPENSE', 6],
     ]
@@ -1334,7 +1335,7 @@ test('all four transfers hold the same speed and field of view through the next 
     const intervals = [
       ['RUNNING', 0.8],
       ['QUESTION_INTRO', boardTime(stage)],
-      ['ANSWERING', 8.55],
+      ['ANSWERING', 10],
       ['ANSWER_LOCKED', 4],
       ['SUSPENSE', 6],
     ]
@@ -2357,19 +2358,19 @@ test('wheel pairs deflect the camera on joints without changing speed, pitch lim
 })
 
 test('locking the answer preserves wheel phase at any time, including timeouts', () => {
-  for (const wait of [0, 1023, 2800, 4999, 7499, 7500, 7875, 8250, 8549, 8550]) {
+  for (const wait of [0, 1023, 2800, 4999, 7499, 7500, 8000, 8500, 9000, 9500, 9999, 10000]) {
     const j = new Journey(undefined, () => ({ right: 1 }))
     j.start(0, 1, true)
     j.tick(promptMs)
     const time = promptMs + wait
     const prev = j.frame(time)
-    if (wait === 8550) j.tick(time)
+    if (wait === 10000) j.tick(time)
     else assert(j.select(1, time))
     const locked = j.frame(time)
     assert.equal(locked.phase, 'ANSWER_LOCKED')
     near(prev.d - prev.cut, locked.d - locked.cut)
     near(suspension(prev, 0).pitch, suspension(locked, 0).pitch)
-    const end = time + 1000 * (wait === 8550 ? tuning.timeout : tuning.lock)
+    const end = time + 1000 * (wait === 10000 ? tuning.timeout : tuning.lock)
     j.tick(end)
     const after = j.frame(end)
     near(after.d - after.cut, prev.d + (pace * (end - time)) / 1000)
