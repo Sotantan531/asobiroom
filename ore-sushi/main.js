@@ -660,6 +660,12 @@ canvas.addEventListener('webglcontextlost', (e) => {
 canvas.addEventListener('webglcontextrestored', () => view.resize())
 export function ready() {
   home()
+  // Compile the coat, skinned paws and warning wave before the first input.
+  // This two-second pose uses a private simulation with no event handler,
+  // ticket or route draw. The title replaces it before the browser paints.
+  const preview = new Run(fish, undefined, 13)
+  for (let i = 0; i < 2 / STEP; i++) preview.step(0)
+  view.draw(preview, 0, 0)
   view.draw(run, 0, 0, true)
   requestAnimationFrame(frame)
 }

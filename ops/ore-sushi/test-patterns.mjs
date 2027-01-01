@@ -76,6 +76,18 @@ test('reserve room to turn from the first rail and keep old routes reproducible'
   }
 })
 
+test('the startup pose primes a visible cat and warning for every dish without a capture', () => {
+  for (let fish = 0; fish < dishes.length; fish++) {
+    const preview = new Run(fish, undefined, 13)
+    for (let i = 0; i < 2 / STEP; i++) preview.step(0)
+    const { current } = handCues(preview)
+    assert.equal(current?.move, 'cat')
+    assert(preview.eta(current) > 0 && preview.eta(current) < current.warning)
+    assert.equal(preview.caught, null)
+    assert.equal(preview.hits, 0)
+  }
+})
+
 test('stable difficulty budget, announced double taps, no overlapping seats or unannounced followups', () => {
   let minimum = Infinity,
     paired = Infinity,
