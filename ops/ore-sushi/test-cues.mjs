@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { Run, STEP, dishes } from '../../ore-sushi/rules.js'
+import { Run, STEP, dishes, nextSeed } from '../../ore-sushi/rules.js'
 import { handCues, dodgeDirection, prompt } from '../../ore-sushi/highlights.js'
 import { verify } from './ranks.mjs'
 
@@ -25,7 +25,7 @@ test('show only announced directions, group simultaneous hands and retain studen
 // next direction during a warning, but do not switch until it becomes the
 // active cue. Jump only after the "now" prompt. No inspection of future
 // events, no access to velocity or obstacles and no changes to run state.
-function drive(fish, rate, delay, laps, seed) {
+function drive(fish, rate, delay, laps, seed, readPreview = true) {
   const run = new Run(fish, undefined, seed)
   const interval = Math.round(1 / (rate * STEP))
   const reaction = Math.ceil(delay / 1000 / STEP)
@@ -38,10 +38,10 @@ function drive(fish, rate, delay, laps, seed) {
     jumped
   let shortest = Infinity,
     previews = 0
-  while (!run.caught) {
+  while (!run.caught && (readPreview || run.laps < laps)) {
     if (run.ticks % interval === 0) {
       const { current, next } = handCues(run)
-      if (next && !seen.has(next)) {
+      if (readPreview && next && !seen.has(next)) {
         previews++
         seen.set(next, run.ticks)
       }
@@ -73,6 +73,12 @@ function drive(fish, rate, delay, laps, seed) {
   }
   assert.equal(run.laps, laps, JSON.stringify({ fish, rate, delay, lap: run.laps }))
   assert.equal(run.hits, 0, JSON.stringify({ fish, rate, delay, bumps: run.hits }))
+  if (!readPreview) {
+    assert.equal(previews, 0)
+    assert.equal(run.avoids, 16)
+    assert.ok(shortest * STEP >= 0.74)
+    return
+  }
   assert.ok(previews > 10)
   assert.ok(shortest * STEP >= 0.98)
   const saved = verify(fish, run.ticks, inputs, run.score, seed)
@@ -110,6 +116,19 @@ test('follow only the HUD with 200 and 400 ms delays at three display cadences, 
     laps: results.reduce((s, r) => s + r.laps, 0),
     minCueMs: Math.min(...results.map((r) => r.minCueMs)),
   })
+})
+
+test('a first-time player can clear the opening using just the main banner, including the dog reversal', () => {
+  // A tight hand-to-dog sequence used to put the second dish in the
+  // player's path if they needed 400 ms to read the main arrow.
+  const tight = 3633419242
+  assert.notEqual(nextSeed(0, tight), tight)
+  const draws = [tight, ...Array.from({ length: 24 }, (_, i) => Math.imul(i + 1, 0x9e3779b9) >>> 0)]
+  for (const draw of draws) {
+    const seed = nextSeed(0, draw)
+    assert.equal(seed & 7, draw & 7)
+    for (let fish = 0; fish < dishes.length; fish++) drive(fish, 20, 450, 1, seed, false)
+  }
 })
 
 // Sweep all alignments of a simulated display with the physics clock. The

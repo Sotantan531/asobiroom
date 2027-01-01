@@ -57,6 +57,25 @@ test('retries change the first four directions without changing a live or saved 
   for (const seed of [0, -2, 0.2, 2 ** 32, NaN, undefined, true, '35']) assert(!validSeed(seed))
 })
 
+test('reserve room to turn from the first rail and keep old routes reproducible', () => {
+  const tight = 3633419242
+  const crowded = attacks(tight)
+  const chosen = nextSeed(0, tight)
+  assert.equal(crowded[1].move, 'dog')
+  assert.notEqual(chosen, tight)
+  assert.deepEqual(attacks(tight), crowded)
+  for (let i = 1; i <= 1024; i++) {
+    const draw = i <= 8 ? i : sample(i)
+    const seed = nextSeed(0, draw)
+    if (i <= 8) assert.equal(seed, i)
+    assert.equal(seed & 7, draw & 7)
+    const route = plan(0, 0, seed)
+    const first = route.find((e) => !e.plate)
+    const dish = route.find((e) => e.plate && e.d > first.contact)
+    if (dish.x * first.side < 0) assert(dish.d - first.contact >= 0.81)
+  }
+})
+
 test('stable difficulty budget, announced double taps, no overlapping seats or unannounced followups', () => {
   let minimum = Infinity,
     paired = Infinity,

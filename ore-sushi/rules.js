@@ -103,14 +103,27 @@ export const validSeed = (x) => Number.isInteger(x) && x > 0 && x <= 0xffffffff
 
 // Pick the whole route at start, including offline games. The low three bits
 // select the first four directions. A retry always gets a different phrase.
-export function nextSeed(previous = 0) {
-  let seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1
+export function nextSeed(previous = 0, draw = crypto.getRandomValues(new Uint32Array(1))[0]) {
+  let seed = draw || 1
   if (previous && (seed & 7) === (previous & 7)) {
     // Redistribute a repeat among all seven alternatives, even offline.
     const change = 1 + ((seed >>> 3) % 7)
     seed = (seed ^ change) >>> 0 || 8
   }
-  return seed
+  // An early reversal can bring a side dish too close to the rail the
+  // player just reached. Allow 450 ms to react to the *main* banner, a
+  // 20 Hz frame and the full steering arc from the rail (0.776 m at most).
+  // Select before issuing a ticket so previously issued routes still replay.
+  for (let i = 0; i < 8; i++) {
+    const events = plan(0, 0, seed)
+    const first = events.find((e) => !e.plate)
+    const dish = events.find((e) => e.plate && e.d > first.contact)
+    if (!dish || dish.x * first.side > 0 || dish.d - first.contact >= 0.81) return seed
+    // Change timing without re-weighting the eight initial directions.
+    seed = (seed + 0x9e3779b8) >>> 0 || 8
+  }
+  // Seeds 1..8 are tested clear for all six dishes, one per direction set.
+  return seed & 7 || 8
 }
 // Per-lap deterministic stream. Rendering, audio, and branching on a hit
 // must never consume randomness that the scorer or highlights would need.
