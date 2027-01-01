@@ -1,6 +1,17 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { lens, forest, shrine, mine, station, routeFrame, forkX, forkShortening } from './course.js'
-import { gate, legs, mouth, panelTime, pose, smooth, riverRail, tuning, waterDepth } from './ride.mjs'
+import {
+  gate,
+  legs,
+  mouth,
+  panelTime,
+  pose,
+  shaftLight,
+  smooth,
+  riverRail,
+  tuning,
+  waterDepth,
+} from './ride.mjs'
 import { trackKit } from './track.js'
 import { basins } from './basin.js'
 import { chasms } from './chasm.js'
@@ -143,6 +154,7 @@ export async function createView(canvas, manual) {
     uniforms.castle.value = f.ice && templeRun ? 1 : 0
     const cavern = f.cliff && f.stage < 2 ? smooth(f.age / 0.68) : 0
     uniforms.range.value = 43 + 9 * daylight + 26 * cavern
+    uniforms.shaft.value = d < 0 ? shaftLight(d) : 0
     // Aim the shadow down the length of track still visible from the
     // current sleeper. At the bottom of the ramp the tangent alone
     // points beneath the oncoming rails.

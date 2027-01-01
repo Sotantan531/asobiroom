@@ -21,6 +21,7 @@ import {
   mouth,
   smooth,
   startCue,
+  timberFrames,
   titleCue,
   tuning,
   valley,
@@ -729,6 +730,15 @@ export function createAudio() {
     const intro = phase === 'INTRO'
     const platform = title ? 1 : intro ? 1 - smooth((frame.d - mouth + 2) / 3.5) : 0
     const dive = intro ? smooth((frame.d - crest) / 18) * smooth((valley + 26 - frame.d) / 30) : 0
+    // Passing timbers squeeze the airstream. Modulate the running noise
+    // in metres: the pulses get closer and sharper as the wheels speed up.
+    let draft = 0
+    if (intro) {
+      for (const beam of timberFrames) {
+        const x = frame.d - beam
+        draft += smooth(1 - Math.abs(x) / (x < 0 ? 4.2 : 2.3))
+      }
+    }
     const launch = intro ? smooth(speed / 5) : 1
     // Crossfade at the actual mouth of the passage, including in practice.
     const rescue = phase === 'RESCUE'
@@ -773,7 +783,10 @@ export function createAudio() {
     score(frame, tracks.get('expedition'), intensity)
     const cave = env(0) * (1 - platform)
     const jungle = submerged ? 0 : env(2) + env(3)
-    layer('magma', (cave + env(1)) * (atSurface ? 0.28 : 0.105) * volume, mix(0.74, 0.89, env(0)), 1380, 0.14)
+    const heat = intro
+      ? 0.022 + 0.185 * smooth((frame.d - valley + 44) / 38) - 0.102 * smooth((frame.d - valley) / 29)
+      : 0.105
+    layer('magma', (cave + env(1)) * (atSurface ? 0.28 : heat) * volume, mix(0.74, 0.89, env(0)), 1380, 0.14)
     layer('river', frame.ice ? 0 : jungle * (atSurface ? 0.28 : 0.16) * volume, 1, 2490, 0.15)
     layer('birds', frame.ice || wrong ? 0 : jungle * 2.18 * volume, 1, 0, 0.15)
     layer('flames', (cave + (frame.ice ? 0 : env(4))) * 0.15 * volume, mix(0.92, 0.68, env(0)), 4300, 0.15)
@@ -808,7 +821,14 @@ export function createAudio() {
     // wind bed if the optional recordings are unavailable.
     const wind = airborne && tracks.get('descent') ? gust * 0.28 : gust
     const gusts = frame.ice && !airborne ? jungle * volume * (0.068 + 0.036 * Math.sin(frame.time * 1.6)) : 0
-    layer('wind', wind + gusts, 1, 240 + 1050 * (airborne ? fall : v) + 820 * dive + 4100 * gusts, 0.052)
+    const slipstream = v * draft
+    layer(
+      'wind',
+      wind + gusts + slipstream * 0.17,
+      1,
+      240 + 1050 * (airborne ? fall : v) + (430 + 1090 * v * v) * dive + 4100 * gusts + 1600 * slipstream,
+      intro ? 0.026 : 0.052,
+    )
     if (intro || !last || last.stage !== stage || last.phase !== phase) {
       const echoLevel = (stage < 2 || stage === 4 || (stage === 3 && sprint)) && !hold ? 0.24 : 0.06
       echoSend.gain.setTargetAtTime(mix(echoLevel + 0.13 * dive, 0.29, platform), ctx.currentTime, 0.071)

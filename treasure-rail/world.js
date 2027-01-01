@@ -4,13 +4,26 @@ import { Batch, seed } from './surface.js'
 import { boulder, garden, landmark, bores, blade, passage, canopy, overhang } from './landmarks.js'
 import { entrance } from './entrance.js'
 import { glacier, iceCliff } from './ice.js'
-import { cascade } from './chasm.js'
-import { legs, tuning, smooth, mix, mouth, crest, valley, lavaPits, cliffLip, pose } from './ride.mjs'
+import {
+  legs,
+  tuning,
+  smooth,
+  mix,
+  mouth,
+  crest,
+  valley,
+  timberFrames,
+  lavaPits,
+  cliffLip,
+  pose,
+} from './ride.mjs'
 const { sin, cos, PI } = Math
 const [, quarry, falls] = legs.map((l) => l.takeoff)
-// Open the tunnel around the steep middle section. World-vertical lava
-// streams and the horizontal braces below the ties give the drop a horizon.
-const shaft = (s) => smooth((s - crest - 9) / 19) * smooth((valley - s - 12) / 26)
+// Flare out the ceiling into a shaft. From the crest the rider can see
+// the river running across its floor, well below the rails.
+const shaft = (s) => smooth((s - crest - 9) / 21) * smooth((valley - s - 2) / 31)
+// The channel opens out into a pool under the last bend.
+const basin = (s) => smooth((s - valley + 43) / 24) * smooth((valley + 6 - s) / 20)
 // Cut into the cave beyond the last supporting sleepers only on a fall.
 // The near walls keep their ordinary shape right through the verdict.
 function ravine(s) {
@@ -40,8 +53,8 @@ function envelope(d) {
     tunnel,
     tropical,
     cliff: false,
-    base: base + widen + open * 2.21,
-    height: height + open * 2.48,
+    base: base + widen + open * 1.72 + 1.38 * basin(d),
+    height: height + open * 5.9,
     level,
   }
 }
@@ -78,6 +91,10 @@ function terrain(batch, s0, s1, rand, falling, ice) {
       if (pit.deep) section.level = pit.floor
     }
     const { tunnel, tropical, cliff, base, height, level } = section
+    // Eroded rock shelves pass above the rider at regular height
+    // intervals, making the gathering speed visible in the dark shaft.
+    const ledge = s < valley ? shaft(s) * (0.5 + 0.5 * cos((origin.y - 3.4) * 0.76)) ** 3 : 0
+    const roof = height - 3.6 * ledge
     // Follow both outer banks across a jungle switch. A wall following
     // just the ridden rail would run across the other track in plain sight.
     const fork = tropical && junctionAt(s)
@@ -93,13 +110,13 @@ function terrain(batch, s0, s1, rand, falling, ice) {
         sin(s * 0.49 + cos(i * 1.52 + sin(s * 0.83))) +
         0.42 * cos(i * 37 + s * 32) +
         0.3 * sin(s * 3.71 + i * 0.716)
-      const radius = base * (1 + 0.087 * noise)
+      const radius = (base - 1.12 * ledge) * (1 + 0.087 * noise)
       const x =
           radius *
           (Math.abs(a) > PI * 0.5
             ? Math.sign(a) * (1 + Math.max(0, -cos(a)) * (tunnel ? 4 * Math.min(1, 4 / base) : 0.2))
             : sin(a)),
-        y = Math.max(0, cos(a)) * (height + noise * 0.41) + Math.min(0, cos(a)) * (-level * 2.3 + 6)
+        y = Math.max(0, cos(a)) * (roof + noise * 0.41) + Math.min(0, cos(a)) * (-level * 2.3 + 6)
       const bank = cliff && cutBank(s, Math.sign(x), ice)
       const p = at(bank ? bank.bend + (x * (bank.width + 4.5)) / 17 : x, y)
       if (other && towardOther * x > 0) p.lerp(other.at(x, y), smooth((tuning.forkMouth + 20 - split) / 12))
@@ -113,6 +130,10 @@ function terrain(batch, s0, s1, rand, falling, ice) {
       // The drop crosses a shaft. Its floor is level and its lower
       // walls are plumb, while the upper arch bends with the tracks.
       if (s < valley && cos(a) < 0) {
+        // Taper back into the channel before reaching the lava. The
+        // normal tunnel's flared skirt would leave a gap from above.
+        const toeRadius = Math.min(5.4 + basin(s), radius + 0.37 * noise)
+        p.x = mix(x, Math.sign(x) * toeRadius, smooth((valley - s) / 16))
         p.z = origin.z
         p.y = origin.y + cos(a) * (origin.y + 13)
       }
@@ -140,14 +161,20 @@ function terrain(batch, s0, s1, rand, falling, ice) {
     if (prevLower !== lower) prevBed = null
     prevLower = lower
     const bed = pit?.deep ? null : []
+    // The river lies in the world XZ plane. Mapping the current by rail
+    // distance would squeeze the texture by a factor of five on the drop.
+    const fire = smooth((valley + 22 - s) / 15)
+    const z = fire ? -origin.z : s
     for (let j = 0; bed && j <= 14; j++) {
       const x = (j - 7) * (cliff ? 4 : Math.max(base / 5.2, tunnel ? 1.52 : 2.14))
       const y =
-        ice && tropical ? level : level + 0.11 * sin(1.83 * s + x * 0.8) + 0.046 * cos(4 * x - s * 0.38)
+        ice && tropical
+          ? level
+          : level + 1.62 * fire + 0.11 * sin(1.83 * z + x * 0.8) + 0.046 * cos(4 * x - z * 0.38)
       const i = batch.vertex(
         origin.y ? new T.Vector3(x, y, origin.z) : at(x, y),
         x * 0.14,
-        s * 0.122,
+        z * 0.122,
         tropical ? 6 : 5,
       )
       bed.push(i)
@@ -201,7 +228,12 @@ function terrain(batch, s0, s1, rand, falling, ice) {
           rand,
           dark ? 0.08 : 0.96,
         )
-        if (s > crest + 9 && !junctionAt(s, 0, 17)) {
+        if (s < valley) {
+          // Keep the rock embedded in the swept roof even on a
+          // near-vertical cross section.
+          const tip = at(k * rand() * 1.65, roof + 0.21)
+          boulder(batch, tip, 0.79 + rand() * 0.72, 1.7 + rand(), 0, rand, 0.45)
+        } else if (!junctionAt(s, 0, 17)) {
           const tip = at(k * rand() * 2.7, height - 0.61 + rand() * 0.67)
           boulder(batch, tip, 0.32 + rand() * 0.91, rand() * 1.4 + 1, 0, rand, dark ? 0.08 : 0.52)
           if (rand() > 0.54) boulder(batch, tip, 0.264, -0.65 - rand() * 0.62, 0, rand, 0.33)
@@ -254,46 +286,50 @@ function chunk(a, b, material, falling, ice) {
   terrain(batch, a, b, seed(79 + a), falling, ice)
   for (let s = a; s < b; s++) {
     if (ice && s > forest - 2) continue
-    if (s < crest + 3 || (falling && (overRiver(s) || ravine(s)))) continue
+    if (s < crest || (falling && (overRiver(s) || ravine(s)))) continue
     if (s < valley) {
-      // Spaced vertical trestles give the incline a gravity reference.
+      // In the steepest part, tie the rails into the rock with horizontal
+      // braces. Hanging trestles all the way to the floor here would read
+      // as a second set of parallel tracks when seen from above.
       const { at, origin } = station(s)
+      const distance = s - Math.ceil(crest)
+      if (timberFrames.includes(s)) landmark(batch, s, rand)
+      // Vary the banks in world space. At 79 degrees, a metre of rail
+      // advances just 19 cm along the river.
+      if (origin.y < 39 && (origin.y < 8 || distance % 3 === 0)) {
+        for (const k of [-1, 1]) {
+          const toe = new T.Vector3(k * (3.68 + 1.38 * basin(s) + 0.61 * rand()), -1.47, origin.z)
+          boulder(batch, toe, 0.82 + rand() * 0.58, 1.04 + rand() * 1.5, 0, rand, 1.28)
+        }
+      }
+      if (distance >= 15 && distance < 75) {
+        if (distance % 6 === 3) {
+          const deck = at(0, -0.68)
+          const width = envelope(s).base + 0.58
+          const beam = (x, y) => new T.Vector3(x, deck.y + y, deck.z)
+          batch.beam(beam(-width, 0), beam(width, 0), 0.32, 0.29, 1)
+          for (const k of [-1, 1]) {
+            batch.beam(beam(k * 1.49, 0), beam(k * width, -2.15), 0.22, 0.23, 1)
+            batch.beam(beam(k * 1.58, -0.2), beam(k * 1.58, 0.2), 0.41, 0.39, 3)
+          }
+        }
+        continue
+      }
       for (const k of [-1, 1]) {
         const post = at(k * 1.85)
         const foot = post.clone()
         foot.y = -3
-        if (s % 5 === 0) {
+        if (distance % 5 === 0 || distance === 14) {
           batch.beam(foot, post.clone().setY(origin.y + 1.25), 0.23, 0.25, 1, 0.84)
-          if (shaft(s) > 0.1) {
-            const next = station(s + 5).at(k * 1.85)
-            const lower = post.clone().setY(next.y - 0.45)
-            batch.beam(lower, next.clone().setY(lower.y), 0.18, 0.15, 1, 0.87)
-            batch.beam(
-              post.clone().setY(origin.y - 0.58),
-              next.clone().setY(lower.y - 0.86),
-              0.14,
-              0.13,
-              3,
-              0.9,
-            )
-          }
           for (const h of [0.05, 1.1])
             batch.beam(post.clone().setY(origin.y + h), post.clone().setY(origin.y + h + 0.12), 0.31, 0.31, 3)
           batch.beam(post.clone().setY(origin.y + 1.25), post.clone().setY(origin.y + 1.48), 0.16, 0.16, 11)
         }
         const end = station(s + 1).at(k * 1.85)
-        for (const h of [0.34, 0.92])
-          batch.beam(post.clone().setY(origin.y + h), end.clone().setY(end.y + h), 0.051, 0.051, 3, 1.35)
+        if (distance !== 14 && distance < 90)
+          for (const h of [0.34, 0.92])
+            batch.beam(post.clone().setY(origin.y + h), end.clone().setY(end.y + h), 0.051, 0.051, 3, 1.35)
       }
-      const distance = s - Math.ceil(crest)
-      if ([26, 46, 63, 81].includes(distance)) {
-        const side = distance === 26 || distance === 63 ? -1 : 1
-        const z = -origin.z
-        const width = 1.06 + rand() * 0.48
-        cascade(batch, rand, side * 4.83, z, -3, origin.y + 5.6, width, side)
-        cascade(batch, rand, side * 4.98, z + width * 1.13, -3, origin.y + 4.8, 0.24, side)
-      }
-      if (s % 13 === 0 && (shaft(s) < 0.4 || s % 26 === 0)) landmark(batch, s, rand)
       continue
     }
     const turn = junctionAt(s, 9, 18)

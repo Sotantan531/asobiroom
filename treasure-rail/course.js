@@ -95,11 +95,15 @@ export function junctionAt(s, margin = 0, trail = 0) {
 // Pitch is a function of distance along the rail. Round off the crest
 // and use a longer radius at the faster bottom of the drop. Integrating
 // the unit tangent preserves sleeper spacing and speed on the incline.
+const pullout = 36
 function descent(s) {
-  // The lip rolls over first, then the incline keeps steepening as the
-  // wheels accelerate. A long straight ramp would look flat from the cab.
-  const roll = 0.81 * smooth((s - crest) / 13) + 0.19 * smooth((s - crest - 8) / 38)
-  return ((chute.angle * PI) / 180) * roll * smooth((valley - s) / 44)
+  // Roll out of sight over the crest, then tighten into the shaft. Use
+  // nearly constant curvature at the foot, easing the load at both ends.
+  const x = s - crest
+  const roll = 0.8 * smooth(x / 17.2) + 0.2 * smooth((x - 11) / 25)
+  const a = clamp((valley - s) / pullout)
+  const bend = a < 0.2 ? 2.5 * a * a : a > 0.8 ? 0.8 - 2.5 * (1 - a) ** 2 : a - 0.1
+  return ((chute.angle * PI) / 180) * roll * (bend / 0.8)
 }
 const steps = Math.ceil((valley - crest) / 0.0625)
 const interval = (valley - crest) / steps
@@ -200,9 +204,14 @@ export function lens(cam) {
           ? Math.min(speed * 0.35 * smooth(turnDistance / (0.19 * tuning.turn)), leg.straight - d)
           : 0
         : Math.min(speed * 0.26, 7)
-    // Anticipate the crest, then follow the rail tangent into the runout.
+    // The eye follows the front axle over the lip. Near the bottom let
+    // the gaze trail the rising track, holding the river in sight.
+    const intro = phase === 'INTRO'
+    const diving = intro && !comfort && !reduced
+    const exit = smooth((d - valley + pullout + 5) / 9)
+    const ahead = intro ? mix(Math.min(lead, 1.8), diving ? -2.75 : 0, exit) : lead
     const track = rescue ? riverStation(d) : station(falling ? leg.takeoff : d)
-    const look = rescue || falling ? track : station(d + (d < valley ? Math.min(lead, 2.25) : lead))
+    const look = rescue || falling ? track : station(d + ahead)
     if (falling) {
       const hit =
         stage === 3 && frame.ice ? age + (phase === 'WRONG' ? tuning.plunge : 0) - tuning.riverContact : -1
@@ -211,7 +220,7 @@ export function lens(cam) {
     }
     const overPit = stage === 4 && (phase === 'CROSSING' || phase === 'ARRIVAL' || phase === 'WRONG')
     const watch = overPit ? smooth((d - leg.verdict) / 14) * (1 - smooth((d - leg.takeoff) / 13.5)) : 0
-    const overdrive = phase === 'INTRO' ? smooth((speed - tuning.rolling) / 17) : 0
+    const overdrive = intro ? smooth((speed - tuning.rolling) / 17) : 0
     const boost = 0.63 * clamp((speed - 11) / (tuning.rolling - 11)) + 0.37 * overdrive
     const bend = track.r.dot(look.f)
     frame.curve = clamp(Math.abs(bend) * 4)
@@ -230,7 +239,16 @@ export function lens(cam) {
     const recoil = sin(dtHit * 42) * Math.exp(-8.2 * dtHit)
     const slam = smooth(dtHit / 0.09) * (1 - smooth((dtHit - 0.09) / 0.31))
     const vibration = suspension(frame, onTurn ? lean : 0)
-    const camY = tuning.eye + vibration.heave * wheels + idle * 0.035 * sin(time * 0.8) - 0.245 * recoil
+    const load = diving ? smooth((d - valley + pullout) / 12) * smooth((valley - d + 2) / 14) : 0
+    const release = diving ? Math.max(0, age - chute.bottom) : 0
+    const rebound = 0.066 * sin(21 * release) * Math.exp(-7.4 * release)
+    const camY =
+      tuning.eye +
+      vibration.heave * wheels +
+      idle * 0.035 * sin(time * 0.8) -
+      0.245 * recoil -
+      0.155 * load +
+      rebound
     cam.position.copy(track.at(-bank * 0.78 + vibration.sway + idle * 0.053 * sin(time * 0.42), camY))
     if (impact) cam.position.y -= impact.drop
     if (rescue) {
@@ -245,16 +263,16 @@ export function lens(cam) {
       const aim = look.f.clone().lerp(track.f, 0.33)
       cam.lookAt(aim.add(cam.position))
     }
-    const dip = phase === 'INTRO' ? smooth((d - crest + 5) / 7) * (1 - smooth((d - valley + 11) / 24)) : 0
-    const lip =
-      phase === 'INTRO' && !comfort && !reduced
-        ? smooth((d - crest + 3) / 7) * smooth((crest + 12 - d) / 8)
-        : 0
+    const dip = intro ? smooth((d - crest + 1) / 17) * smooth((valley - d + 5) / 12) : 0
+    // The track disappears over the brow before our gaze catches up.
+    // Hold on the river through the shaft, then let the rails sweep up.
+    const lip = diving ? smooth((d - crest + 1) / 14) * smooth((valley - d - 32) / 26) : 0
     cam.rotateX(
       tuning.ridePitch * level -
         0.134 * watch * factor * (1 - (impact?.recover ?? 0)) -
-        0.112 * dip -
-        0.197 * lip +
+        0.167 * lip -
+        0.075 * load +
+        0.29 * rebound +
         0.019 * idle * sin(time * 0.41) +
         vibration.pitch * wheels +
         (impact?.pitch ?? 0),
@@ -284,9 +302,11 @@ export function lens(cam) {
       factor *
         (boost * (tuning.rush - tuning.cruise) +
           (phase === 'WRONG' && stage !== 3 ? impact.fall * 11 : 0) +
-          dip * 4 +
+          dip * 3 +
           overdrive * 6)
-    fov = damp(fov, target, 6.7)
+    // The launch is already eased in metres. Use that curve directly so
+    // a missed frame cannot delay the widening of the lens or the pull-out.
+    fov = intro ? target : damp(fov, target, 6.7)
     cam.fov = fov + clamp(1 - cam.aspect) * 19
     cam.updateProjectionMatrix()
     frame.boost = boost

@@ -4,7 +4,9 @@ export const zones = ['洞窟 1', '洞窟 2', '密林 1', '密林 2', '神殿']
 // camera recoil and the strike in the sound buffer meet on the same frame.
 export const titleCue = { appear: 0.16, hit: 0.9, settle: 1.7 }
 export const startCue = { lift: 0.68, clear: 1.1, snap: 1.2, roll: 1.4 }
-export const chute = { angle: 66, start: 3.25, peak: 7.2, bottom: 7.7, level: 9.1 }
+// The lip is reached after the dark approach. Run out under full power
+// for a moment so the change in pitch never feels like a brake.
+export const chute = { angle: 79, start: 3.6, peak: 7.075, bottom: 7.32, level: 9.1 }
 export const cues = { chain: 0, board: 0.42, slam: 0.64, text: 0.82, choices: 2.32 }
 // Q5 carries the answers in from the vanishing point. The lids (or snow)
 // must clear the lettering before any of the five beats is spent.
@@ -185,19 +187,19 @@ const launch = [
   [startCue.roll, 0],
   [2.12, 5.5],
   [2.6, 5.75],
-  [chute.start, 6.5],
+  [chute.start, 8.45],
 ]
 const lip = travel(launch, chute.start)
-// The shorter ~113 m grade uses the full downhill component of gravity.
-// Two eased ends leave 3.705 s of effective pull, keeping the exit speed.
-const ramp = 0.245
+// Model the steep shaft by its downhill gravity component with eased
+// transitions at both ends. The run to the bottom takes 3.72 seconds.
+const ramp = 0.23
 const pull = gravity * Math.sin((chute.angle * Math.PI) / 180)
 const duration = chute.peak - chute.start
 const peakSpeed = lip.speed + pull * (duration - ramp)
 const dropLength = (duration * (lip.speed + peakSpeed)) / 2
 const runoff = [
   [chute.peak, peakSpeed],
-  [chute.peak + 0.25, peakSpeed],
+  [chute.bottom + 0.22, peakSpeed],
   [chute.level, rolling],
   [t.intro, rolling],
 ]
@@ -219,8 +221,12 @@ export function departure(age) {
 const runAt = 5.4
 export const startLine = runAt - departure(t.intro).distance
 export const mouth = startLine + 3.4
-export const crest = mouth + 3.5
+export const crest = startLine + lip.distance
 export const valley = startLine + departure(chute.bottom).distance
+// These mine frames double as acoustic markers. Use the same integer
+// cross sections as the streamed cave so the air rush meets each beam.
+export const timberFrames = [0, 11, 23, 36, 49, 86].map((offset) => Math.ceil(crest) + offset)
+export const shaftLight = (d) => smooth((d - crest + 5) / 10) * smooth((valley + 18 - d) / 18)
 // An identical roll onto the unsupported span for every answer.
 // Only the final crossing has a change of pace before reaching safety.
 const crossing = [

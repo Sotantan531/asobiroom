@@ -554,20 +554,34 @@ with sync_playwright() as p:
     portal = finish_phase(2380,'INTRO')
     assert abs(portal['d']-home['d']-3.4)<.2 and 0<portal['speed']<7,portal
     snap('intro-portal')
-    crest = finish_phase(3000,'INTRO')
-    assert abs(crest['d']-home['d']-6.9)<.25,crest
+    crest = finish_phase(3600,'INTRO')
+    assert abs(crest['d']-home['d']-11.78)<.01,crest
+    if not args.dom:
+        assert abs(pg.evaluate('railView.forwardY'))<.06
     press(-1)
     assert state()['side']==0 and pg.locator('#timer').is_hidden()
     plunge = finish_phase(4400,'INTRO')
-    assert abs(plunge['speed']-15.71)<.02,plunge
+    assert abs(plunge['speed']-15.046)<.01,plunge
     if not args.dom:
         assert pg.evaluate('railView.forwardY')<-.7
     snap('intro-plunge')
+    shaft = finish_phase(5750,'INTRO')
+    assert 27 < shaft['speed'] < 29
+    if not args.dom:
+        assert pg.evaluate('railView.forwardY')<-.994
+    snap('intro-shaft')
+    finish_phase(6650,'INTRO')
+    if not args.dom:
+        assert pg.evaluate('railView.forwardY')<-.90
+    snap('intro-river')
     rush = finish_phase(7200,'INTRO')
-    assert rush['speed']>39 and rush['speed']>6*crest['speed']
+    assert rush['speed']>39 and rush['speed']>6*portal['speed']
     snap('intro-rush')
-    bottom = finish_phase(7700,'INTRO')
-    assert 112.5 < bottom['d']-crest['d'] < 113.1,bottom
+    bottom = finish_phase(7320,'INTRO')
+    assert 93.3 < bottom['d']-crest['d'] < 93.5,bottom
+    assert bottom['speed']==rush['speed']==finish_phase(7540,'INTRO')['speed']
+    if not args.dom:
+        assert abs(pg.evaluate('railView.forwardY'))<.1
     tunnel = finish_phase(9100,'INTRO')
     assert tunnel['d']-crest['d']>124
     assert abs(tunnel['speed']-PACE)<.5,tunnel

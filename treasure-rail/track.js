@@ -1,5 +1,17 @@
 import { station, riverStation, end, forest, shrine, routeFrame, routeKey } from './course.js'
-import { tuning, legs, smooth, panelTime, gate, bridgeStart, cliffLip, lavaPits, riverRail } from './ride.mjs'
+import {
+  tuning,
+  legs,
+  smooth,
+  panelTime,
+  gate,
+  bridgeStart,
+  cliffLip,
+  lavaPits,
+  riverRail,
+  crest,
+  valley,
+} from './ride.mjs'
 import { Batch, seed } from './surface.js'
 import { bridgeKit, stringers } from './bridge.js'
 import { loft } from './landmarks.js'
@@ -287,7 +299,10 @@ export function trackKit(material) {
     }
     if (!straight) {
       const start = d - 2
-      const stop = Math.min(limit, d + reach)
+      // The headlamp still covers 19 m. Stream the unlit silhouette
+      // through the bend before the river lights it from underneath.
+      const backlit = d < valley ? Math.min(valley - d, 37 * smooth((d - crest - 8) / 30)) : 0
+      const stop = Math.min(limit, d + reach + backlit)
       // Anchor the grid at the switch. No partial segment changes length
       // from frame to frame, even at the moving edge of the visible range.
       const anchor = d < 0 ? 0 : leg.fork

@@ -121,7 +121,7 @@ vec3 frozenSheet(vec2 x, float view) {
 const fragmentShader = `
 uniform sampler2D rock,wood;
 uniform mat4 modelMatrix;
-uniform float clock,air,range,sight,immersion,bridge,pool,ripple,gorge,castle;
+uniform float clock,air,range,sight,immersion,bridge,pool,ripple,gorge,castle,shaft;
 uniform vec2 slope,impact;
 uniform vec3 haze, platform;
 ${jungleLight}
@@ -297,6 +297,25 @@ void main(){
    if(materialId==0.)col=mix(col,(vec3(.72,.553,.42)+2.4*amber)*(.19+shade)*(.58+.94*key),light);
    else col+=light*(.11+shade)*amber;
  }
+ // Light the pit from the river below. The upper walls are lit by the
+ // lamps until the rider has actually dropped into the orange glow.
+ vec3 riverLight=vec3(0.);
+ if(shaft>0.){
+   float height=smoothstep(1.5,23.,pos.y);
+   float shadow=shaft*height;
+   if(materialId==5.){
+     float edge=abs(pos.x+.56*sin(pos.z*.47)+.2*sin(pos.z*1.14))+.77*fleck;
+     float shore=smoothstep(4.4,6.15,edge);
+     vec3 basalt=vec3(.24,.078,.031)*(.16+fleck);
+     col=mix(col,mix(col*vec3(1.,1.31,1.11)+vec3(.26,.06,0.),basalt,shore),shaft);
+     riverLight=col;
+   }else if(materialId==0.){
+     float glint=(.44+.68*key)*(.42+.96*fleck);
+     float rough=texture2D(rock,tex).b;
+     vec3 stone=vec3(.78,.563,.386)*glint*(.15+rough*rough*1.45)*f.y;
+     col=mix(col,stone+vec3(.14,.28,.48)*col,shadow);
+   }else if(materialId<4.)col*=1.-.36*shadow;
+ }
  // Atmospheric scatter is dim near the valley floor. The tops of the
  // cliffs and the canopy are in daylight even when the track is shaded.
  float farBank=range+gorge*38.;
@@ -336,6 +355,28 @@ void main(){
  // Both arms of a switch can leave the headlamp beam sideways.
  // Darken the metal and timber without punching holes in either.
  if(rail)exposed=mix(exposed,shadeColour(),(1.-ice)*smoothstep(sight-6.,sight-1.,mix(length(local.xz),dist,immersion)));
+ if(shaft>0.){
+   // A backlit silhouette still writes full depth. Scatter the same hot
+   // air across the ties, the river and the rock, fading it in the tunnel.
+   float reach=shaft*(1.-smoothstep(21.,49.,dist));
+   float deep=smoothstep(2.,15.,D.y);
+   if(materialId==5.)exposed=mix(exposed,riverLight,reach*deep);
+   float fire=reach*deep*(1.-smoothstep(3.,15.,pos.y));
+   float path=smoothstep(3.,22.,dist);
+   float glow=fire*path*(1.-smoothstep(1.4,6.,abs(pos.x)));
+   exposed=exposed*(1.-.53*glow)+glow*vec3(.96,.32,.042);
+   // Low, diffuse illumination in the rock dust around the bend keeps
+   // the steel edges readable when seen against the bright lava.
+   exposed+=shaft*vec3(.23,.051,.008)*smoothstep(7.,19.,D.y)
+     *(1.-smoothstep(18.,45.,dist))*(1.-smoothstep(4.,20.,pos.y));
+   // Dust high in the shaft absorbs the yellow light. As the camera
+   // enters the clear air just above the pool, the glow floods the bend.
+   float dust=shaft*smoothstep(11.,25.,D.y)*(1.-smoothstep(4.,21.,pos.y));
+   exposed*=mix(vec3(1.),vec3(.29,.084,.025),dust);
+   float bank=shaft*(1.-smoothstep(9.,17.,cameraPosition.y))
+     *(1.-smoothstep(1.,7.,pos.y))*smoothstep(1.,7.,dist)*(1.-smoothstep(10.,23.,dist));
+   exposed+=vec3(.35,.086,.008)*bank*(.52+fleck);
+ }
  if(bridge>0.&&rail){
    vec3 torch=mix(vec3(1.16,.85,.57),vec3(.61,1.11,1.45),castle)*(.94+.19*cos(pos.z*1.62)+.12*sin(t*4.+pos.x));
    vec3 iron=col*torch+vec3(.072,.038,.016);
@@ -415,6 +456,7 @@ export async function surfaces() {
       ice: 0,
       castle: 0,
       slope: new T.Vector2(1, 0),
+      shaft: 0,
       immersion: 0,
       bridge: 0,
       pool: 0,

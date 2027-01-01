@@ -12,6 +12,8 @@ import {
   buzzer,
   crest,
   chute,
+  timberFrames,
+  shaftLight,
   startCue,
   titleCue,
   smooth,
@@ -343,12 +345,12 @@ test('the title hits, the sign clears the gate and the two chains part before th
   }
 })
 
-test('the shortened 112.8 m drop reaches the same peak before returning to quiz speed', () => {
+test('the dark approach leads to a 93.4 m drop with a fast, level runout', () => {
   const home = pose(0, 'HOME', 0)
-  near(valley - crest, 112.774, 0.001)
-  near(chute.peak - chute.start, 3.95)
+  near(valley - crest, 93.384, 0.001)
+  near(chute.peak - chute.start, 3.475)
   near(mouth - home.d, 3.4)
-  near(crest - mouth, 3.5)
+  near(crest - mouth, 8.38)
   near(home.speed, 0)
   assert.equal(tuning.intro, 9.25)
   for (let ms = 1; ms < tuning.intro * 1000; ms += 9) {
@@ -373,13 +375,17 @@ test('the shortened 112.8 m drop reaches the same peak before returning to quiz 
     const portal = at(2380, 'INTRO')
     near(portal.d, mouth, 0.15)
     assert(portal.speed > 0 && portal.speed < 7)
-    near(at(3000, 'INTRO').d, crest, 0.25)
+    assert(at(3000, 'INTRO').d < crest - 4)
     assert(!ride.select(1, start + 3000))
-    near(at(4400, 'INTRO').speed, 15.71, 0.01)
-    near(at(7200, 'INTRO').speed, 39.70376888, 1e-6)
-    const tunnel = at(7700, 'INTRO')
+    near(at(3600, 'INTRO').d, crest)
+    near(at(4400, 'INTRO').speed, 15.046, 0.001)
+    near(at(6000, 'INTRO').speed, 30.45, 0.01)
+    const peak = at(7075, 'INTRO').speed
+    near(peak, 39.699, 0.001)
+    const tunnel = at(7320, 'INTRO')
     near(tunnel.d, valley)
-    assert(tunnel.speed > 38)
+    near(tunnel.speed, peak)
+    near(at(7540, 'INTRO').speed, peak)
     const last = at(9249, 'INTRO')
     const run = at(9250, 'RUNNING')
     near(run.d, 5.4)
@@ -504,8 +510,8 @@ test('the opening descent is an arc-length rail with a level approach and exit',
     steepest = Math.max(steepest, Math.asin(-row.f.y))
     previous = row
   }
-  near((steepest * 180) / Math.PI, 66, 0.01)
-  near(first.origin.y, 77.13, 0.01)
+  near((steepest * 180) / Math.PI, 79, 0.01)
+  near(first.origin.y, 67.88, 0.01)
   near(previous.origin.length(), 0)
   near(previous.f.z, -1)
 })
@@ -531,8 +537,44 @@ test('the first-person camera rides the slope at eye height and levels out befor
     down = Math.min(down, look.y)
     last = look
   }
-  assert(down < -0.9 && widest > 82)
+  assert(down < -0.96 && widest > 82)
   assert(Math.abs(last.y) < 0.1)
+})
+
+test('the gaze catches the dive, follows the river and settles with no pitch or zoom jump', () => {
+  const cam = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
+  const camera = lens(cam)
+  const aim = (age, comfort = false) => {
+    const frame = { phase: 'INTRO', stage: 0, time: age, age, comfort, ...pose(0, 'INTRO', age) }
+    camera(frame, false)
+    return cam.getWorldDirection(new Vector3())
+  }
+  const times = []
+  let last = aim(0),
+    fov = cam.fov
+  for (let ms = 10; ms <= 9250; ms += 10) {
+    const age = ms / 1000
+    const look = aim(age)
+    assert(look.z < 0, 'inverted view at ' + age)
+    assert(last.angleTo(look) < 0.04, 'sharp pitch at ' + age)
+    assert(Math.abs(cam.fov - fov) < 0.25, 'zoom jump at ' + age)
+    const { d } = pose(0, 'INTRO', age)
+    if (d >= timberFrames[times.length]) times.push(ms)
+    last = look
+    fov = cam.fov
+  }
+  assert.equal(times.length, 6)
+  for (let i = 2; i < 5; i++) assert(times[i] - times[i - 1] < times[i - 1] - times[i - 2])
+  assert(Math.abs(aim(3.6).y) < 0.06)
+  assert(aim(4.4).y < -0.7)
+  assert(aim(5.75).y < -0.994)
+  assert(aim(6.65).y < -0.9)
+  assert(Math.abs(aim(7.32).y) < 0.06)
+  assert(cam.fov > 80)
+  assert(Math.abs(aim(7.32, true).y) < 0.06 && cam.fov < 68)
+  near(shaftLight(mouth), 0)
+  near(shaftLight(valley - 24), 1)
+  near(shaftLight(legs[0].opening), 0)
 })
 
 for (const [mode, practice, duration] of [
@@ -1686,6 +1728,53 @@ test('both rendered rail heads follow the crest, steep descent and return to the
     }
   }
   for (const mesh of group.children) mesh.geometry.dispose()
+  mat.dispose()
+})
+
+test('the river backlights both rails beyond the lamp only during the opening dive', () => {
+  const group = new Group(),
+    mat = new MeshBasicMaterial(),
+    track = trackKit(mat)
+  mat.uniforms = { sight: {} }
+  for (const age of [3.6, 5.8, 6.2, 6.6, 7.32, 9.25]) {
+    const frame = { stage: 0, phase: 'INTRO', routes: [], age, ...pose(0, 'INTRO', age) }
+    track(group, frame)
+    near(mat.uniforms.sight.value, tuning.sight)
+    if (age >= 5.8 && age <= 6.6) {
+      // No missing rail section between the edge of the headlamp and
+      // the bright pool, even while the rider is looking straight down.
+      for (let d = frame.d + tuning.sight; d <= valley; d += 2) assert(hasRails(group, station(d)))
+      assert(hasRails(group, station(valley)))
+    } else {
+      assert(!hasRails(group, station(frame.d + tuning.sight + 3)))
+    }
+  }
+  for (const mesh of group.children) mesh.geometry.dispose()
+  mat.dispose()
+})
+
+test('the walls, posts and crossbars of the opening shaft leave both running rails clear', () => {
+  const land = new Group(),
+    mat = new MeshBasicMaterial({ side: DoubleSide }),
+    draw = createWorld(land, mat),
+    ray = new Raycaster()
+  routeFrame([])
+  for (let d = crest - 5; d < valley + 8; d += 1) {
+    draw({ phase: 'INTRO', stage: 0, d }, 43)
+    land.updateMatrixWorld(true)
+    const meshes = []
+    land.traverseVisible((o) => {
+      if (o.isMesh) meshes.push(o)
+    })
+    const eye = station(d).at(0, tuning.eye - 0.16)
+    for (const x of [-tuning.gauge / 2, tuning.gauge / 2]) {
+      const line = station(d + 5).at(x).sub(eye)
+      ray.far = line.length()
+      ray.set(eye, line.normalize())
+      assert.equal(ray.intersectObjects(meshes, false).length, 0, 'obstruction at ' + d + ', side ' + x)
+    }
+  }
+  land.traverse((o) => o.geometry?.dispose())
   mat.dispose()
 })
 
