@@ -311,7 +311,7 @@ with sync_playwright() as p:
     page.wait_for_timeout(600)
     shot("result")
     assert "1位" in page.inner_text("#stats"), page.inner_text("#stats")
-    for w, h in [(844, 390), (568, 320), (320, 568)]:
+    for w, h in [(1152, 648), (844, 390), (568, 320), (320, 568)]:
         size(w, h)
         page.wait_for_timeout(180)
         bounds = page.evaluate("""()=>{
@@ -321,7 +321,7 @@ with sync_playwright() as p:
         }""")
         print("result bounds", w, h, bounds, flush=True)
         page.screenshot(path=str(out / f"result-{w}.png"))
-        assert bounds[2] >= -1 and page.locator("#retry").is_enabled()
+        assert bounds[0] == bounds[1] and bounds[2] >= -1 and page.locator("#retry").is_enabled()
     size(390, 844)
     click("#share")
     message = parse_qs(urlsplit(page.evaluate("window.intent")).query)["text"][0]

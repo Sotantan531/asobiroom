@@ -167,7 +167,12 @@ with sync_playwright() as pw:
                 page.wait_for_timeout(wait)
         change(target)
     page.wait_for_selector("#result[open]")
-    page.wait_for_timeout(750)
+    # The score counts up over several rendered frames. On a busy device
+    # the animation may still be running after a fixed wall-clock delay.
+    page.wait_for_function("""() => {
+      const last = notices.find(e => e.phase === 'caught')
+      return last && document.querySelector('#total').textContent === last.score + ' 点'
+    }""")
     stats = page.inner_text("#stats")
     logs = page.evaluate("({notices,moves})")
     logs.update(

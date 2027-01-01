@@ -101,9 +101,12 @@ with sync_playwright() as pw:
         return info
 
     def result():
+        score = page.evaluate("qa.info().score")
         page.tap("#skip")
         page.wait_for_selector("#result[open]")
-        page.wait_for_function("document.querySelector('#total').innerText.includes('点')")
+        page.wait_for_function(
+            "score => document.querySelector('#total').textContent === score", arg=f"{score:,} 点"
+        )
 
     page.tap("#start")
     shot("visitor", "to('alien',1.22,2)")

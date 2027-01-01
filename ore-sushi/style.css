@@ -1006,6 +1006,8 @@ li:nth-child(-n + 3) {
   #names button {
     padding: 0.4em;
   }
+}
+@media (orientation: landscape) and (max-height: 620px) {
   #result {
     width: min(90%, 700px);
   }
@@ -1030,7 +1032,7 @@ li:nth-child(-n + 3) {
     font-size: 14px;
   }
 }
-@media (orientation: landscape) and (max-height: 360px) {
+@media (orientation: landscape) and (max-height: 410px) {
   #result[open] {
     padding: 9px 12px;
     column-gap: 12px;
@@ -1045,6 +1047,12 @@ li:nth-child(-n + 3) {
   #result small {
     font-size: 12px;
   }
+  #result #tip {
+    font-size: 12px;
+  }
+  #result p {
+    line-height: 1.32;
+  }
   #stats {
     margin: 0.3em 0 0;
     padding: 3px 0;
@@ -1053,7 +1061,7 @@ li:nth-child(-n + 3) {
     padding: 0.16em 0;
   }
 }
-@media (orientation: portrait) and (max-height: 680px) {
+@media (orientation: portrait) and (max-height: 780px), (min-height: 621px) and (max-height: 780px) {
   #result {
     padding: 16px;
     max-height: 95%;
@@ -1078,6 +1086,33 @@ li:nth-child(-n + 3) {
   }
   #stats :is(dt, dd) {
     padding: 0.17em 0;
+  }
+}
+@media (orientation: portrait) and (max-height: 610px) {
+  #result {
+    padding: 10px 12px;
+  }
+  #result #retry {
+    padding-block: 0.32em;
+  }
+  #result p {
+    line-height: 1.28;
+    margin: 0.18em auto;
+  }
+  #stats {
+    font-size: 13px;
+    padding: 3px 0;
+  }
+  #stats :is(dt, dd) {
+    padding: 0.08em 0;
+  }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  #result {
+    width: 94%;
+  }
+  #stats {
+    line-height: 1.2;
   }
 }
 @media (max-width: 359px) {

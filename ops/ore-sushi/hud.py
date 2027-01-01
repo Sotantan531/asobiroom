@@ -10,12 +10,8 @@ import sys
 
 out = Path(sys.argv[1])
 out.mkdir(exist_ok=True, parents=True)
-ui = (
-    Path("ore-sushi/index.html")
-    .read_text()
-    .split('<section id="game"')[1]
-    .split("</section>")[0]
-)
+page = Path("ore-sushi/index.html").read_text()
+ui = page.split('<section id="game"')[1].split("</section>")[0]
 css = Path("ore-sushi/style.css").read_text()
 html = (
     '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>'
@@ -111,5 +107,42 @@ with sync_playwright() as pw:
         sum(bool(v[0]) for v in checks.values()),
         "overlaps",
     )
-    b.close()
     assert all(not v[0] for v in checks.values())
+
+    # A failed jump adds a hint. Include the longest title, a large
+    # score and the optional perfect row as well as all three share actions.
+    p = b.new_page(has_touch=True, is_mobile=True, reduced_motion="reduce")
+    result = page.split('<dialog id="result">')[1].split("</dialog>")[0]
+    p.set_content(html.split("<main>")[0] + '<main><dialog id="result">' + result + "</dialog></main>")
+    p.evaluate("""()=>{
+      const get=id=>document.getElementById(id)
+      get('tip').hidden=get('clip').hidden=false
+      get('dish').textContent='サーモン　自己ベスト更新！'
+      get('epithet').textContent='回転寿司界の生きる伝説'
+      get('total').textContent='1,351,756 点'
+      get('last').textContent='最後は腹ペコ大学生においしくいただかれました。'
+      get('tip').textContent='片側の手は空中まで届くよ。右に逃げよう！'
+      for(const [name,value] of [
+        ['自己ベスト','1,351,756 点'],['全国順位（DEV）','12,345位'],['享年','405 周'],
+        ['走行距離','9951.4 m'],['回避した手','9,294 回'],['最大コンボ','9,294'],['超ギリギリ','167 回']
+      ]){
+        const dt=document.createElement('dt'),dd=document.createElement('dd')
+        dt.textContent=name
+        dd.textContent=value
+        get('stats').append(dt,dd)
+      }
+      get('result').showModal()
+    }""")
+    sizes = [
+        (320, 568), (360, 600), (360, 640), (375, 667), (393, 852), (430, 932), (768, 1024),
+        (568, 320), (640, 360), (812, 375), (844, 390), (868, 412), (820, 540), (960, 541),
+        (1066, 600), (1050, 620), (1130, 621), (1152, 648), (1024, 678), (1280, 720),
+        (1366, 768), (1440, 810),
+    ]
+    for w, h in sizes:
+        p.set_viewport_size(dict(width=w, height=h))
+        assert p.locator("#result").evaluate(
+            "r => r.scrollHeight === r.clientHeight && r.scrollWidth === r.clientWidth"
+        ), (w, h)
+    print(len(sizes), "result sizes without overflow")
+    b.close()
