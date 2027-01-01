@@ -1,6 +1,6 @@
 // Refresh only the authenticated rail preview and its DEV listing.
 export function updateRail(source, build, bytes, updated) {
-  const previous = 'd1c53f5804e4396ce0ef6dcedcc40f6776953621'
+  const previous = '0221ae26ae83a8a9d30213bf892d90ff55de4427'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -29,9 +29,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2027-01-01T02:29:20.348Z',
-    'カウントの数字を左右の枠に少し重なる大きさにしました。5カウントのあと、警告音が1秒おきに3回鳴ります。最後の音が終わるまで回答できます。',
-    8941086,
+    '2027-01-01T04:57:03.000Z',
+    '出発時の急降下を調整。暗い坑道をゆっくり進んだあと、風切り音とともに縦穴を加速しながら下り、溶岩のすぐ上を駆け抜けます。',
+    8944054,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -42,7 +42,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        '出発時の急降下を調整。暗い坑道をゆっくり進んだあと、風切り音とともに縦穴を加速しながら下り、溶岩のすぐ上を駆け抜けます。',
+        '分岐の通路を狭くし、選んだレールに沿ってグッと曲がるようにしました。崖を飛び出すと視点が下を向き、破片と一緒に溶岩や川、氷の湖へ落ちていきます。',
         bytes,
         build,
       ),

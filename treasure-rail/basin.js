@@ -3,7 +3,8 @@ import { Batch, seed } from './surface.js'
 import { boulder, blade, loft } from './landmarks.js'
 import { iceShore } from './ice.js'
 import { station } from './course.js'
-import { pose, smooth, tuning, lakeCenter } from './ride.mjs'
+import { pose, smooth, tuning, lakeCenter, legs, cliffLip } from './ride.mjs'
+import { spray } from './eruption.js'
 
 // Dress the actual shelf below each cliff. Distances are measured from
 // the resting point, in the local frame of the selected branch.
@@ -214,13 +215,49 @@ export function basins(group, material) {
     for (const mesh of pools) if (mesh) mesh.visible = false
     if (!active && !palace) return
     const site = stage + (frame.ice ? 2 : 0)
+    const rest = frame.ice && stage === 3 ? lakeCenter : pose(stage, 'WRONG', tuning.wrong).d
     if (!pools[site]) {
       pools[site] = frame.ice ? iceShore(stage, material) : shore(stage, material)
       pools[site].name = palace ? 'ice-crevasse' : frame.ice ? 'ice-bank' : 'river-bank'
+      if (!palace) {
+        const ice = frame.ice
+        const { riverLaunch: launch, riverContact: contact, floors, eye } = tuning
+        const floor = floors[stage]
+        const path = stage === 3 ? 'PLUNGE' : 'WRONG'
+        const { speed } = pose(stage, path, launch)
+        const start = legs[stage].verdict
+        const landing = pose(stage, path, contact).d - start
+        const lip = cliffLip(stage)
+        // Match the acceleration of the falling eye. The shelf is
+        // anchored at the resting point, the fragments at the last tie.
+        const gravity = (2 * (eye - floor - (ice ? 1.64 : 0.48))) / (contact - launch) ** 2
+        const debris = spray(
+          { river: true, ice, gravity, launch, contact, speed, floor, landing, lip },
+          seed(9721 + stage),
+        )
+        debris.name = 'rim-debris'
+        debris.position.set(0, -floor, rest - start)
+        pools[site].add(debris)
+        pools[site].update = (t, still) => {
+          if (still || t > contact + 1.48) {
+            debris.visible = false
+            return
+          }
+          // Q3 slows horizontally during the fall. Let the fragments
+          // lose momentum with the rider, keeping their relative scatter.
+          const drag =
+            stage === 2 && t > launch && t < contact
+              ? lip + speed * (t - launch) - (pose(stage, path, t).d - start)
+              : 0
+          debris.position.z = rest - start + drag
+          debris.update(t)
+        }
+      }
       group.add(pools[site])
     }
     const mesh = pools[site]
-    const base = station(frame.ice && stage === 3 ? lakeCenter : pose(stage, 'WRONG', tuning.wrong).d)
+    const base = station(rest)
+    mesh.update?.(flight, frame.reduced || frame.comfort)
     mesh.visible = true
     mesh.quaternion.copy(base.q)
     mesh.position.copy(base.at(0, tuning.floors[stage]))

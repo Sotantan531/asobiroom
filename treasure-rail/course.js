@@ -26,12 +26,19 @@ export const riverContact = tuning.riverContact
 // outgoing straight keeps its new bearing, including all downstream scenery.
 const arcStep = 0.125
 export const forkAngle = (68 * PI) / 180
+// Integral of a smoothstep in curvature, including the constant part
+// after the ramp. Turn in firmly at the switch, then let the radius open
+// out. The long exit still carries the cart at the same speed as the throat.
+function ramp(u, from, to) {
+  if (u <= from) return 0
+  if (u >= to) return u - (from + to) / 2
+  const t = (u - from) / (to - from)
+  return (to - from) * t ** 3 * (1 - t / 2)
+}
+const sweep = (u) => ramp(u, 0, 0.09) - 0.37 * ramp(u, 0.22, 0.48) - 0.63 * ramp(u, 0.71, 1)
+const yawScale = forkAngle / sweep(1)
 function heading(u) {
-  const ramp = 0.15
-  // Antiderivative of smoothstep, for a continuous yaw rate at both ends.
-  const edge = (x) => ramp * (x / ramp) ** 3 * (1 - x / ramp / 2)
-  const progress = u < ramp ? edge(u) : u > 1 - ramp ? 1 - ramp - edge(1 - u) : u - ramp / 2
-  return (forkAngle * progress) / (1 - ramp)
+  return yawScale * sweep(u)
 }
 const offsets = [{ x: 0, z: 0 }]
 for (let t = 0; t < tuning.turn; t += arcStep) {
@@ -198,10 +205,13 @@ export function lens(cam) {
     const rescue = phase === 'RESCUE'
     const onTurn = phase === 'SUSPENSE' && side && d > leg.fork && d < leg.straight
     const turnDistance = d - leg.fork
+    const arc = clamp(turnDistance / tuning.turn)
+    // Let the rails lead the eye into the bend. A long look-ahead here
+    // centres the vanishing point and makes even a sharp bend look straight.
     const lead =
       phase === 'SUSPENSE'
         ? onTurn
-          ? Math.min(speed * 0.35 * smooth(turnDistance / (0.19 * tuning.turn)), leg.straight - d)
+          ? Math.min(speed * 0.16 * smooth(arc / 0.16), leg.straight - d)
           : 0
         : Math.min(speed * 0.26, 7)
     // The eye follows the front axle over the lip. Near the bottom let
@@ -226,9 +236,8 @@ export function lens(cam) {
     frame.curve = clamp(Math.abs(bend) * 4)
     // The bank is a compact envelope in arc length, not a selection effect.
     // No damping tail, residual wheel roll or automatic bank during a fall.
-    const lean =
-      smooth(turnDistance / (0.19 * tuning.turn)) * smooth((leg.straight - d) / (0.21 * tuning.turn))
-    const bank = onTurn ? -side * 0.192 * lean * factor : 0
+    const lean = smooth(arc / 0.17) * (1 - 0.34 * smooth((arc - 0.23) / 0.31)) * smooth((1 - arc) / 0.28)
+    const bank = onTurn ? -side * 0.197 * lean * (reduced ? 0.18 : factor) : 0
     const idle = phase === 'HOME' && !reduced ? 1 : 0
     const impact = falling ? landing(frame) : null
     // On the vertical railway the suspension normal points horizontally.
@@ -249,8 +258,11 @@ export function lens(cam) {
       0.245 * recoil -
       0.155 * load +
       rebound
-    cam.position.copy(track.at(-bank * 0.78 + vibration.sway + idle * 0.053 * sin(time * 0.42), camY))
-    if (impact) cam.position.y -= impact.drop
+    // The body loads the outer springs before settling into the bank.
+    const lateral = bank * mix(0.47, -0.48, smooth((arc - 0.08) / 0.31))
+    cam.position.copy(track.at(lateral + vibration.sway + idle * 0.053 * sin(time * 0.42), camY))
+    if (impact) cam.position.y += impact.spring - impact.drop
+    frame.plummet = impact?.rush ?? 0
     if (rescue) {
       // Ride the same frame as the sleepers, even when looking straight down.
       // The branch bearing fixes the right axis through the entire pull-out.
@@ -299,14 +311,10 @@ export function lens(cam) {
     const target =
       tuning.cruise +
       7 * vault +
-      factor *
-        (boost * (tuning.rush - tuning.cruise) +
-          (phase === 'WRONG' && stage !== 3 ? impact.fall * 11 : 0) +
-          dip * 3 +
-          overdrive * 6)
-    // The launch is already eased in metres. Use that curve directly so
-    // a missed frame cannot delay the widening of the lens or the pull-out.
-    fov = intro ? target : damp(fov, target, 6.7)
+      factor * (boost * (tuning.rush - tuning.cruise) + (impact?.zoom ?? 0) + dip * 3 + overdrive * 6)
+    // Follow the scripted lens through the launch, impact and catch.
+    // A missed frame must not delay a pull-out or leave a zoom on Q4.
+    fov = intro || falling || rescue ? target : damp(fov, target, 6.7)
     cam.fov = fov + clamp(1 - cam.aspect) * 19
     cam.updateProjectionMatrix()
     frame.boost = boost

@@ -121,7 +121,7 @@ vec3 frozenSheet(vec2 x, float view) {
 const fragmentShader = `
 uniform sampler2D rock,wood;
 uniform mat4 modelMatrix;
-uniform float clock,air,range,sight,immersion,bridge,pool,ripple,gorge,castle,shaft;
+uniform float clock,air,range,sight,immersion,bridge,pool,ripple,gorge,castle,shaft,mine;
 uniform vec2 slope,impact;
 uniform vec3 haze, platform;
 ${jungleLight}
@@ -183,6 +183,13 @@ void main(){
   col=(vec3(.16,.158,.19)*(.46+key)+
     vec3(1.46,.36,.079)*(down*down+.44*spec+.12)*wave+
     vec3(1.35,.25,.025)*pow(down,5.)*wave)*base;
+  // Amber work lights pick out the upper faces between the beams.
+  // Keep the red reflection under the ledges and on the lower walls.
+  if(materialId==0.&&mine>0.){
+    float spill=mine*smoothstep(-1.72,1.28,pos.y);
+    vec3 stone=vec3(.93,.693,.403)*base*(.57+.59*key+.26*lit+.18*spec);
+    col=mix(col,stone+col*vec3(.21,.34,.39),spill);
+  }
   if(materialId==7.)col=mix(col,base*mix(vec3(.30,.33,.24),vec3(.45,.64,.08),smoothstep(.1,.7,n.y+.45*lit))*(.6+sun*max(0.,dot(n,L))*1.6)+vec3(.018,.08,.05),air);
   if(materialId==8.)col=base*vec3(1.,.8,.55)*(.48+.94*key*sun);
   if(materialId==13.){
@@ -281,6 +288,16 @@ void main(){
     float foam=smoothstep(.56,.71,field+.145*(1.-b.b)+.16*pow(abs(lit),5.));
     float reflection=pow(clamp(1.-abs(V.y)+.35*(b.g-.5),0.,1.),4.);
     col=mix(vec3(.006,.19,.23),vec3(.024,.66,.61),field)+vec3(.32,.43,.36)*reflection;
+    // Cool skylight reaches the river below the ledge. Smaller waves
+    // between the broad white currents expand as the eye approaches.
+    if(!fall&&gorge>0.&&pos.y< -16.){
+      vec3 chop=texture2D(flow,uv*7.7+.34*c.rg-vec2(.13,.29)*t).rgb;
+      float surge=field+.21*(chop.r-.5)+.096*(b.b-.5);
+      vec3 depth=mix(vec3(.027,.145,.42),vec3(.085,.72,.98),smoothstep(.26,.78,surge));
+      float spray=smoothstep(.79,.98,chop.b+.22*surge);
+      col=mix(col,depth+vec3(.27,.48,.56)*(reflection+.76*spray),gorge);
+      foam=mix(foam,smoothstep(.56,.716,surge+.16*(1.-b.b)),gorge);
+    }
     col=mix(col,vec3(.91,1.,1.),foam);
     if(fall)col=mix(vec3(.29,.57,.6),vec3(1.1),clamp(field+.19+.13*sin(tex.x*130.+b.r*6.),0.,1.));
   }
@@ -393,9 +410,9 @@ void main(){
        float radius=length(D.xz);
        float ring=radius-ripple*3.3+.18*(wave-.5);
        float crest=exp(-1.3*abs(ring))*max(0.,cos(14.*ring))*(1.-smoothstep(.68,2.,ripple));
-       vec3 current=mix(vec3(.006,.13,.27),vec3(.035,.69,.77),wave);
+       vec3 current=mix(vec3(.011,.066,.32),vec3(.061,.63,.93),wave);
        float sky=pow(1.-abs(V.y),3.);
-       vec3 reflection=mix(vec3(.04,.28,.22),vec3(.72,.95,1.),smoothstep(.34,.67,detail.r));
+       vec3 reflection=mix(vec3(.03,.18,.31),vec3(.72,.95,1.),smoothstep(.34,.67,detail.r));
        basin=mix(current,reflection,sky*.72);
        float foam=smoothstep(.63,.8,wave*.53+detail.g*.47+.24*crest);
        basin=mix(basin,vec3(.91,1.,1.),foam+.13*crest);
@@ -457,6 +474,7 @@ export async function surfaces() {
       castle: 0,
       slope: new T.Vector2(1, 0),
       shaft: 0,
+      mine: 0,
       immersion: 0,
       bridge: 0,
       pool: 0,

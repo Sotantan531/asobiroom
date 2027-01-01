@@ -109,12 +109,12 @@ export async function createView(canvas, manual) {
     prev = time
     const visual = position(f, manual || force)
     renderer.info.reset()
-    if (d < riverRail.wall + 0.9 && quality !== 1)
-      post.draw(renderer, scene, cam, visual, canvas.width, canvas.height)
+    const filtered = d < riverRail.wall + 0.9 && quality !== 1
+    if (filtered) post.draw(renderer, scene, cam, visual, canvas.width, canvas.height)
     else renderer.render(scene, cam)
     gifts.draw(renderer, f)
     if (!manual) fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-    effects(visual === f ? f : { ...f, boost: visual.boost })
+    effects(visual === f ? f : { ...f, boost: visual.boost }, filtered)
     draws++
   }
   function position(f, snap) {
@@ -155,6 +155,7 @@ export async function createView(canvas, manual) {
     const cavern = f.cliff && f.stage < 2 ? smooth(f.age / 0.68) : 0
     uniforms.range.value = 43 + 9 * daylight + 26 * cavern
     uniforms.shaft.value = d < 0 ? shaftLight(d) : 0
+    uniforms.mine.value = smooth(d / 18) * (1 - grove) * (1 - cavern)
     // Aim the shadow down the length of track still visible from the
     // current sleeper. At the bottom of the ramp the tangent alone
     // points beneath the oncoming rails.

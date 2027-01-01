@@ -1,6 +1,7 @@
 import { Vector3 } from '../billiards/vendor/three.module.min.js'
 import { station, forest, forkPose } from './course.js'
-import { tuning } from './ride.mjs'
+import { seed } from './surface.js'
+import { tuning, smooth, mix } from './ride.mjs'
 const { sin, cos, PI } = Math
 const tau = 2 * PI
 // Polygonal loft with profile changes, twisted axes and per-ring ambient occlusion.
@@ -288,23 +289,106 @@ export function landmark(batch, s, rand) {
   }
   batch.beam(at(-2.7, 3.48), at(2.7, 3.6), 0.38, 0.37, 1, 0.89)
 }
-// The two bores begin where the centre lines have enough clearance.
-// Sweep the rock and mine frames along each rail so the occlusion is
-// symmetric before the cart turns. No signs or indication of the answer.
-export function bores(batch, leg, rand) {
+// Both faces of the spur share a jagged leading edge on the incoming
+// centre plane. Sweep them back along the two inner banks. No isolated
+// obstacle in the switch, and no view through the gap between two tubes.
+function divide(batch, leg, fork, jungle, ice) {
+  const layers = [-13, -3.7, -1.46, -0.62, 0.08, 0.61, 1.38, 2.05, 2.73, 3.22, 4.31, 5.68, 7.35, 10]
+  const start = 16.7
+  const lip = forkPose(start)
+  const z = start - lip.z + lip.x * Math.tan(lip.yaw)
+  for (const branch of [-1, 1]) {
+    const side = Math.sign(station(leg.straight, branch).f.dot(fork.r))
+    let prev
+    for (let i = 0; i <= 24; i++) {
+      const { at } = station(leg.fork + start + i * 0.8, branch)
+      const row = []
+      const grow = smooth(i / 4)
+      for (let j = 0; j < layers.length; j++) {
+        const y = layers[j]
+        const cut = sin(j * 1.88 + i * 0.79) * 0.19 + sin(j * 4.82 + i * 1.63) * 0.125
+        const width = mix(lip.x / cos(lip.yaw), (jungle ? 2.72 : 2.45) + cut, grow)
+        const crown = jungle ? 0 : 1.74 * smooth((y - 2.19) / 2.06)
+        const p = i
+          ? at(-side * (width - crown), y + grow * cut * 0.61, cut * 0.64)
+          : fork.at(0, y, z + 0.2 * sin(j * 1.62) - crown)
+        row.push(
+          batch.vertex(p, i * 0.189, y * 0.26, jungle ? 7 : 0, 1.04 + cut, Math.max(0.18, 1.52 - y * 0.27)),
+        )
+        if (prev && j) batch.quad(prev[j - 1], prev[j], row[j], row[j - 1])
+      }
+      prev = row
+    }
+  }
+  if (ice) return
+  if (!jungle) {
+    // The central upright belongs to the nose, behind the crossing.
+    const at = (x, y, d = 0) => fork.at(x, y, z - 0.32 + d)
+    batch.beam(at(0, -11.2), at(0, 3.62), 0.34, 0.36, 1, 1.19)
+    for (const h of [0.36, 0.52, 2.13, 3.09]) batch.beam(at(0, h), at(0, h + 0.1), 0.42, 0.41, 3)
+    for (const k of [-1, 1]) batch.beam(at(0, 2.57), at(k * 1.16, 3.58), 0.23, 0.26, 1)
+    lamp(batch, at, 0, 1.61)
+    return
+  }
+  const rand = seed(6391 + Math.floor(leg.fork))
+  // Moss and roots wrap around the rock, leaving the sleeper ends clear.
+  const root = fork.at(0, 3.78, z - 0.55)
+  boulder(batch, fork.at(0, 1.04, z + 0.88), 0.88, 4.61, 7, rand)
+  boulder(batch, fork.at(0, -0.62, z + 0.2), 0.74, 1.31, 7, rand)
+  for (const k of [-1, 1]) {
+    let from = root
+    for (let i = 1; i <= 10; i++) {
+      const p = fork.at(k * (0.13 + 0.12 * sin(i * 0.74)), 3.78 - 0.56 * i, z - 0.43 - 0.27 * cos(i * 1.23))
+      batch.beam(from, p, 0.23, 0.28, 1, 0.89, 0)
+      if (i >= 4) blade(batch, p, i * 1.7, 0.51, -0.19, 0.19, 0.83, rand)
+      from = p
+    }
+  }
+  for (let j = 0; j < 16; j++)
+    blade(batch, root, j * 0.69, 1.8 + rand() * 1.56, rand() - 0.71, 0.5, rand(), rand, j % 4 === 1)
+  for (let j = 0; j < 12; j++)
+    blade(
+      batch,
+      fork.at(0, 0.16, z - 0.31),
+      j * 0.52,
+      0.56 + rand() * 0.27,
+      0.65 * rand(),
+      0.18,
+      rand(),
+      rand,
+    )
+}
+
+// A single framed gallery up to the crossing. After the central
+// upright each branch has its own ribs and light on the outside wall.
+function header(batch, fork, n) {
+  const { x, z, yaw } = forkPose(n)
+  const w = x + 2.32 * cos(yaw)
+  const at = (a, y, d = 0) => fork.at(a, y, n - z - 2.32 * sin(yaw) + d)
+  for (const k of [-1, 1]) {
+    batch.beam(at(k * w, -11.2), at(k * (w - 0.11), 3.48), 0.29, 0.31, 1, 1.21)
+    batch.beam(at(k * w, 2.1), at(k * (w - 1.22), 3.48), 0.26, 0.3, 1)
+    for (const y of [0.47, 0.67, 2.27, 3.08])
+      batch.beam(at(k * (w - 0.1), y), at(k * (w - 0.1), y + 0.12), 0.41, 0.4, 3, 1.2)
+    if (n !== 3) lamp(batch, at, k * (w - 0.14), 1.71)
+  }
+  batch.beam(at(-w - 0.32, 3.49), at(w + 0.32, 3.49), 0.35, 0.34, 1, 1.24)
+}
+export function bores(batch, leg, rand, ice = false) {
   const jungle = leg.fork > forest
   const fork = station(leg.fork)
-  // The two arch linings form the divider. Free-standing rocks on the
-  // incoming axis can cut across a bend when their fractured faces jut out.
-  // Allow 6.5 m between track centres before adding the flared arch.
-  let mouth = tuning.forkMouth
-  while (mouth < tuning.turn && forkPose(mouth).x < 3.25) mouth++
+  divide(batch, leg, fork, jungle, ice)
+  if (ice) return
+  if (!jungle) for (const n of [-6, 3, 11]) header(batch, fork, n)
+  const mouth = 20
   for (const branch of [-1, 1]) {
     const side = Math.sign(station(leg.straight, branch).f.dot(fork.r))
     if (jungle) {
       // Keep the leafy ceiling over both arcs. The first shared vine
       // spans the fork before either bank has diverged.
       if (branch === 1) canopy(batch, leg.fork + 5, rand, branch)
+      const bank = station(leg.fork + 3.6, branch)
+      boulder(batch, bank.at(side * 4.45, 0.83), 1.51, 4.18, 7, seed(3862 + side))
       for (let n = 6; n <= tuning.turn + 10; n += 3) {
         const { at } = station(leg.fork + n, branch)
         if (n >= 30 && n % 12 === 6) canopy(batch, leg.fork + n, rand, branch)
@@ -353,22 +437,26 @@ export function bores(batch, leg, rand) {
       // Arch springline 1.4 m. The first ring forms a thick recessed mouth.
       for (let j = 0; j <= 20; j++) {
         const a = ((j - 10) * PI) / 14
-        const f = i === 0 ? 1.35 : 1 + 0.24 * Math.max(0, i - length + 3)
-        const radius = (2.81 + 0.23 * sin(i * 0.49 + j) + rand() * 0.29) * f
+        const f = 1 + 0.22 * Math.max(0, i - length + 3)
+        const radius = (2.55 + 0.19 * sin(i * 0.49 + j) + rand() * 0.23) * f
         const x = radius * Math.sin(Math.max(-PI * 0.5, Math.min(PI * 0.5, a)))
         const y = 1.38 + radius * cos(a) * (Math.abs(a) > PI * 0.5 ? 4.2 : 1)
-        const light = i < 2 ? 1.38 : 0.66 + 0.12 * sin(i * 0.45 + j * 0.16)
+        // Bake light into each ring in track space. The brighter wall
+        // alternates with the actual lantern posts every ten metres.
+        const dz = i + (x < 0 ? 0 : 10) - 0.68
+        const falloff = (dz - 20 * Math.round(dz / 20)) ** 2 + (y - 1.76) ** 2
+        const light = 0.76 + 0.11 * sin(i * 0.45 + j * 0.16) + 1.35 / (1 + falloff * 0.28)
         row.push(batch.vertex(at(x, y), j * 0.241, i * 0.222, 0, light, Math.max(0.14, 1.97 - 0.39 * y)))
         if (prev && j) batch.quad(prev[j - 1], prev[j], row[j], row[j - 1])
       }
       prev = row
       if (i % 10 === 1) {
         for (const side of [-1, 1]) {
-          const x = side * 2.55
-          batch.beam(at(x, -3.9), at(x, 3.24), 0.33, 0.4, 1, 1.36)
+          const x = side * 2.26
+          batch.beam(at(x, -11.2), at(x, 3.24), 0.33, 0.4, 1, 1.36)
           batch.beam(at(x, 2.36), at(x * 0.57, 3.64), 0.23, 0.33, 1, 1.18)
           for (const h of [0.54, 0.78, 2.12, 3.04]) batch.beam(at(x, h), at(x, h + 0.13), 0.43, 0.49, 3, 1.26)
-          lamp(batch, at, x, 1.76)
+          if (side === (i % 20 === 1 ? -1 : 1)) lamp(batch, at, x, 1.76)
         }
         batch.beam(at(-1.61, 3.66), at(1.61, 3.66), 0.34, 0.35, 1, 1.18)
       }

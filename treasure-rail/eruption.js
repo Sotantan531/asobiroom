@@ -9,7 +9,9 @@ const { cos, sin, PI } = Math
 export function flights(pit, rand) {
   const chips = [],
     droplets = []
-  const speed = pit.motion[1][1]
+  // Start with the speed at the lip, after any braking. Using cruise
+  // speed sends all the fragments far ahead of the airborne camera.
+  const speed = pit.speed
   for (let i = 0; i < 48; i++) {
     const side = i % 2 ? -1 : 1
     const large = i % 7 === 0
@@ -20,13 +22,13 @@ export function flights(pit, rand) {
       z: pit.lip + rand() * 0.61,
       vx: side * (rand() * 1.6 - 0.24),
       vy: -1.55 + rand() * 2.35,
-      vz: speed + 0.38 + rand() * 4.2,
-      r: large ? 0.14 + rand() * 0.092 : 0.023 + rand() ** 2 * 0.095,
+      vz: speed - 1.62 + rand() * 4.2,
+      r: large ? 0.13 + rand() * 0.088 : 0.023 + rand() ** 2 * 0.095,
       twist: rand() * 12 - 6,
       phase: rand() * PI * 2,
     })
   }
-  for (let i = 0; i < 215; i++) {
+  for (let i = 0; i < (pit.ice ? 68 : 215); i++) {
     // The first wave launches from the front of the impact. Jets thrown
     // out to the sides are taller. Small beads fall back before the title.
     const a = (rand() - 0.5) * PI * 0.91
@@ -42,7 +44,7 @@ export function flights(pit, rand) {
       vx: sin(a) * speed,
       vy: 1.02 + rand() * (2.7 + side * 2.74),
       vz: 2.64 + cos(a) * speed,
-      r: 0.012 + k ** 3 * 0.079,
+      r: (0.012 + k ** 3 * 0.079) * (pit.ice ? 0.44 : 1),
       twist: 1.07 + rand() * 2.1,
       phase: rand(),
     })
@@ -52,10 +54,10 @@ export function flights(pit, rand) {
 
 // Reuse one instanced mesh through the whole fall. During the impact the
 // cooled rock faces give way to glowing beads stretched along their paths.
-function spray(pit, rand) {
+export function spray(pit, rand) {
   const { chips, droplets } = flights(pit, rand)
   const mat = new T.ShaderMaterial({
-    uniforms: { heat: { value: 0 }, age: { value: 0 } },
+    uniforms: { heat: { value: 0 }, age: { value: 0 }, bank: { value: pit.ice ? 2 : pit.river ? 1 : 0 } },
     vertexShader: `
       varying vec3 N;
       varying float spec;
@@ -76,13 +78,18 @@ function spray(pit, rand) {
     fragmentShader: `
       varying vec3 N;
       varying float spec;
-      uniform float age,heat;
+      uniform float age,heat,bank;
       void main(){
         vec3 n=normalize(N);
         if(heat==0.)n=normalize(n+.22*sin(14.*n+spec*3.));
         float glow=clamp(.45-.58*n.y+.35*n.z,0.,1.);
         vec3 c=vec3(.115,.081,.094)+glow*glow*vec3(.61,.154,.012)+.038*spec;
-        if(heat>0.){
+        if(bank>0.){
+           float sun=.45+.45*dot(n,normalize(vec3(.42,.71,.54)));
+           c=mix(vec3(.061,.084,.051),vec3(.45,.48,.31),sun*sun);
+           if(bank==2.)c=mix(vec3(.065,.39,.72),vec3(.95,1.,1.),sun+.17*spec);
+           if(heat>0.)c=mix(vec3(.30,.70,.94),vec3(1.),sun+.22);
+        }else if(heat>0.){
            float hot=clamp(.51+glow*.56+.22*spec-.49*age,0.,1.);
            c=mix(vec3(.45,.025,.003),vec3(1.58,.38,.013),smoothstep(.08,.55,hot));
            c=mix(c,vec3(1.81,1.32,.68),smoothstep(.48,1.,hot));
@@ -105,7 +112,8 @@ function spray(pit, rand) {
     for (const p of hot ? droplets : chips) {
       const t = age - p.delay
       if (t < 0) continue
-      const y = p.y + t * (p.vy - 0.5 * tuning.gravity * t)
+      const gravity = !hot && pit.river ? pit.gravity : tuning.gravity
+      const y = p.y + t * (p.vy - 0.5 * gravity * t)
       if (y < pit.floor - p.r) continue
       temp.position.set(p.x + p.vx * t, y, -p.z - p.vz * t)
       if (hot) {

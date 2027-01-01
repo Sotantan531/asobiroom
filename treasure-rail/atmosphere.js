@@ -262,6 +262,7 @@ export function streaks() {
     clock: { value: 0 },
     lava: { value: 0 },
     amount: { value: 0 },
+    rush: { value: 0 },
     light: { value: 0 },
     water: { value: 0 },
     texel: { value: new T.Vector2() },
@@ -275,7 +276,7 @@ export function streaks() {
       vertexShader: `varying vec2 v; void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`,
       fragmentShader: `
  varying vec2 v;uniform sampler2D buffer;
- uniform float amount,lava,clock,light,water;
+ uniform float amount,lava,clock,light,water,rush;
  uniform vec2 texel;
  void main(){
   vec2 u=v-.5;
@@ -296,6 +297,18 @@ export function streaks() {
     float ray=.67*sin(52.*x+.87*clock)+.29*sin(161.*x-clock)+.17*cos(358.*x+clock);
     c+=vec3(.45,.93,1.)*(.04+.13*max(0.,ray))*water*v.y*v.y;
   }
+  // Match #wind in effects.css (degrees clockwise from the top).
+  // Blend the extra fall streaks here so the browser can reuse the
+  // steady wheel-speed overlay instead of repainting a full-screen mask.
+  if(rush>0. && dot(u,u)>.0529){
+    vec2 p=u/texel;
+    float phase=mod(mod(degrees(atan(p.x,p.y))-2.,360.),11.4);
+    float strength=max(0.,min(20.*(phase-3.),(3.42-phase)/.37));
+    float fine=max(0.,min((phase-7.)/.08,(7.15-phase)/.07));
+    float fade=clamp((length(u)-.23)/.42,0.,1.)*rush;
+    c=mix(c,vec3(1.,.973,.871),strength*fade*.14);
+    c=mix(c,vec3(.992,.922,.792),fine*fade*.106);
+  }
   gl_FragColor=vec4(c,1.);
  }`,
     }),
@@ -307,10 +320,14 @@ export function streaks() {
       uniforms.water.value = f.ice ? 0 : f.immersion
       uniforms.lava.value = f.d > crest && f.d < forest && !f.comfort ? 1 : 0
       uniforms.light.value = f.d < forest ? 1 : 0
+      uniforms.rush.value = f.plummet ?? 0
       uniforms.amount.value =
         f.blur || f.comfort
           ? 0
-          : (clamp(f.speed / 10) * 0.021 + f.boost * 0.032 + clamp((f.speed - tuning.rolling) / 17) * 0.013) *
+          : (clamp(f.speed / 10) * 0.021 +
+              f.boost * 0.032 +
+              clamp((f.speed - tuning.rolling) / 17) * 0.013 +
+              0.047 * (f.plummet ?? 0)) *
             (1 - 0.62 * f.immersion)
       uniforms.texel.value.set(0.72 / w, 0.72 / h)
       target.setSize(w, h)
@@ -326,7 +343,7 @@ export function streaks() {
     },
   }
 }
-export function effects(f) {
+export function effects(f, filtered = false) {
   const { phase, d, stage, age, reduced, boost } = f
   const wind = document.getElementById('wind'),
     wipe = document.getElementById('wipe')
@@ -348,7 +365,7 @@ export function effects(f) {
     phase === 'WRONG' && !plunge(f)
       ? 1 - smooth(Math.abs(age - contactTime(stage)) / (stage === 4 ? 0.14 : 0.16))
       : 0
-  wind.style.opacity = f.comfort || reduced ? 0 : boost * 0.32
+  wind.style.opacity = f.comfort || reduced ? 0 : boost * 0.32 + (filtered ? 0 : (f.plummet ?? 0) * 0.35)
   wipe.style.background =
     f.ice && stage >= 2
       ? '#e9fcff'

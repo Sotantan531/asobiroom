@@ -1,4 +1,14 @@
-import { station, riverStation, end, forest, shrine, routeFrame, routeKey } from './course.js'
+import {
+  station,
+  riverStation,
+  end,
+  forest,
+  shrine,
+  routeFrame,
+  routeKey,
+  junctionAt,
+  forkPose,
+} from './course.js'
 import {
   tuning,
   legs,
@@ -41,29 +51,55 @@ function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a <
   const section = bent ? riverStation : station
   const n = Math.ceil((b - a) / (a < 0 || bent ? 0.36 : 0.88))
   const width = tuning.gauge * 0.5
+  const fork = junctionAt(b)
+  const entry = fork && a >= fork.fork && a < fork.fork + 16 && station(fork.fork)
+  const outside = entry && Math.sign(station(fork.straight, branch).f.dot(entry.r))
+  const last = [null, null]
   for (let j = 0; j <= n; j++) {
     const d = a + ((b - a) * j) / n,
       s = section(d, branch)
     for (const x of [-width, width]) {
-      const stride = 4 * profile.length
+      const slot = x < 0 ? 0 : 1
+      // The two inner blades taper out of the stock rails. Avoid
+      // coincident steel faces over the first metres of the switch.
+      const inner = entry && x * outside < 0
+      const t = inner ? d - fork.fork : 0
+      if (inner && t < 4.4) continue
+      const tongue = inner ? 0.13 + 0.87 * smooth((t - 4.4) / 2.85) : 1
+      const top = inner && branch === -1 ? -0.006 * smooth((t - 9) / 2) * smooth((14 - t) / 2) : 0
+      const first = batch.positions.length / 3
       profile.forEach(([w, h], i) => {
         const [w2, h2] = profile[(i + 1) % profile.length]
         const m = i >= 5 && i <= 7 ? 2 : 3,
           light = i === 6 ? 1.14 : m === 2 ? 0.86 : i === 4 || i === 9 ? 0.49 : 0.97
         const z = j === n ? -0.009 : 0
-        const k = batch.vertex(s.at(x + w, h, z), d * 0.44, 0, m, light, warm)
-        batch.vertex(s.at(x + w2, h2, z), d * 0.44, 0.18, m, light, warm)
-        if (j) batch.quad(k - stride, k + 1 - stride, k + 1, k)
+        const k = batch.vertex(s.at(x + w * tongue, h + top, z), d * 0.44, 0, m, light, warm)
+        batch.vertex(s.at(x + w2 * tongue, h2 + top, z), d * 0.44, 0.18, m, light, warm)
+        if (last[slot] !== null) {
+          const edge = last[slot] + i * 2
+          batch.quad(edge, edge + 1, k + 1, k)
+        }
       })
+      last[slot] = first
     }
   }
   for (let i = Math.ceil(a / tuning.tie); i * tuning.tie < b; i++) {
     const s = section(i * tuning.tie, branch),
       y = -0.225 - rand() * 0.014
-    const { at } = s
-    const half = 1.14 + rand() * 0.065
+    // A single row of long sleepers carries both paths through the Y.
+    // Project all four rail seats onto the same timber.
+    const offset = entry && i * tuning.tie - fork.fork
+    const split = entry && forkPose(offset)
+    const shared = split && split.x < 1.29
+    if (shared && branch === -1) continue
+    const at = shared ? (x, h, z = 0) => entry.at(x, h, offset - split.z + z) : s.at
+    const outer = shared ? width / Math.cos(split.yaw) + split.x : width
+    const half = outer + 0.39 + rand() * 0.065
     batch.beam(at(-half, y), at(half, y), 0.218 + rand() * 0.038, 0.116, 1, 0.68 + rand() * 0.46, warm, s.u)
-    for (const x of [-width, width]) {
+    const pad = shared ? Math.abs(split.x - width / Math.cos(split.yaw)) : 0
+    const seats = [-outer, outer]
+    if (shared && split.x > 0.17) seats.push(...(pad > 0.155 ? [-pad, pad] : [0]))
+    for (const x of seats) {
       batch.beam(at(x - 0.156, -0.158), at(x + 0.156, -0.158), 0.204, 0.024, 3, 0.86, warm, s.u)
       if (high && branch === 1)
         for (const k of [-0.117, 0.117]) {
@@ -91,10 +127,19 @@ function rails(a, b, mat, high, branch = 1, warm = +(a < forest), supports = a <
         batch.beam(at(x + 0.026, -0.088, -0.32), at(x + 0.026, -0.088, 0.32), 0.052, 0.066, 3, 1.3, warm, s.u)
     }
     if (i % 7 === 0 && supports && !bent) {
-      batch.beam(at(-1.35, -0.46), at(1.35, -0.46), 0.29, 0.33, 1, 0.52, warm, s.u)
+      const span = shared ? outer - width : 0
+      batch.beam(at(-1.35 - span, -0.46), at(1.35 + span, -0.46), 0.29, 0.33, 1, 0.52, warm, s.u)
       for (const side of [-1, 1]) {
-        batch.beam(at(side * 0.96, -0.48), at(side * 1.3, a < 0 ? -4 : -36), 0.25, 0.29, 1, 0.55, warm)
-        batch.beam(at(side * 1.16, -0.5), at(-side * 1.08, -4.5), 0.14, 0.22, 3, 0.77, warm)
+        batch.beam(
+          at(side * (0.96 + span), -0.48),
+          at(side * (1.3 + span), a < 0 ? -4 : -36),
+          0.25,
+          0.29,
+          1,
+          0.55,
+          warm,
+        )
+        batch.beam(at(side * (1.16 + span), -0.5), at(-side * (1.08 + span), -4.5), 0.14, 0.22, 3, 0.77, warm)
       }
     }
   }

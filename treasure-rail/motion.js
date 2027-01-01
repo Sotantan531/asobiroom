@@ -29,9 +29,9 @@ export function suspension({ d, speed, cut = 0, reduced, comfort }, lean) {
 // Integrate a short acceleration, a steady pitch rate and a longer
 // deceleration. u is the fraction of airborne time after the nose dips.
 function tipOver(u) {
-  const rise = 0.13,
-    coast = 0.38,
-    end = 0.69
+  const rise = 0.18,
+    coast = 0.425,
+    end = 0.65
   const area = (coast + end - rise) / 2
   if (u <= 0) return 0
   if (u < rise) return (u * u) / (2 * rise * area)
@@ -57,7 +57,8 @@ export function landing(frame) {
   const depth = -tuning.floors[stage]
   const height = dungeon ? 1.08 : solid ? 1.64 : 0.48
   const edge = launchTime(stage)
-  const elapsed = clamp((flight - edge) / (contact - edge))
+  const free = flight - edge
+  const elapsed = clamp(free / (contact - edge))
   const drop = (depth + tuning.eye - height) * elapsed ** 2
   // Keep diving through the spray on both Q4 outcomes. Only a miss
   // resurfaces; a catch continues with the exact vertical rail tangent.
@@ -69,11 +70,14 @@ export function landing(frame) {
         : stage === 3
           ? smooth((flight - tuning.plunge) / 0.52)
           : smooth((t + 0.02) / 0.52)
-  // The wheels leave the last tie first. Keep the horizon level for
-  // the first 70 ms of free flight, then follow the dive to the pool.
+  // The last sleeper kicks the suspension up. Let it clear the bottom
+  // of the frame before pitching down. The initial weightless beat gives
+  // way to a faster pivot, then a long, steady view of the rising surface.
+  const lift = smooth((free + 0.105) / 0.22) * (1 - smooth((free - 0.115) / 0.28))
+  const spring = motion * (bridge ? 0 : 0.146 * lift)
   const tilt = bridge
     ? 0.16 * smooth(flight / edge) + 0.84 * smooth((flight - edge) * 1.27)
-    : tipOver((flight - edge - 0.07) / (contact - edge))
+    : tipOver((free - 0.093) / (contact - edge))
   const maxPitch = comfort ? (pit ? 0.84 : 0.48) : pit ? 1.48 : river ? 1.56 : dungeon ? 1.22 : 1.43
   const divePitch =
     stage === 3 ? mix(maxPitch, PI / 2 + tuning.ridePitch, smooth(t / (tuning.plunge - contact))) : maxPitch
@@ -90,7 +94,19 @@ export function landing(frame) {
     bounce = wave * (-0.26 * sin(14 * u) * exp(-4.8 * u) + 0.095 * sin(5.3 * u) + 0.038 * sin(8.7 * u))
     pitch = wave * (0.053 * sin(u * 9.7) * exp(-1.8 * u) + 0.021 * sin(5.3 * u + 0.45))
   }
+  // Show the far rim first, spread the periphery with the downward
+  // acceleration, then bring the pool in close just before contact.
+  // Both Q4 branches share these cues right through the spray.
+  const rush = motion * smooth((elapsed - 0.18) / 0.73) * (1 - smooth((t + 0.05) / 0.13))
+  const reveal = smooth(flight / edge) * (1 - smooth(elapsed / 0.27))
+  const drawIn = smooth((elapsed - 0.6) / 0.4)
+  const settle = smooth(t / (stage === 3 ? tuning.plunge - contact : 0.48))
+  const zoom =
+    motion * (1 - settle) * ((bridge ? 0 : 5.7 * reveal) + 10.5 * smooth(elapsed / 0.53) - 16.2 * drawIn)
   return {
+    spring,
+    rush,
+    zoom,
     drop: drop - (solid ? 0 : 0.19 * smooth(u / 0.52)) - motion * bounce + 0.075 * hit,
     pitch:
       mix(

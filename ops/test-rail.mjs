@@ -1368,7 +1368,7 @@ test('all five rides maintain 22.5 m/s from the countdown through the turn and t
   }
 })
 
-test('all four transfers hold the same speed and field of view through the next question', () => {
+test('all transfers hold the same rail speed and field of view outside the fourth free fall', () => {
   const cam = new PerspectiveCamera(60, 16 / 9, 0.05, 200),
     direct = lens(cam)
   let fov
@@ -1391,7 +1391,9 @@ test('all four transfers hold the same speed and field of view through the next 
         fov ??= cam.fov
         near(f.speed, pace)
         near(f.d, distance + pace * age)
-        near(cam.fov, fov)
+        const flightZoom = phase === 'PLUNGE' ? landing(f).zoom : 0
+        near(cam.fov, fov + flightZoom)
+        if (i === 0 || i === 60) near(cam.fov, fov)
       }
       distance += span * pace
     }
@@ -1492,22 +1494,29 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
   }
 })
 
-test('78.75 m turn eases in and out, with constant angular speed through the middle 70%', () => {
+test('a switch takes its first bend close to the fork, then opens out smoothly at constant travel speed', () => {
   near(tuning.turn, 78.75)
   near((forkAngle * 180) / Math.PI, 68)
   const { fork, straight } = legs[0]
-  const rate = forkAngle / (tuning.turn * 0.85)
   for (const side of [-1, 1]) {
     routeFrame([side])
     const incoming = station(fork)
     const yaw = (d) => side * bearing(station(d).f, incoming)
-    for (let i = 1; i < 40; i++) {
-      const d = fork + (tuning.turn * i) / 40
-      const edge = Math.min(d - fork, straight - d)
-      const u = Math.min(1, edge / (tuning.turn * 0.15))
-      const measured = (yaw(d + 0.125) - yaw(d - 0.125)) / 0.25
-      near(measured, rate * u ** 2 * (3 - 2 * u), 0.001)
+    const at = (u) => fork + u * tuning.turn
+    const rate = (d) => (yaw(d + 0.125) - yaw(d - 0.125)) / 0.25
+    near(rate(fork), 0, 0.00001)
+    near(rate(straight), 0, 0.00001)
+    const peak = rate(at(0.15))
+    assert(peak > 0.023 && peak < 0.025)
+    near(rate(at(0.6)), peak * 0.63, 1e-6)
+    for (let i = 1; i <= 500; ++i) {
+      const change = rate(at(i / 500)) - rate(at((i - 1) / 500))
+      assert(Math.abs(change) < 0.00082, 'abrupt change in curvature')
+      assert(i <= 75 ? change >= -1e-8 : change <= 1e-8)
     }
+    // Already room for a narrow rock spine well before the old 26 m mouth.
+    const split = station(fork + 17).origin.distanceTo(station(fork + 17, -1).origin)
+    assert(split > 4.3 && split < 4.6)
   }
 })
 
@@ -1548,7 +1557,7 @@ test('all 32 routes retain the chosen heading and gauge across all five junction
         near(row.at(-tuning.gauge / 2).distanceTo(row.at(tuning.gauge / 2)), 1.5)
         near(row.f.dot(row.r), 0)
         near(row.f.length(), 1)
-        if (i === samples / 2) near(yaw, forkAngle / 2, 0.0001)
+        if (i === Math.floor(samples / 2)) near(yaw, (43.48 * Math.PI) / 180, 0.0002)
       }
       near(previous, forkAngle)
       const advance = center(straight).sub(incoming.origin)
@@ -1593,8 +1602,34 @@ test('first-person view turns once and holds its new bearing through the suspens
         assert(yaw >= previous - 1e-7 && yaw <= forkAngle + 1e-7, 'camera reversed or overshot the turn')
         previous = yaw
       }
-      assert(peakLead > 0.04 && peakLead < 0.26, 'look ahead between 2 and 15 degrees')
+      assert(peakLead > 0.04 && peakLead < 0.07, 'look ahead between 2 and 4 degrees')
     }
+  }
+})
+
+test('the rider banks early, relaxes through the bend and levels before the straight', () => {
+  const camera = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
+  const aim = lens(camera)
+  for (const side of [-1, 1]) {
+    routeFrame([side])
+    const at = (t, mode = {}) => {
+      const age = tuning.rollIn + t * tuning.arcTime
+      const f = { stage: 0, phase: 'SUSPENSE', age, time: age, side, ...pose(0, 'SUSPENSE', age), ...mode }
+      aim(f, true)
+      const track = station(f.d)
+      const lateral = camera.position.clone().sub(track.origin).dot(track.r)
+      assert(Math.abs(lateral) < 0.21)
+      return -side * f.bank
+    }
+    near(at(-0.01), 0)
+    near(at(0), 0)
+    const entry = at(0.2)
+    assert(entry > 0.19 && entry < 0.2)
+    near(at(0.62), 0.66 * entry)
+    assert(at(0.91) < 0.04)
+    near(at(1), 0)
+    near(at(1.1), 0)
+    for (const mode of [{ comfort: true }, { reduced: true }]) assert(at(0.2, mode) < 0.045)
   }
 })
 
@@ -1952,6 +1987,38 @@ test('rendered fork has two local approaches, then only the chosen track and no 
   mat.dispose()
 })
 
+test('both switch tracks rest on a single row of long sleepers through the crossing', () => {
+  const group = new Group(),
+    mat = new MeshBasicMaterial({ side: DoubleSide }),
+    track = trackKit(mat)
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 0.22)
+  const phase = 'SUSPENSE'
+  for (const [stage, { fork }] of legs.entries()) {
+    for (const side of [-1, 1]) {
+      const routes = Array(stage).fill(-side).concat(side)
+      const age = tuning.rollIn
+      track(group, { stage, phase, age, routes, ...pose(stage, phase, age) })
+      const meshes = group.children.filter((m) => m.visible && Object.hasOwn(m.userData, 'high'))
+      const entry = station(fork)
+      for (let i = Math.ceil(fork / tuning.tie); i * tuning.tie < fork + 13.5; i++) {
+        const center = station(i * tuning.tie).origin.sub(entry.origin)
+        const z = center.dot(entry.f)
+        const end = Math.abs(center.dot(entry.r)) + 1.03
+        // Probe the center and both ends away from the diagonal seam.
+        for (const x of [-end, 0.101, end]) {
+          ray.ray.origin.copy(entry.at(x, 0, z + 0.02))
+          const hits = ray
+            .intersectObjects(meshes, false)
+            .filter(({ object, face }) => object.geometry.attributes.finish.getX(face.a) === 17)
+          assert.equal(hits.length, 1, 'missing or overlapping wood at sleeper ' + i)
+        }
+      }
+    }
+  }
+  group.traverse((m) => m.geometry?.dispose())
+  mat.dispose()
+})
+
 test('both rails and the camera stay clear of the fork divider on normal and practice routes', () => {
   const camera = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
   const aim = lens(camera)
@@ -2003,6 +2070,61 @@ test('both rails and the camera stay clear of the fork divider on normal and pra
       }
     }
   }
+})
+
+test('streamed switches keep both banks close, conceal the far track and leave the rail heads clear', () => {
+  const mat = new MeshBasicMaterial({ side: DoubleSide })
+  const ray = new Raycaster()
+  for (const [stage, leg] of legs.slice(0, 4).entries()) {
+    for (const side of [-1, 1]) {
+      routeFrame(Array(stage).fill(-side).concat(side))
+      for (const ice of stage < 2 ? [false] : [false, true]) {
+        const group = new Group()
+        const draw = createWorld(group, mat)
+        const at = (s, branch = 1) => station(leg.fork + s, branch)
+        const walls = (s) => {
+          draw({ stage, ice, d: leg.fork + s }, 43)
+          group.updateMatrixWorld(true)
+          return group.children.filter((m) => m.isGroup && m.visible)
+        }
+        const range = (parts, eye, dir) => {
+          ray.set(eye, dir)
+          return ray.intersectObjects(parts)[0]?.distance ?? Infinity
+        }
+        // An initial frame already in the bend must include the same
+        // pair of galleries as a continuous approach and a replay.
+        const later = walls(54)
+        assert(later.some((m) => m.userData.lastRing >= leg.straight))
+        const parts = walls(0)
+        for (const y of [0.5, tuning.eye, 2.6]) {
+          const nose = range(parts, at(0).at(0, y), at(0).f)
+          assert(nose > 15 && nose < 18, 'divider should be just inside the headlamp')
+        }
+        for (const s of [0, 4, 8, 12, 16, 20]) {
+          for (const branch of [-1, 1]) {
+            const track = at(s, branch)
+            const width = range(parts, track.at(0, tuning.eye), track.r.multiplyScalar(side * branch))
+            assert(width > 1.3 && width < (stage < 2 ? 3.5 : 5.2), 'open or obstructed bank at ' + s)
+          }
+        }
+        for (const s of [0, 5, 11, 14, 17, 21, 25, 31, 40, 60, 75]) {
+          const visible = walls(s)
+          for (const branch of s < 17 ? [-1, 1] : [1]) {
+            const eye = at(s, branch).at(0, tuning.eye)
+            for (const x of [-0.75, 0.75]) {
+              const toRail = at(s + 9, branch)
+                .at(x)
+                .sub(eye)
+              const limit = toRail.length()
+              assert(range(visible, eye, toRail.normalize()) >= limit, 'terrain in line of sight at ' + s)
+            }
+          }
+        }
+        group.traverse((m) => m.geometry?.dispose())
+      }
+    }
+  }
+  mat.dispose()
 })
 
 test('glacier shelves, floes and icicles leave the full turn and both running rails in view', () => {
@@ -2066,6 +2188,52 @@ test('reusing a route switches the whole middle environment and its splash pool 
   }
   for (const set of [land, kit]) set.traverse((x) => x.geometry?.dispose())
   material.dispose()
+})
+
+test('river and glacier fragments follow the fall, switch to spray on contact and reset on replay', () => {
+  const group = new Group()
+  const mat = new MeshBasicMaterial()
+  mat.uniforms = { gorge: {}, pool: {}, ripple: {} }
+  const show = basins(group, mat)
+  const { riverLaunch: launch, riverContact: impact } = tuning
+  for (const stage of [2, 3]) {
+    for (const ice of [true, false]) {
+      routeFrame(Array(stage + 1).fill(ice ? 1 : -1))
+      const phase = stage === 3 ? 'PLUNGE' : 'WRONG'
+      const draw = (age, options) => {
+        show({ stage, ice, age, phase, ...options })
+        return group.children.find((g) => g.visible)?.getObjectByName('rim-debris')
+      }
+      assert(!draw(0).visible)
+      const chips = draw(launch + 0.22)
+      assert(chips.visible && chips.isInstancedMesh && chips.count === 48)
+      assert.equal(chips.material.uniforms.bank.value, ice ? 2 : 1)
+      const positions = () => chips.instanceMatrix.array.slice(0, chips.count * 16)
+      const shot = positions()
+      assert(shot.every(Number.isFinite))
+      draw(impact - 0.39)
+      assert(chips.visible && chips.material.uniforms.heat.value === 0)
+      assert.notDeepEqual(positions(), shot)
+      draw(impact + 0.13)
+      assert(chips.visible && chips.count > 40 && chips.material.uniforms.heat.value === 1)
+      assert(positions().every(Number.isFinite))
+      for (const mode of [{ comfort: true }, { reduced: true }]) {
+        assert(!draw(launch + 0.22, mode).visible)
+        assert(!draw(impact + 0.13, mode).visible)
+      }
+      assert(!draw(0, { phase: 'CORRECT' }))
+      assert.equal(draw(launch + 0.22), chips)
+      assert.deepEqual(positions(), shot)
+    }
+  }
+  group.traverse((m) => {
+    m.geometry?.dispose()
+    if (m.isInstancedMesh) {
+      m.material.dispose()
+      m.dispose()
+    }
+  })
+  mat.dispose()
 })
 
 test('Q1–3 show no gap until the last millisecond and only a wrong answer drops the track', () => {
@@ -2484,6 +2652,41 @@ test('both jungle flights last as long as the average of the two cave falls', ()
   near(tuning.plunge - contactTime(3), 0.26)
 })
 
+test('a last-tie lift precedes the pitch and the lens pulls the surface close on all four drops', () => {
+  for (let stage = 0; stage < 4; ++stage) {
+    const launch = launchTime(stage)
+    const hit = contactTime(stage)
+    const phase = stage === 3 ? 'PLUNGE' : 'WRONG'
+    const cue = (age, options = {}) => landing({ phase, stage, age, ...options })
+    const end = stage === 3 ? tuning.plunge : hit + 0.48
+    near(cue(0).zoom, 0)
+    near(cue(launch - 0.11).spring, 0)
+    assert(cue(launch + 0.09).spring > 0.12)
+    near(cue(launch + 0.09).pitch, 0)
+    near(cue(launch + 0.46).spring, 0)
+    assert(cue(launch).zoom > 5)
+    assert(cue(launch + (hit - launch) * 0.56).zoom > 10)
+    assert(cue(hit - 0.13).rush > 0.94)
+    assert(cue(hit).zoom < -5)
+    near(cue(end).zoom, 0)
+    near(cue(end).rush, 0)
+    let prev = cue(0)
+    for (let i = 1; i <= 480; i++) {
+      const age = (end * i) / 480
+      const now = cue(age)
+      assert(Math.abs(now.zoom - prev.zoom) < 0.32)
+      assert(Math.abs(now.spring - prev.spring) < 0.01)
+      for (const mode of [{ comfort: true }, { reduced: true }]) {
+        const still = cue(age, mode)
+        near(still.spring, 0)
+        near(still.zoom, 0)
+        near(still.rush, 0)
+      }
+      prev = now
+    }
+  }
+})
+
 test('both lava pits and river plunges look steeply down without tipping past vertical', () => {
   const cam = new PerspectiveCamera(60, 16 / 9, 0.05, 200)
   for (const stage of [0, 1, 2, 3]) {
@@ -2641,6 +2844,10 @@ test('both cliffs meet the opaque rails, clear the camera, and reset spray on re
       for (let i = 0; i < fire.count; i++) near(fire.getY(i), pit.floor, 1e-6)
       const targets = [pool, stone]
       const down = new Vector3(0, -1, 0)
+      for (const height of [0, 1.43, 2.8]) {
+        ray.set(base.at(0, height, pit.lip), base.f)
+        assert(ray.intersectObject(stone)[0]?.distance < pit.far - pit.lip + 3, 'see-through cave wall')
+      }
       for (const x of [-0.75, 0, 0.75]) {
         ray.set(base.at(x, 2, pit.lip - 1.21), down)
         assert(ray.intersectObject(stone)[0]?.distance < 3.4)

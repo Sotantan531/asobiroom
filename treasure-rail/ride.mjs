@@ -47,6 +47,7 @@ export const lavaPits = caveFlights.map((flight) => {
     approach,
     launch,
     lip,
+    speed,
     landing,
     floor,
     contact,

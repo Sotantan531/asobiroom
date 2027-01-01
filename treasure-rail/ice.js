@@ -125,6 +125,16 @@ export function glacier(batch, s) {
   if (!entry && s % 3) return
   const fork = junctionAt(s)
   const offset = fork && s - fork.fork
+  if (fork && offset >= 15 && offset < 18) {
+    // A snow-capped buttress gives the leading edge of the split depth
+    // when seen head-on through the whiteout. All three feet meet the ice.
+    const rand = seed(Math.floor(fork.fork * 43))
+    const { at } = station(fork.fork)
+    berg(batch, at, rand, 0, -1.68, 19.13, 0.96, 10.44, 2.29)
+    berg(batch, at, rand, -0.26, -1.74, 17.74, 0.52, 4.19, 1.26)
+    berg(batch, at, rand, 0.28, -1.54, 17.28, 0.32, 2.04, 0.88)
+    if (Math.floor(fork.fork) % 21 >= 7) arch(batch, station(fork.fork + 2.4).at, rand)
+  }
   const shared = fork && forkPose(offset).x < 5.7
   const branches = shared ? both : [1]
   for (const branch of branches) {

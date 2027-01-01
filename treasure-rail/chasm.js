@@ -105,12 +105,12 @@ function stonework(stage, material) {
     const edge = end === -1 ? lip : far
     for (let j = -9; j <= 9; j++) {
       const x = j * 1.19
+      // Carry the near shelf under the last ties. The far end closes
+      // against the vault, so the next tunnel cannot show through it.
       const top =
         end === -1
-          ? (stage === 0 ? -3.36 : -11.28) - rand() * 0.23
-          : Math.abs(x) < 2.34
-            ? -0.45 - rand() * 0.18
-            : -0.15 + rand() * 1.65
+          ? (stage === 0 ? -3.36 : -11.28) * smooth((abs(x) - 1.03) / 5) - 1.18 - rand() * 0.23
+          : 5.28 + 1.32 * sin(x * 0.82 + stage) + rand() * 2.21
       const z =
         edge +
         end * (1.49 + rand() * 0.63) +
@@ -139,8 +139,9 @@ function stonework(stage, material) {
       const toe = 5.33 + rand() * 1.53
       const y = floor + (2.35 - floor) * (0.37 + rand() * 0.62)
       pillar(b, rand, offset + side * toe, z, floor - 1.8, y, 1.43, 1.69, 0.93)
-      const spur = -1.41 + rand() * (2.88 - floor)
-      boulder(b, point(offset + side * (5.8 + rand()), floor + spur, z), 1.94, 2.34, 13, rand, 1.03)
+      // Embed each projecting crag in its own basalt column.
+      const spur = Math.min(y - 0.2, floor - 1.41 + rand() * (2.88 - floor))
+      boulder(b, point(offset + side * (toe - 0.61 + rand()), spur, z), 1.94, 2.34, 13, rand, 1.03)
       const base = offset + side * (3.47 + rand() * 2.54)
       pillar(
         b,
