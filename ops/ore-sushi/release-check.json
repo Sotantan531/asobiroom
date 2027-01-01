@@ -1,25 +1,25 @@
 {
   "game": "ore-sushi",
   "dateJST": "2027-01-01",
-  "revision": "afc139688beff1c49acfd3696023d3793308a99b",
+  "revision": "679c642a0c3a6f624c3093676e52a64ae4dab5d2",
   "scope": "Authenticated DEV only",
   "productionAuthorized": false,
   "play": "https://asobiroom-dev.aza106302.workers.dev/dev/ore-sushi/",
   "catalog": "https://asobiroom-dev.aza106302.workers.dev/dev/#builds",
   "versionsAtRollout": {
-    "private": "2ed26add-1b83-4a19-b6be-3665a6929247",
-    "portal": "4ca84cf1-3952-4297-b4c0-94125ab7fdf3",
-    "previousPrivate": "ecc4ac64-4b83-4aeb-8dbc-815ef7814955",
-    "previousPortal": "b0ce58e8-02ae-411b-98d5-174fadf85976",
-    "note": "後続の別作品の変更があるため、共有DEVを旧版で上書きしない。戻す必要が生じたら最新のゲート・許可リビジョンを確認し、本作の専用Workerと本作の参照だけを扱う。"
+    "private": "f4e63a11-b2a0-47e9-912d-bd3b6c187412",
+    "portal": "32620b54-9047-4352-9cb4-3a5f5d57e0ae",
+    "previousPrivate": "7fed0711-3db8-48c6-b84c-e0e57eb11dfa",
+    "previousPortal": "153babef-2af2-4bdd-b802-cb44df9eff4d",
+    "note": "直前は初回の切り返しに余裕を持たせた824a68d。共有DEVの他作品を旧版で上書きしない。切り戻しが必要な場合は最新の許可リビジョンとゲートを検査し、本作の参照だけを対象にする。"
   },
   "deploymentIds": {
-    "asobiroom-dev": "74a65027-8074-49d2-bde2-714e7d4c6eca",
-    "asobiroom-ore-sushi-dev": "879f13d5-c9a4-4d17-9c64-76d579b8ce6c"
+    "asobiroom-dev": "ae467012-c7b5-49f9-805e-57aa105565d2",
+    "asobiroom-ore-sushi-dev": "49c5df26-aec4-4909-be29-24b12357943d"
   },
   "portalRecheck": {
-    "version": "c1ab4f78-af1d-498a-9c34-0ee24541fb56",
-    "deploymentId": "8b17124f-13cd-410e-a984-ad68ec461822",
+    "version": "32620b54-9047-4352-9cb4-3a5f5d57e0ae",
+    "deploymentId": "ae467012-c7b5-49f9-805e-57aa105565d2",
     "entryCount": 1,
     "tileCount": 1,
     "gate": true,
@@ -27,85 +27,139 @@
     "progress": true
   },
   "modulesSHA256": {
-    "assets.mjs": "55dadd2cb79cd9e72ec7142be39bf7e9dd880bce8c72701d33785ae9ba079390",
-    "ranks.mjs": "2a15a663d67fe03fed5e33bd8d181e32bdd876e3254ee6bbc193605f662aedd7",
-    "rules.mjs": "992e72fac51676c618635619770a9245577eb6e8ecd803a2cf5da1063d03b3a9",
-    "worker.mjs": "7f62266f808fb0b70bfdb26b7a7a1d8f8a3bc9eeb2020c06ab165e5bdf8308d8"
+    "assets.mjs": "a690516c25f37644c36d42731c93ac76a4140eb519f1dd565a23df41f06ee694",
+    "ranks.mjs": "9d9c86db188d254b1f4329bea7e2e00a0515e3974cb996bfe22510a00b425ae9",
+    "rules.mjs": "bc66fda4ccca75c3026bd147cc55141ff973ab3067092ca3f1e9dd8328279a2f",
+    "worker.mjs": "bd2785a4e3ee68d8efd2eb675cd1258073f1d0a93c9f5b8d7b374a0321b16a03"
   },
   "environment": {
     "automated": "Linux, Node.js 24.22.3, SQLite in memory, Python 3 / Playwright",
-    "browser": "Chromium 156.0.8078.79 / ANGLE, Mesa llvmpipe LLVM 19.1.7, 4 vCPU quota. WebKitGTK 2.52.6 / Xvfb.",
-    "timing": "rush.py、smoke.py、perf.pyは実時間。browser.pyは時計を制御。動画の24 fpsとシミュレーションの周回数は実機の描画性能ではない。",
-    "d1": "Miniflare 5.20261217.1, workerd 1.20261217.1. 使い捨てローカルD1、外部リクエスト無効。"
+    "browser": "Chromium 156.0.8078.79 / ANGLE, Mesa llvmpipe LLVM 19.1.7, 4 vCPU. WebKitGTK 2.52.6 / Xvfb.",
+    "timing": "rush.py、smoke.py、perf.pyは実時間。browser.pyと録画の時計は制御した。物理更新と動画のフレームレートは実機の描画速度とは別に扱う。",
+    "scope": "初回反映ea8ccda、配置調整824a68d、描画準備679c642。構成と採点を維持し、最初の切り返しに余裕のないシードを抽選候補から除いた。描画とゲームの統合確認には、変更のない部分に限り直前の候補での結果も使用。最終版のパッケージで認証経路、実時間入力、採点、端末内の一時D1、リトライ30回と通信の復帰を再検証した。",
+    "d1": "Miniflare 5.20261217.1 / workerd 1.20261217.1。外部リクエストを無効にした使い捨てローカルD1。"
   },
   "opening": {
-    "method": "サーバー検証と同じシミュレーション。秒数は減速、超ギリギリ演出、端末の処理落ちを含まない基準値。両側からの同時攻撃は手を2本、判断を1回と数えます。 切り返しは横位置 +150 mmで静止した状態から−40 mmを過ぎるまで。",
-    "previousRevision": "2fcd3eb8ffd77058f1c822a7b0513af71f88ad7c",
-    "previousSalmon": {
-      "dish": "サーモン",
-      "firstLapSeconds": 27.825,
-      "firstJumpSeconds": 81.67,
-      "first10SecondsHands": 3,
-      "crossFromEdgeMs": 375,
-      "firstLapHands": 9
+    "method": "1周目を4,096個の異なるシードで検査。最初の接触と最初の両手の秒数は位置の両極から計算した基準範囲で、皿との衝突、スロー演出、実時間の処理落ちを含まない。最初の4回は手や前脚が来る側を示す。",
+    "previousRevision": "afc139688beff1c49acfd3696023d3793308a99b",
+    "firstFour": {
+      "右左右左": 512,
+      "左右右左": 512,
+      "右左左右": 512,
+      "左左右左": 512,
+      "右右左右": 512,
+      "左右左左": 512,
+      "右左右右": 512,
+      "左右左右": 512
     },
+    "firstAnimal": {
+      "dog": 1990,
+      "cat": 2106
+    },
+    "firstDistinctTicksSalmon": 32,
+    "firstTurnMinDishGapM": 0.8102,
+    "opportunities": 16,
     "updated": [
       {
         "dish": "サーモン",
         "firstLapSeconds": 23.556,
-        "firstJumpSeconds": 9.03,
-        "first10SecondsHands": 6,
-        "crossFromEdgeMs": 267,
-        "firstLapHands": 16
+        "firstAttack": [
+          2.619,
+          2.878
+        ],
+        "firstJump": [
+          8.915,
+          9.145
+        ]
       },
       {
         "dish": "マグロ",
         "firstLapSeconds": 24.64,
-        "firstJumpSeconds": 9.445,
-        "first10SecondsHands": 6,
-        "crossFromEdgeMs": 258,
-        "firstLapHands": 16
+        "firstAttack": [
+          2.739,
+          3.01
+        ],
+        "firstJump": [
+          9.325,
+          9.566
+        ]
       },
       {
         "dish": "たまご",
         "firstLapSeconds": 25.42,
-        "firstJumpSeconds": 9.745,
-        "first10SecondsHands": 6,
-        "crossFromEdgeMs": 267,
-        "firstLapHands": 16
+        "firstAttack": [
+          2.826,
+          3.105
+        ],
+        "firstJump": [
+          9.62,
+          9.869
+        ]
       },
       {
         "dish": "えび",
         "firstLapSeconds": 24.895,
-        "firstJumpSeconds": 9.543,
-        "first10SecondsHands": 6,
-        "crossFromEdgeMs": 267,
-        "firstLapHands": 16
+        "firstAttack": [
+          2.768,
+          3.041
+        ],
+        "firstJump": [
+          9.421,
+          9.665
+        ]
       },
       {
         "dish": "いくら",
         "firstLapSeconds": 24.64,
-        "firstJumpSeconds": 9.445,
-        "first10SecondsHands": 6,
-        "crossFromEdgeMs": 208,
-        "firstLapHands": 16
+        "firstAttack": [
+          2.739,
+          3.01
+        ],
+        "firstJump": [
+          9.325,
+          9.566
+        ]
       },
       {
         "dish": "大トロ",
         "firstLapSeconds": 23.907,
-        "firstJumpSeconds": 9.164,
-        "first10SecondsHands": 6,
-        "crossFromEdgeMs": 267,
-        "firstLapHands": 16
+        "firstAttack": [
+          2.658,
+          2.92
+        ],
+        "firstJump": [
+          9.047,
+          9.281
+        ]
       }
     ]
+  },
+  "realTimeRuns": {
+    "touch": {
+      "completeLaps": 2,
+      "inputs": 49,
+      "score": "5,211 点",
+      "maxCombo": 37,
+      "targetDelayMs": 185,
+      "autoPauses": 0
+    },
+    "pc": {
+      "completeLaps": 2,
+      "inputs": 59,
+      "score": "5,104 点",
+      "maxCombo": 36,
+      "targetDelayMs": 185,
+      "autoPauses": 0
+    }
   },
   "testsPassed": {
     "test": 13,
     "test-rush": 6,
-    "test-cues": 3,
-    "test-records": 4,
+    "test-cues": 4,
+    "test-records": 5,
     "test-volume": 3,
+    "test-patterns": 5,
+    "test-pets": 4,
     "test-food": 12,
     "test-room": 4,
     "test-people": 6,
@@ -123,12 +177,12 @@
       "nominal": 60,
       "sessions": 24,
       "complete": 24,
-      "simulatedHz": 52.19,
+      "simulatedHz": 52.2,
       "laps": 576,
       "avoids": 12720,
       "jumps": 3024,
       "minVisibleMs": 992,
-      "minJumpCueMs": 492
+      "minJumpCueMs": 517
     },
     {
       "nominal": 30,
@@ -139,7 +193,7 @@
       "avoids": 12720,
       "jumps": 3024,
       "minVisibleMs": 975,
-      "minJumpCueMs": 475
+      "minJumpCueMs": 500
     },
     {
       "nominal": 20,
@@ -149,8 +203,8 @@
       "laps": 576,
       "avoids": 12720,
       "jumps": 3024,
-      "minVisibleMs": 967,
-      "minJumpCueMs": 458
+      "minVisibleMs": 958,
+      "minJumpCueMs": 483
     }
   ],
   "measurements": {
@@ -162,300 +216,244 @@
       "dpr": 2,
       "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
       "quality": "auto",
-      "startup_seconds": 8.213,
-      "intervals": 369,
-      "fps": 8.92,
-      "p50_ms": 100.1,
-      "p95_ms": 166.7,
+      "startup_seconds": 10.994,
+      "intervals": 239,
+      "fps": 9.02,
+      "p50_ms": 100.0,
+      "p95_ms": 166.6,
       "long_interruptions": 0,
-      "peak_js_heap_MiB": 42.92,
+      "peak_js_heap_MiB": 48.08,
       "framebuffer_last": [
         319,
         692
-      ],
-      "end_laps": 1
-    },
-    "pc": {
-      "resolution": [
-        1280,
-        720
-      ],
-      "dpr": 1,
-      "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
-      "quality": "auto",
-      "startup_seconds": 8.292,
-      "intervals": 254,
-      "fps": 6.12,
-      "p50_ms": 150.0,
-      "p95_ms": 216.7,
-      "long_interruptions": 0,
-      "peak_js_heap_MiB": 43.14,
-      "framebuffer_last": [
-        716,
-        403
       ],
       "end_laps": 1
     }
   },
   "checks": [
     {
-      "item": "開幕と初周",
+      "item": "出現順と間隔の変化",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "test-rush.mjs、旧版と新版の rules.mjs の比較、rush.py",
-      "finding": "サーモンは減速と演出を除く基準で、開始10秒の手が3本から6本、1周目が9本から16本。最初の両側攻撃は81.67秒から9.03秒に早まり、1周は27.825秒から23.556秒に短縮。左右交互の手、切り返し、両側、つかみ直し、大皿と最後の連続攻撃を配置。"
+      "evidence": "test-patterns.mjs、追加の4,096シード比較、smoke.py",
+      "finding": "サーモンで最初の接触は2.619〜2.878秒。最初の4回の左右は8通り、接触時刻は32通りの物理ステップに分布。初周は猫が先に2,106回、犬が先に1,990回登場。初周に両方1回ずつ現れる。猫と犬の予告は通常より0.15秒長く表示する。リトライ時には直前の4回の並びを除く。初周の回避機会は従来の16回分。"
     },
     {
-      "item": "方向転換とジャンプ",
+      "item": "回避可能なコースの制約",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "test.mjs、browser.py、device.py、比較走行",
-      "finding": "端から中央へ戻るときだけ加速。サーモンで +150 mmから−40 mmを過ぎるまで375 msから267 msに短縮。左右が重なると後の入力を優先し、指のスライド、左右とジャンプの同時押し、描画間の短い入力を検査。"
+      "evidence": "test-patterns.mjs の144シード、各35周。test-rush.mjs は旧チケットの互換性を検査",
+      "finding": "異なる組同士の接触間隔の観測最小は約565ミリ秒、両手が関わる場合は約960ミリ秒。同時の両手は位置を揃え、連続する席はまとめてずらす。追撃の途中で反対側に切り返す必要はない。"
     },
     {
-      "item": "最初の両手に対するジャンプ猶予",
+      "item": "案内の正確さと回避余裕",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "test-cues.mjs の追加検査、配信と同じ rules.mjs と handCues / prompt",
-      "finding": "6種、表示20・30・60・120 Hz、物理更新との全位相、表示から0〜550 msまで1/120秒刻み、計5,226通り。接触・スローのない案内どおりの進路で「今だ！」の表示時点から450 ms後までの全入力で成功。入力処理までの実機遅延や個人差は含まない。"
+      "evidence": "test-cues.mjs、追加の入力試験と画面撮影",
+      "finding": "左右と次の方向、犬の追撃、両手のジャンプを区別。画面に出た案内だけを使う6種×表示3条件×反応2条件の全36試行が50周を無接触で完走し、採点も一致。最初のジャンプの表示位相と入力遅れを変えた5,226通りで少なくとも450ミリ秒まで全て成功。"
     },
     {
-      "item": "予告だけによる回避",
+      "item": "反応時間と画面更新のばらつき",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "node ops/ore-sushi/test-cues.mjs --report",
-      "finding": "6種×3通りの画面更新頻度×入力待ち200・400 msを各50周。全1,800周、回避40,608回、皿衝突0回。最短予告1,033 ms。サーバーと同じ再計算で各結果が一致。"
+      "evidence": "追加の物理シミュレーション。描画性能や人の実測値を含まない",
+      "finding": "固定の表示間隔は48シード、6種、20・30・60・120 Hz、反応0〜400ミリ秒の5段階。5,760試行で計201,600周、回避4,515,840回、脱落と皿の接触はいずれも0。さらに更新間隔と反応時間を変えた72試行で計1,728周。後者は入力の再採点とハイライトの一致も照合。"
     },
     {
-      "item": "不規則な画面更新",
+      "item": "動物の予告と捕獲",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "追加検証 pace.mjs、72試行、毎回異なる反応時間と描画間隔",
-      "finding": "200〜342 msの反応待ちに更新待ちを加え、平均52.19・27.92・19.06 Hzで全72走が24周完了。計1,728周、回避38,160回。20 Hz相当でも24走完走。最短の方向予告967 ms、ジャンプ直前の合図458 ms。実ブラウザーの描画速度とは別の計算。"
+      "evidence": "test-patterns.mjs、test-pets.mjs、browser.py、video.py 通常・dog",
+      "finding": "両方向、全6種の寿司、猫の一振り、犬の1回目と2回目の捕獲を検査。犬の追撃は同じ側で、回避の加点は1回。動物に取られたときは皿をテーブルに運び、前脚で押さえる。人の食事演出も別に確認。"
     },
     {
-      "item": "客の新しい動作と接触",
+      "item": "肉球・指と縁の接触",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "test-rush.mjs、test-people.mjs、browser.py、追加の指差し試験",
-      "finding": "フェイント、追いかけ、別皿からの変更、親子、横取りの動作と予告を確認。142地点で人差し指と皿の縁のずれは最大1.30 mm、親指は1.74 mm以内。通常2,800、新規7,620のサンプルでテーブル・レールとの干渉を検出せず。子どもの指差しは3,015件でテーブル面に入る頂点を検出せず。サンプル以外の全動作は保証しない。"
+      "evidence": "test-people.mjs、test-pets.mjs、実描画の連続フレーム",
+      "finding": "両カーブと直線で6,282通りの座標を検査。スキニング後の前脚を4,872通り調べ、肉球の頂点から縁への最大距離は約2.04 mm。客の斜めの動きも含む628通りで親指と人差し指は2 mm以内。拘束を変えず肩の回転を補正した。"
     },
     {
-      "item": "ギリギリ判定と二重加点防止",
+      "item": "実時間でのタッチとキー操作",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "test.mjs、test-rush.mjs、test-records.mjs",
-      "finding": "通常50点、ギリギリ150点、超ギリギリ300点、両手は一組200点にコンボを加算。1/120秒単位の成否の境界、停止状態・高さ・移動方向、0.26秒演出中の操作と再現性、つかみ直し、失敗時の加点なし、偽スコア拒否を検査。"
+      "evidence": "rush.py。縦390×844とPC 1152×648、Chromium。DEV用の端末内サーバーに対する自動入力",
+      "finding": "画面上の矢印とジャンプを読み、ネイティブの入力を送信。時計、コース抽選、スコア、応答内容を差し替えずに各2周。1周目に猫と犬の両方に対処。2周を通過してから入力を止め、捕獲と結果まで確認。詳細は realTimeRuns を参照。"
     },
     {
-      "item": "周回難度・反応",
+      "item": "操作と画面の回転",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "test-rush.mjs、browser.py の各ジェスチャー、実際の走行画面",
-      "finding": "2周目からフェイントなど、3周目に親子と横取り、4周目に店員と大食い、5周以降の混雑、10周以降の組み合わせを検査。周回や回避での吹き出しを予告欄から分離。"
+      "evidence": "browser.py、device.py、hud.py",
+      "finding": "同時タッチ、方向ボタン間のスライド、方向キーとジャンプ、重なった入力と短いタップ、ポーズと再開。縦横14サイズ、合計140場面で表示の重なりなし。セーフエリアと結果画面のスクロールも確認。"
     },
     {
-      "item": "実時間の入力・リトライ",
+      "item": "閉路・移動・得点・周回の互換性",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "python ops/ore-sushi/rush.py 出力先 touch 2 160 と keyboard 2 160",
-      "finding": "配信用ファイルと時計は無変更。画面の指示からタッチとキーを別々に自動入力。待機160 ms、次が予告されたときは切り替え時に入力。双方とも2周後に操作をやめ、51.2 m、手37回、最大37コンボ、5,211点。リトライ、一時停止も成功。人間による初見テストではない。"
+      "evidence": "test.mjs、test-rush.mjs、test-food.mjs、test-room.mjs、browser.py",
+      "finding": "周回の継ぎ目、カーブ、皿の衝突と減速、両手・追撃の重複防止、通常50点、ギリギリ150点、超ギリギリ300点、両手1組200点、周回とコンボ、既存の客の動作と食事を確認。"
     },
     {
-      "item": "長時間のプレイとリプレイ",
+      "item": "長時間の周回と再現",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "test.mjs",
-      "finding": "405周、ゲーム内6,883.08秒、1,351,711点を再現。最終イベント72件、入力変化11,951件。長時間の物理シミュレーションであり、実機を連続稼働した時間ではない。"
+      "evidence": "追加の入力試験、test.mjs、test-cues.mjs",
+      "finding": "6種類の寿司別に異なるシードで405周。各約115分相当を物理演算で進め、各9,294回回避。サーバーの再計算と最後の8秒のリプレイで、捕獲位置、相手、得点が一致。旧ルールの405周テストも維持。"
     },
     {
-      "item": "閉路と衝突・食事",
+      "item": "再試行と復帰",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "test.mjs、test-food.mjs、test-room.mjs、test-people.mjs、browser.py",
-      "finding": "周回の継ぎ目、慣性、先行入力、皿での減速とコンボ切れ、6種のネタ、客8人の食事、受け渡しを確認。"
+      "evidence": "device.py、smoke.py、recovery.py、webkit.py",
+      "finding": "30回の再試行。両動物の登場後の5〜30回目でDOM 230、ジオメトリ85、テクスチャ38と一定。5・10・20・30回目のGC後のJSヒープは約10.0、10.2、10.2、10.4 MB。WebGL再初期化、必須ファイルの失敗後の再読み込み、装飾テクスチャ欠損時、通信断、再開を確認。WebKitGTK 2.52.6でも起動、猫の捕獲、結果と再挑戦を確認。"
     },
     {
-      "item": "UIと画面回転",
+      "item": "画像共有とサウンド",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "hud.py、browser.py、device.py",
-      "finding": "縦横14サイズ計84場面でHUD要素の重なりなし。320px幅、PC、セーフエリア、横向きの結果表示、切り返しの次の予告を検査。"
+      "evidence": "video.py、smoke.py、recovery.py、ブラウザーの出力と再生音",
+      "finding": "猫と犬の鳴き声を同じ効果音ファイルに収録。音量変更・ミュート・一時停止を確認。結果画像は1080×1350。動物名、使用した寿司、称号、得点と周回を含むXの共有文を端末内で確認。外部投稿なし。"
     },
     {
-      "item": "中断・復帰・保存設定",
+      "item": "開始ごとのコースと採点の紐付け",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "smoke.py、recovery.py、device.py",
-      "finding": "時計を変えずに起動・ゲームオーバー・リトライ・一時停止・再開・再読み込みを確認。WebGLの復帰、直接描画、必須画像の再読み込み、装飾素材なしの代替表示、音量とミュートの保存が動作。"
+      "evidence": "test-records.mjs、test-patterns.mjs、test-workerd.mjs",
+      "finding": "開始時にクライアントが送るシードを既存の使い切りチケットに固定。入力の再生と捕獲、得点を検証。異なるチケット、終了時のシード追加、改変、二重送信を拒否。旧タブのチケットは旧ルールで検証。開始前に改造したクライアントがコースを選ぶことを防ぐ仕様ではない。"
     },
     {
-      "item": "再挑戦のリソース",
+      "item": "順位と通信負荷",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-volume.mjs、test-workerd.mjs、test-records.mjs、smoke.py",
+      "finding": "既存の通算・週間・寿司別、同点、非公開、再接続、読み取りキャッシュを維持。外部通信を遮断した一時DBで2万件の既存ベストと順位集計を照合。順位17,201の読み取りは集計前17,202行、集計後203行。開始・終了に通信し、抽選による追加の通信とDBの移行なし。"
+    },
+    {
+      "item": "認証経路と統合一覧",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-build.mjs、test-workerd.mjs、ローカルの認証用テスト、Cloudflareで配信コードを照合",
+      "finding": "ローカルで未認証時401。テスト認証後に統合一覧のカードをタップし、リビジョン、noindex、開始、猫の捕獲、プロフィール、端末進捗、試験順位、一覧への復帰を確認。Cloudflare側の稼働版でカードと登録が各1件、認証、バージョン検査、進捗スクリプト、サービス接続を確認。"
+    },
+    {
+      "item": "DEV版の反映と隔離",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "git archive の再ビルド、Cloudflare の Versions、Deployments、Settings、稼働中のモジュールを再取得",
+      "finding": "43ファイル。4モジュールのビルドと再ビルドがバイト単位で一致し、配信後の内容も照合。専用Workerの公開サブドメインとプレビューURLは無効。共有DEVの最新50モジュールを起点に本作の許可リビジョンと画像のバージョンだけを変更。既存の24バインディング、専用側の1バインディング、ランタイムとハンドラの一致を確認。"
+    },
+    {
+      "item": "他のゲームと共通機能",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "差分、Node.jsの回帰テスト9ファイル、DEV反映の前後比較",
+      "finding": "リポジトリの変更は ore-sushi と ops/ore-sushi 内。カタログ、集計、ランキング、D1を含む既存31件が成功。共有環境の他作品を旧版に戻していない。"
+    },
+    {
+      "item": "追加素材",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "credits.txt、make-coats.mjs、配信用パッケージ",
+      "finding": "動物は専用の手続き的な3D形状と毛並みアトラス。鳴き声は本作用に生成した音源を既存の効果音ファイルに収録。実店舗名や他作品のキャラクター素材、外部音源配信、追加の有料契約はない。"
+    },
+    {
+      "item": "大きな予告のみで1周目を走る",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-cues.mjs の6種×25コースに加え、144通り×6種×4表示条件×反応4条件の試験",
+      "finding": "「次」を見ず、現在の左右と「今だ！」だけに200〜450ミリ秒遅れて反応。調整前の13,824試行は全て完走したものの、最初の切り返し時に他の皿に計43回接触。切り返しが必要なときに81 cm以上の余裕を確保した調整後は全件完走、皿への接触0回。"
+    },
+    {
+      "item": "動画作成と再生",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "video.py 通常・dog・expert、ffprobe、録画の復号",
+      "finding": "ゲーム内の720×1280動画は猫198フレーム、犬の追撃256フレーム、12周のいくら321フレーム。H.264とOpusを保存・再生。回転・セーフエリア5画面で操作確認。確認用の外部ファイルはAACに変換した。動画の共有操作は投稿の手前で止めている。"
+    },
+    {
+      "item": "添付用プレイ映像の整合性",
       "status": "PASS",
       "relevance": "non-blocking",
-      "evidence": "device.py、明示的なGC後のChromium計測",
-      "finding": "1回目と30回目の再挑戦でDOM数229、形状58、テクスチャ28。JavaScriptヒープは8,974,480から9,410,088バイト。GPU・プロセス全体の計測や無制限のリーク検査は含まない。"
+      "evidence": "固定24 Hzのローカル撮影、ゲーム内音声のオフライン再生、確定版で入力と得点を再照合",
+      "finding": "初回反映版で抽選値13とキー入力を固定して撮影。23.29秒で1,236点、10コンボ。超ギリギリ、両手、柴犬の2回目の捕獲まで。映像559フレームを全て復号し、音声と映像の長さの差は1ミリ秒未満。最終版で同じ抽選値と入力を再生して全ステップ区間の記録が一致。音量のみ共有用に調整した。"
     },
     {
-      "item": "タイトル・プロフィール・進捗",
+      "item": "消音時の動画と代替録画",
       "status": "PASS",
       "relevance": "blocking",
-      "evidence": "browser.py、ローカル認証の統合一覧、test-records.mjs",
-      "finding": "タイトル、ネタ変更、遊び方、設定、テーマ、プロフィール名と進捗を確認。ローカルのテストセッションでは開始・終了各1回。お気に入りは共有実装を維持。"
+      "evidence": "video.py mute、fallback、ffprobe",
+      "finding": "消音時は音声トラックなし。WebCodecsが使えない場合はMediaRecorderで録画し、VP9とOpusを再生。端末共有APIを模擬し、ボタンを押したときだけファイルの受け渡しが起きた。"
     },
     {
-      "item": "サウンドと画像",
-      "status": "PASS",
-      "relevance": "blocking",
-      "evidence": "recovery.py、smoke.py、browser.py、test-build.mjs",
-      "finding": "新しい驚き・笑い・歓声の素材は本作用に生成。3音源を読み込み、BGM、効果音、消音、音量の保存と復帰を確認。画像保存は縦横とも1080×1350。録音、マイクや外部SNSへの自動送信なし。"
-    },
-    {
-      "item": "ゲーム固有の順位・再計算",
-      "status": "PASS",
-      "relevance": "blocking",
-      "evidence": "test.mjs、test-records.mjs、test-volume.mjs、smoke.py、test-workerd.mjs",
-      "finding": "今回の規則をクライアントと検証側で共有。通算・週間・寿司別、重複・改変拒否、記録非公開、通信失敗と再接続、同点、順位再計算、トランザクション失敗からの復旧に合格。書き込みはメモリー内SQLiteまたはローカルD1。"
-    },
-    {
-      "item": "読み書きの抑制",
-      "status": "PASS",
-      "relevance": "blocking",
-      "evidence": "ローカルのworkerd / D1、smoke.py、test-records.mjs",
-      "finding": "ランキング対象の走行で開始・結果は各1回、走行中の定期送信なし。順位表を必要時に取得、同一条件の連続読取をまとめる。ローカルD1の2万レコードで17,201位の参照は従来の行走査17,202行に対し既存の区間集計203行。実際の課金・応答時間は未計測。"
-    },
-    {
-      "item": "DEVスコア継続の扱い",
+      "item": "開始前の描画準備",
       "status": "PASS",
       "relevance": "non-blocking",
-      "evidence": "差分とローカルD1の更新・同点テスト",
-      "finding": "既存の端末ベストとDEVの週間・通算データを消さずに継続。今回の調整では表、索引、集計、移行を変更していない。以前の規則で得た点数を新しい規則に換算していない。切替前のタブの走行は入力再計算が一致しない場合に登録できないため、試遊時は再読み込みを推奨。"
+      "evidence": "test-patterns.mjs、同じ出現順での計測、Chromium、WebKitGTK",
+      "finding": "6種の寿司で準備専用のシミュレーションを検査。独立した2秒時点の姿勢だけを1回描き、実際のプレイや開始チケットの作成は行わない。比較用の犬の登場で約750ミリ秒かかったフレームがあり、試作の事前描画後は同コースで予告中の最長が約333ミリ秒。実時間の最終試験は realTimeRuns を参照。"
     },
     {
-      "item": "再ビルドと配信の整合性",
-      "status": "PASS",
-      "relevance": "blocking",
-      "evidence": "git archive、build.mjs、test-build.mjs、4モジュールのSHA-256照合",
-      "finding": "配信コミットから41ファイルを同梱した専用Workerを再生成し、4モジュールすべて配信時とバイト単位で一致。先行ブラウザー検証版のassets、rules、ranksも同一。workerのみコミットIDが変化。"
-    },
-    {
-      "item": "認証・統合一覧・隔離",
-      "status": "PASS",
-      "relevance": "blocking",
-      "evidence": "test-build.mjs、test-workerd.mjs、ローカル統合テスト、CloudflareのDEV配信内容",
-      "finding": "未認証を拒否し、認証後に開発中の一覧から640×360画像のあるカードをタップ。配信リビジョン、起動、進捗、結果、順位表示、一覧へ戻る経路をローカルで検証。DEV用noindexを維持。認証情報は専用Workerへ転送しない。"
-    },
-    {
-      "item": "DEVの展開と更新競合",
-      "status": "PASS",
-      "relevance": "blocking",
-      "evidence": "Cloudflareのversions・deployments・settings・稼働中モジュール照合",
-      "finding": "共有側は今回の作品の配信許可リビジョンと画像参照だけを更新し、既存の24バインディングを維持。共有50・専用4モジュールの配信時の内容と100%適用を照合。専用Workerは公開用サブドメインとプレビュー無効、既存のasobiroom-stats-rollups-devのみを使用。後続の別作品更新後にも本作の登録と画像が各1件、ゲートの照合、進捗、サービス接続を再確認。"
-    },
-    {
-      "item": "既存ゲームと共通機能",
-      "status": "PASS",
-      "relevance": "blocking",
-      "evidence": "git diff、Node.jsの回帰テスト9ファイル31件",
-      "finding": "変更範囲はore-sushiとops/ore-sushiのみ。20作品と64画像の検査、カタログ、共有設定、プロフィール、ランキング、計測とDEV分離を対象とした回帰検査が通過。全作品を手動で通しプレイしたわけではない。"
-    },
-    {
-      "item": "制作素材とライセンス",
-      "status": "PASS",
-      "relevance": "blocking",
-      "evidence": "credits.txt、差分、test-build.mjs",
-      "finding": "追加は本作向けの音声素材と既存モデルの動作、表示、判定と検査。既存のThree.jsとReggae Oneの表示を維持し、配信依存や外部サービスの追加なし。"
-    },
-    {
-      "item": "参考画像との写実性の一致",
+      "item": "添付参考画像と同水準の写実性",
       "status": "FAIL",
       "relevance": "non-blocking",
-      "evidence": "撮り直したプレイ画面と参考画像の目視比較",
-      "finding": "低いカメラ、手と皿の位置、警告、ボタンの配置を維持。髪・指の細かな皺や衣服、局所反射は参考画像の写実度に未達。本更新では序盤の遊びやすさと反応の強化を優先。"
+      "evidence": "手、客、寿司、動物の実描画を目視",
+      "finding": "店内と皿、手はリアルタイム3D。動物の目・毛並み、客の肌と髪は造形を簡略化しており、写真のような質感には達していない。"
     },
     {
-      "item": "クラウドのソフトウェア描画で30 fps",
+      "item": "クラウドでのCPU描画の30 fps達成",
       "status": "FAIL",
       "relevance": "non-blocking",
       "evidence": "perf.py、測定結果はmeasurements",
-      "finding": "起動・先頭10フレームを除いたrequestAnimationFrameの間隔。自動画質、消音、ランキング送信なし。縦8.92 fps、PC 6.12 fps。10 fpsを割ると1描画あたりの更新時間上限により実時間より進行が遅くなる。JSヒープはGPU等を含まない。実機性能とは区別する。"
+      "finding": "専用GPUのない実行環境で30 fps未満。長い停止では自動ポーズが入る。実機GPUでの性能と操作遅延は別途実測が必要。"
+    },
+    {
+      "item": "スマートフォン実機の描画性能と操作感",
+      "status": "NOT VERIFIED",
+      "relevance": "non-blocking",
+      "evidence": "Chromiumで端末サイズとタッチを模擬、WebKitGTKを別途検査",
+      "finding": "AndroidとiPhone実機での初回シェーダー作成、遅延、発熱、メモリー、動画保存の検証が残る。"
     },
     {
       "item": "認証後の実DEVブラウザー動作",
       "status": "NOT VERIFIED",
       "relevance": "non-blocking",
-      "evidence": "ネットワーク制限によりDEVドメインが403",
-      "finding": "ドメインの常時許可追加は自動承認審査で拒否。Cloudflareの稼働状態とコードの照合、ローカルのテスト認証を使った機能検査まで。実DEVでのログイン後の遷移、実データへの順位登録、負荷の実測は未確認。"
+      "evidence": "DEVドメインへのブラウザー接続は環境のネットワーク制限で403。ドメインの常時許可追加は自動承認審査で拒否。",
+      "finding": "稼働版の配信内容とバインディングをCloudflareで再取得し、同一ファイルとテスト認証のローカル環境で動作を検証した。実DEVへログインしてのプレイは未実施。"
     },
     {
-      "item": "スマートフォン実機のFPS・操作遅延",
+      "item": "人による初見難度・リトライ率",
       "status": "NOT VERIFIED",
       "relevance": "non-blocking",
-      "evidence": "クラウド上のブラウザーと画面寸法による試験",
-      "finding": "iOS・Android実機で30〜60fpsの達成、端末負荷、実入力遅延は未確認。遅い描画や入力の試験は実機検査の代用にはならない。"
+      "evidence": "予告を読む入力試験と反応時間のシミュレーション",
+      "finding": "自動入力では初見の理解や楽しさを実測できない。DEVで人が遊んだ感想と初回の切り返しを確認したい。"
     },
     {
-      "item": "初心者・経験者の継続時間と体感",
-      "status": "NOT VERIFIED",
-      "relevance": "non-blocking",
-      "evidence": "入力の自動化と予告タイミングの確認",
-      "finding": "見てから回避できる経路と猶予を検査。初見の利用者を集めた試遊、平均プレイ時間や再挑戦率の実測は行っていない。"
-    },
-    {
-      "item": "SNS投稿",
+      "item": "SNSへの実投稿",
       "status": "N/A",
       "relevance": "out of scope",
-      "evidence": "投稿前までをテスト",
-      "finding": "本人の操作で投稿する仕様。文面と端末内の保存・共有呼び出しだけを検査し、実際の投稿は行っていない。"
+      "evidence": "投稿を自動実行しない仕様",
+      "finding": "共有文と動画・画像作成を確認。SNSへの投稿はしていない。"
     },
     {
       "item": "対人同期",
       "status": "N/A",
       "relevance": "out of scope",
-      "evidence": "1人用のエンドレスアクション",
+      "evidence": "1人用ゲーム",
       "finding": "対人プレイ機能はない。"
     },
     {
       "item": "本番公開の承認",
       "status": "NOT VERIFIED",
       "relevance": "blocking",
-      "evidence": "DEV限定の指示",
-      "finding": "本番公開の許可なし。DEVでの確認後に明示許可があるまで本番に反映しない。"
+      "evidence": "DEV限定の依頼",
+      "finding": "ユーザーによるプレイ確認と明示的な本番公開許可が必要。"
     },
     {
-      "item": "本番DB・順位・統計・公開カタログ・SEO・広告",
+      "item": "本番DB・順位・統計・公開一覧・SEO・広告",
       "status": "N/A",
       "relevance": "out of scope",
       "evidence": "DEV専用更新",
-      "finding": "本番の変更・試験投稿は対象外。今回、外部DBへの試験登録や移行はなく、設定や台帳の本番変更も行っていない。"
-    },
-    {
-      "item": "別エンジンでの起動・再試行",
-      "status": "PASS",
-      "relevance": "non-blocking",
-      "evidence": "webkit.py、WebKitGTK 2.52.6、仮想画面393×852",
-      "finding": "開始、捕獲、28点の結果とリトライでの0点復帰に成功。音声と記録公開はオフ。iOS上のSafariの試験ではない。"
-    },
-    {
-      "item": "通常・消音・長時間プレイの動画作成",
-      "status": "PASS",
-      "relevance": "non-blocking",
-      "evidence": "video.py 通常版、mute、expert、ffprobe",
-      "finding": "通常と消音は195フレーム、12周・255回回避・36,881点の操作再現は321フレーム。720×1280、24 fpsのH.264を復号。縦横での中止、再作成、保存、再生、リトライを検証。音声トラックは消音時だけなく、音付きでは映像との長さの差が50 ms未満。Xの投稿文をローカルで検査。"
-    },
-    {
-      "item": "録画中断とフォールバック",
-      "status": "PASS",
-      "relevance": "non-blocking",
-      "evidence": "video.py の通常版再試験とfallback、端末共有は模擬",
-      "finding": "高負荷の並列試験で最初の通常版がスキップ待ちでタイムアウト。別の試行で20点時に自動一時停止を確認し、検査側も画面の「つづける」で再開するよう変更。通常版は再試験で合格。VideoEncoderなしでも録画、再生、ファイル共有操作と再試行が動作。MediaRecorder経由の高負荷時は7.74秒でVP9が15フレームとコマ落ちが大きい。"
-    },
-    {
-      "item": "比較資料とプレイ映像",
-      "status": "PASS",
-      "relevance": "non-blocking",
-      "evidence": "ローカルの24 Hz記録、ffprobe、PDFの描画・リンク・QR読取",
-      "finding": "サーモンで2周、手37回、超ギリギリ1回、両手5組、5,461点。配信版のゲームに記録用の時計とキー入力を与え、同じ音源と効果をオフラインで同期。1,246コマを取得し得点・回避・衝突・コンボが入力再生と一致。実機fpsの証拠には使わない。ガイドのQRコードはDEVのゲーム直通。"
+      "finding": "本番のデプロイ、データ変更、投稿、公開カタログの更新なし。"
     }
   ]
 }
