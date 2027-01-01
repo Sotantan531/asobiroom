@@ -44,7 +44,7 @@ function berg(batch, at, rand, x, y, z, radius, height, length, floe = false) {
       const a = levels[k - 1],
         b = levels[k]
       const rim = k >= levels.length - 2
-      batch.face(a[i], b[i], b[j], a[j], 7, light * (k === 1 ? 0.73 : 1), rim ? -1 : 0)
+      batch.face(a[i], b[i], b[j], a[j], 7, light * (k === 1 ? 0.88 : 1), rim ? -1 : 0)
     }
     const edge = levels.at(-1)
     const first = batch.vertex(edge[i], 0, 0, 7, light, -1)
@@ -118,6 +118,45 @@ function arch(batch, at, rand) {
   }
 }
 
+// The blue wall fractures into flat planes, but wind-blown snow rolls
+// over the lip of each shelf. Sweep an irregular ogee profile along the
+// bank, then attach every icicle to the underside of its actual cornice.
+function cornice(batch, at, k, rand, top, run, depth) {
+  const bands = [
+    [0.94, -2.16, 0.63, 0],
+    [0.31, -0.72, 0.7, 0],
+    [0.13, -0.33, 0.74, 0],
+    [0.055, -0.19, 1, -0.16],
+    [-0.03, -0.066, 1, -0.72],
+    [0, 0.071, 1.06, -1],
+    [0.132, 0.195, 1.08, -1],
+    [0.52, 0.253, 0.92, -0.96],
+    [1, 0.187, 0.82, -0.68],
+  ]
+  const warp = rand() * 2 * PI
+  const lean = (rand() - 0.5) * 0.73
+  let prev
+  for (let j = 0; j <= 12; j++) {
+    const u = j / 6 - 1
+    const width = Math.pow(Math.max(0.0001, 1 - u * u), 0.54)
+    const x = depth + (1 - width) * 1.47 + 0.16 * sin(j * 1.21 + warp)
+    const y = top + u * lean + width * (0.16 * sin(warp + j * 0.82) + 0.073 * rand())
+    const z = u * run
+    const row = bands.map(([dx, dy, light, snow]) => {
+      const p = at(k * (x + dx * (6.3 - x) * width), y + dy * width, z)
+      return batch.vertex(p, z * 0.34, dy, 7, light, snow)
+    })
+    if (prev) {
+      for (let i = 1; i < row.length; i++) batch.quad(prev[i - 1], prev[i], row[i], row[i - 1])
+    }
+    prev = row
+    if (j < 3 || j > 9 || rand() < 0.24) continue
+    const drop = 0.24 + 0.91 * rand() ** 1.6
+    icicle(batch, at, k * (x + 0.152), y - 0.035, z, 0.042 + 0.096 * drop, drop, rand)
+    if (j % 2) icicle(batch, at, k * (x + 0.14), y - 0.024, z + 0.19, 0.052, 0.46 * drop, rand)
+  }
+}
+
 // Work in the frame of each individual track. Keep the inner banks clear
 // until there is enough space for two ridges in the middle of the switch.
 export function glacier(batch, s) {
@@ -130,9 +169,9 @@ export function glacier(batch, s) {
     // when seen head-on through the whiteout. All three feet meet the ice.
     const rand = seed(Math.floor(fork.fork * 43))
     const { at } = station(fork.fork)
-    berg(batch, at, rand, 0, -1.68, 19.13, 0.96, 10.44, 2.29)
-    berg(batch, at, rand, -0.26, -1.74, 17.74, 0.52, 4.19, 1.26)
-    berg(batch, at, rand, 0.28, -1.54, 17.28, 0.32, 2.04, 0.88)
+    berg(batch, at, rand, 0, -1.68, 19.53, 1.49, 10.44, 2.85)
+    berg(batch, at, rand, -0.16, -1.74, 17.79, 0.72, 5.69, 1.56)
+    berg(batch, at, rand, 0.18, -1.54, 16.96, 0.48, 2.33, 0.93)
     if (Math.floor(fork.fork) % 21 >= 7) arch(batch, station(fork.fork + 2.4).at, rand)
   }
   const shared = fork && forkPose(offset).x < 5.7
@@ -150,6 +189,13 @@ export function glacier(batch, s) {
       berg(batch, at, rand, x, -2, 0, r, h, 2.52 + rand())
       if (rand() > 0.3)
         berg(batch, at, rand, side * (3.46 + rand() * 0.29), -1.93, -1.13, 1.21, 2.04 + rand() * 3.37, 1.61)
+      // Use a private seed so the details never move the arch, the
+      // opposite wall or any of the existing floes between attempts.
+      const wind = seed(8131 * s + 43 * side + 3 * branch)
+      if (wind() < 0.7)
+        cornice(batch, at, side, wind, 1.63 + 2.54 * wind(), 1.36 + wind(), 1.96 + 0.38 * wind())
+      if (wind() < 0.82)
+        cornice(batch, at, side, wind, -0.84 + 0.79 * wind(), 1.96 + wind(), 1.78 + 0.49 * wind())
       const floe = 0.24 + rand() * 0.44
       berg(
         batch,

@@ -304,7 +304,7 @@ export function lens(cam) {
         ? phase === 'FINISH'
           ? 1
           : phase === 'TRANSITION'
-            ? smooth((age - 1.82) / 1.03)
+            ? smooth((age + tuning.correct - tuning.lastRun + 1.03) / 1.03)
             : 0
         : 0
     cam.rotateX(0.205 * vault)

@@ -217,6 +217,53 @@ function pillar(g, x, z, near, compact = false) {
   }
 }
 
+// Each course of the vault projects farther into the aisle than the one
+// below it. A cut underside, short reveal and raised lip give the old
+// lintels a silhouette from both directions, even on the inside turn.
+function corbel(g, x, side, z, height, depth, detailed = true) {
+  const cut = (l, y, front) => [x - l * side, height + y, z + front]
+  const rows = [
+    [0, -1.18, 0.212],
+    [0.25, -1.17, 0.242, bronze],
+    [0.53, -0.91, 0.263, stone],
+    [0.53, -0.806, 0.268, gold],
+    [0.75, -0.795, 0.316, bronze],
+    [0.96, -0.568, 0.32, stone],
+    [0.96, -0.49, 0.325, gold],
+    [1.17, -0.481, 0.348, bronze],
+    [1.48, -0.196, 0.351, stone],
+    [1.48, 0.004, 0.31, bronze],
+  ]
+  for (let i = 1; i < rows.length; i++) {
+    const [l, y, d, m] = rows[i]
+    const [r, u, t] = rows[i - 1]
+    const a = d * depth,
+      b = t * depth
+    g.face([cut(r, u, b), cut(l, y, a), cut(l, y, -a), cut(r, u, -b)], m, 0.66)
+    for (const k of [-1, 1]) {
+      const cheek = [cut(0, u, k * b), cut(l, y, k * a), cut(0, y, k * a)]
+      if (r) cheek.splice(1, 0, cut(r, u, k * b))
+      g.face(cheek, m)
+    }
+  }
+  if (!detailed) return
+  // Sun-carved studs on the sloping cheek, with a recessed outer rim.
+  const at = (l, y, z) => cut(l, y, z * depth)
+  for (let i = 0; i < 3; i++) {
+    const x = 0.223 + i * 0.321,
+      y = -1.01 + i * 0.331,
+      z = [0.23, 0.305, 0.336][i]
+    const jewel = [
+      [x - 0.113, y],
+      [x, y - 0.106],
+      [x + 0.113, y],
+      [x, y + 0.106],
+    ]
+    for (let j = 0; j < 4; j++)
+      g.face([at(...jewel[j], z), at(...jewel[(j + 1) % 4], z), at(x, y, z + 0.058)], j < 2 ? bronze : gold)
+  }
+}
+
 // Two short spans share a single eight-metre draw. Recessed lions alternate
 // with fire bowls, leaving a clear sight line between the paired pilasters.
 export function corridor(near) {
@@ -243,8 +290,21 @@ export function corridor(near) {
       g.block(3.56 * s, y, 0, w, h, 8, m, 0)
     for (const z of [-3.81, 0.19]) {
       pillar(g, 3.19 * s, z, near, true)
-      // Three recessed clerestory slots, with an inset slab between ribs.
-      for (const k of [-1, 0, 1]) g.block((1.886 + k * 0.313) * s, 4.756, z + 2, 0.171, 0.105, 1.56, light, 0)
+      corbel(g, 2.83 * s, s, z, 4.331, 1.38, near)
+      // A faceted stone socket holds the pale centre of a ceiling boss.
+      g.lathe(
+        1.886 * s,
+        z + 2,
+        [
+          [4.51, 0.012],
+          [4.536, 0.089, pale],
+          [4.59, 0.182, gold],
+          [4.62, 0.247, bronze],
+          [4.748, 0.39, gold],
+          [4.79, 0.431, stone],
+        ],
+        8,
+      )
       g.block(0.521 * s, 4.71, z + 2, 0.979, 0.15, 3.037, bronze, bevel)
       g.block(0.963 * s, 4.618, z + 2, 0.068, 0.074, 3.041, gold, 0)
       for (const side of [-1, 1]) {
@@ -293,7 +353,19 @@ export function bay(near) {
     g.block(4.14 * s, 10.33, 0, 8.28, 0.91, 1.04, bronze, 0.08)
     g.block(4.08 * s, 9.846, 0, 8.16, 0.105, 1.112, gold, 0)
     g.block(6.2 * s, 9.51, 0, 1.2, 1, 8, bronze, 0.075)
-    for (const a of [-1, 0, 1]) g.block((3.9 + 0.42 * a) * s, 10.726, 2.7, 0.31, 0.323, 1.85, light, 0)
+    g.lathe(
+      3.9 * s,
+      2.7,
+      [
+        [10.017, 0.008],
+        [10.15, 0.266, light],
+        [10.29, 0.381, pale],
+        [10.31, 0.453, bronze],
+        [10.54, 0.761, gold],
+        [10.831, 0.97, stone],
+      ],
+      12,
+    )
     pillar(g, 6 * s, 0, near)
     g.block(5.06 * s, 0.101, 2.58, 2.6, 0.719, 2.54, stone, 0.066, 0.8)
     g.block(5.06 * s, 0.46, 2.58, 2.67, 0.121, 2.6, gold)
@@ -578,8 +650,8 @@ export function crossing({ entry, start, run, end, turn, pose }) {
     for (let k = -Math.floor(-first / 3.28); 1 + k * 3.28 < last - 0.8; k++) {
       const t = 1 + k * 3.28
       const f = frame(t)
-      // A series of mitred brass ribs crosses each vault. Inlaid bosses
-      // and lamp slots are attached in the local frame of each rib.
+      // A series of mitred ribs crosses each vault. The split and its
+      // corbels use the same basis as the sleepers beneath them.
       const base = g.position.length
       const left = f.left > -f.w ? f.left : -f.w
       const w = f.w - left
@@ -587,6 +659,7 @@ export function crossing({ entry, start, run, end, turn, pose }) {
       for (const wall of [-1, 1]) {
         if (wall < 0 && t < hi + 0.8) continue
         const x = wall * f.w
+        corbel(g, x, wall, 0, 4.227, 1.05, k % 2 === 0)
         g.block(x, 2.19, 0, 0.469, 4.983, 0.489, bronze, 0.049)
         g.block(x - 0.226 * wall, 2.08, 0, 0.109, 4.46, 0.274, gold, 0.018)
         for (const y of [0.31, 3.77, 4.11]) g.block(x, y, 0, 0.682, 0.21, 0.64, gold)
@@ -619,8 +692,10 @@ export function crossing({ entry, start, run, end, turn, pose }) {
       }
       g.block(left + w * 0.5, 4.334, 0, w, 0.324, 0.516, bronze)
       g.block(left + w * 0.5, 4.172, 0, w, 0.069, 0.19, gold, 0.016)
-      for (const delta of [-0.182, 0, 0.182])
-        g.block(f.w - 0.817 + delta, 4.429, 1.33, 0.128, 0.14, 1.1, light, 0)
+      if (t > hi + 0.8 && !(k % 2)) {
+        g.block(0, 4.049, 0, 0.68, 0.362, 0.61, bronze, 0.062)
+        g.sun(0, 4.06, 0.309, 0.344, 0, 10)
+      }
       for (let i = base; i < g.position.length; i += 3) {
         const p = f.at(side, g.position[i], g.position[i + 1], g.position[i + 2])
         g.position[i] = p[0]

@@ -5,11 +5,13 @@ import {
   finalCue,
   panelTime,
   tuning,
+  verdictCue,
   gameOverAt,
   titleCue,
   startCue,
 } from './ride.mjs'
 import { answerLines } from './quiz.mjs'
+import { comparisons } from './comparisons.mjs'
 // All ride choreography uses the game's own clock, including a pause or a dropped frame.
 const $ = (id) => document.getElementById(id)
 const show = (id, on) => {
@@ -59,33 +61,40 @@ function drawTitle(age, reduced, waiting) {
 
 // Provide a soft wrap on narrower displays. Avoid splitting number sequences,
 // closing punctuation onto a new line, and leaving an opening quote behind.
-function question(text) {
-  const line = $('question')
-  line.replaceChildren()
+function wrap(text, limit) {
   const characters = Array.from(text)
   let split = -1
   let cost = Infinity
-  if (glyphs(text) > 12) {
+  if (glyphs(text) > limit) {
     const boundaries = new Set(segmenter ? Array.from(segmenter.segment(text), (x) => x.index) : [])
     for (let i = 1; i < characters.length; i++) {
       const prev = characters[i - 1],
         next = characters[i]
       if (/[「『（]/.test(prev) || /[」』）。、？！ャュョッーぁぃぅぇぉゃゅょっ]/.test(next)) continue
+      if (limit <= 5 && /[〜～・]/.test(next)) continue
       if (/^[０-９0-9A-Za-zＡ-Ｚａ-ｚ]{2}$/.test(prev + next)) continue
       const gap = Math.abs(glyphs(characters.slice(0, i)) - glyphs(characters.slice(i)))
-      const weight = gap + (/[はのがでともをに、。]/.test(prev) ? 0 : 2) + (boundaries.has(i) ? 0 : 8)
+      const weight =
+        gap * (limit <= 5 ? 3 : 1) +
+        (/[はのがでともをに、。〜～]/.test(prev) ? 0 : 2) +
+        (boundaries.has(i) ? 0 : 8)
       if (weight < cost) {
         split = i
         cost = weight
       }
     }
   }
-  line.className = split < 0 ? '' : 'wrap'
+  return split < 0 ? [text] : [characters.slice(0, split).join(''), characters.slice(split).join('')]
+}
+
+function question(text) {
+  const line = $('question')
+  line.replaceChildren()
+  const [a, b] = wrap(text, 12)
+  line.className = b ? 'wrap' : ''
   line.style.setProperty('--length', Math.max(4, glyphs(text)))
-  if (split < 0) line.textContent = text
+  if (!b) line.textContent = text
   else {
-    const a = characters.slice(0, split).join(''),
-      b = characters.slice(split).join('')
     line.style.setProperty('--longer', Math.max(glyphs(a), glyphs(b)))
     line.append(child('span', a), child('span', b))
   }
@@ -125,6 +134,82 @@ function answers(q) {
     if (q.art === 'wide') photo.parentElement.style.setProperty('--photo', 'url(' + src + ')')
     else photo.parentElement.style.removeProperty('--photo')
   }
+}
+
+// Only use the already revealed question and its original ordering. If
+// one of the pictures failed, the printed labels still identify both sides.
+function explain(q) {
+  const board = $('explanation')
+  const pair = comparisons[q.id]
+  board.className = pair ? 'compare' : 'detail'
+  board.replaceChildren()
+  const choices = pair ? [0, 1] : [q.right === -1 ? 0 : 1]
+  for (const i of choices) {
+    const option = q.options[i]
+    const correct = option === q.correct
+    const section = child('div', '')
+    const label = child('div', '')
+    label.className = 'caption'
+    const photo = $(answerIds[i]).querySelector('img')
+    if (
+      q.images &&
+      (!pair || q.images[0] !== q.images[1]) &&
+      !photo.hidden &&
+      photo.complete &&
+      photo.naturalWidth &&
+      photo.getAttribute('src') === q.images[i]
+    ) {
+      const copy = photo.cloneNode()
+      copy.onerror = () => copy.remove()
+      label.append(copy)
+    }
+    const preset = answerLines(option)
+    const lines = preset.length > 1 ? preset : wrap(option, 5)
+    const name = child('b', '')
+    name.append(...lines.map((part) => child('span', part)))
+    name.style.setProperty('--chars', Math.max(...lines.map(glyphs)))
+    label.append(name)
+    section.append(label)
+    if (pair) {
+      const value = pair[correct ? 0 : 1]
+      const main = child('strong', '')
+      const parts = value.match(/^(約)?([0-9.,]+)(.*)$/)
+      if (parts) {
+        const [, estimate, amount, unit] = parts
+        main.append(child('small', estimate || ''), amount, child('small', unit))
+      } else main.textContent = value
+      main.style.setProperty('--chars', glyphs(value))
+      section.append(main)
+      if (i === 1 && pair[2]) {
+        section.className = 'noted'
+        section.style.setProperty('--foot', glyphs(pair[2]))
+        section.append(child('em', pair[2]))
+      }
+    } else {
+      const info = child('p', q.note)
+      info.style.setProperty('--chars', glyphs(q.note))
+      section.append(info)
+    }
+    board.append(section)
+  }
+}
+
+function drawVerdict(time, reduced) {
+  const { hit, glint, shine } = verdictCue
+  const stamp = $('stamp')
+  const zoom = reduced ? 1 : unit(time / hit)
+  const out = reduced ? 0 : smooth(1 - (tuning.correct - time) / 0.11)
+  const scale = 0.09 + 0.91 * zoom + out * 0.25
+  // Follow the vanishing point up from 55% to 43% of the frame, then
+  // hold the enamel perfectly still until the hard cut to the facts.
+  stamp.style.transform = reduced
+    ? ''
+    : 'translateY(' + (12 * (1 - zoom) + out * 3) + 'cqh) scale(' + scale + ')'
+  const sparkle = unit((time - glint) / shine)
+  const light = reduced ? 0 : smooth(sparkle / 0.21) * smooth((1 - sparkle) / 0.28)
+  const star = stamp.querySelector('.flash')
+  star.style.opacity = light
+  star.setAttribute('transform', 'rotate(' + (-56 + 224 * sparkle) + ') scale(' + light + ')')
 }
 
 function drawBoard(intro, age, reduced) {
@@ -392,7 +477,7 @@ export function createHud(zones) {
     $('progress').append(plate)
     return plate
   })
-  let lastPhase, lastStage, lastPractice, lastBest, lastQuestion, titleDone
+  let lastPhase, lastStage, lastPractice, lastBest, lastQuestion, lastExplanation, titleDone
 
   function open(id) {
     const settings = id === 'settings'
@@ -505,6 +590,7 @@ export function createHud(zones) {
       show('practiceTag', practice)
       show('reveal', false)
       show('stamp', correct)
+      show('explanation', phase === 'TRANSITION' && q)
       if (playing) {
         const count = (practice ? 0 : stage) + Number(secured)
         $('progress').setAttribute(
@@ -544,6 +630,10 @@ export function createHud(zones) {
       answers(q)
       lastQuestion = q
     }
+    if (phase === 'TRANSITION' && q && (changed || q !== lastExplanation)) {
+      explain(q)
+      lastExplanation = q
+    }
     const parcels = phase === 'QUESTION_INTRO' && stage === 4 && age >= cues.choices
     show('parcels', parcels)
     if (panels && (phase !== 'ANSWERING' || changed)) drawChoice(phase, stage, ice, side, age, reduced)
@@ -573,20 +663,13 @@ export function createHud(zones) {
         // The new lamp flashes once on the same clock as the verdict.
         const light = reduced ? 0 : 1 - smooth(time / 0.44)
         plates[stage].style.filter = light ? 'brightness(' + (1 + 1.4 * light) + ')' : ''
-        // The ring dissipates before the highlight crosses the embossed type.
-        const style = $('reveal').style
-        style.setProperty('--shock', reduced ? 1 : smooth(time / 0.43))
-        const reflection = reduced ? 0 : smooth((time - 0.19) / 0.58)
-        style.setProperty('--reflection', reflection)
-        style.setProperty('--burst', reduced ? 1 : smooth((time - 0.06) / 0.36))
-        style.setProperty('--left-glint', smooth(1 - Math.abs(reflection - 0.37) / 0.23))
-        style.setProperty('--right-glint', smooth(1 - Math.abs(reflection - 0.64) / 0.23))
+        drawVerdict(time, reduced)
       }
-      const fade = correct ? 1 - smooth((time - 0.91) / 0.47) : 1
-      const punch = 1 + 0.16 * Math.exp(-8 * time) * Math.sin(24 * time)
-      $('reveal').style.opacity = smooth(time / 0.065) * fade
-      $('reveal').style.transform =
-        reduced || fail || clear ? '' : 'scale(' + punch * (0.64 + 0.36 * smooth(time / 0.11)) + ')'
+      const style = $('reveal').style
+      style.opacity = correct ? 1 : smooth(time / 0.065)
+      const timeout = !correct && !clear && !fail && !reduced
+      const punch = timeout ? 1 + 0.16 * Math.exp(-8 * time) * Math.sin(24 * time) : 1
+      style.transform = timeout ? 'scale(' + punch * (0.64 + 0.36 * smooth(time / 0.11)) + ')' : ''
     }
     lastPhase = phase
     lastStage = stage

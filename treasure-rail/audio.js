@@ -5,6 +5,8 @@ import {
   makeEffects,
   makeImpacts,
   makeLoss,
+  makeQuizEffects,
+  makeGate,
   makeRails,
   makeSnap,
   makeTitle,
@@ -23,6 +25,7 @@ import {
   startCue,
   timberFrames,
   titleCue,
+  verdictCue,
   tuning,
   valley,
   launchTime,
@@ -95,7 +98,6 @@ const samples = {
   foam: ['forest', 4.96, 5.2, 0.38],
   spray: ['forest', 4.96, 5.6, 0.31],
   burst: ['cavern', 3.27, 4.31, 0.64],
-  answer: ['win', 0, 3.7, 0.64],
   wash: ['forest', 5.08, 6.24, 0.34],
   victory: ['overture', 17.92, 25.36, 0.58],
 }
@@ -111,7 +113,7 @@ function makeSigns(ctx) {
     board = clip(0.29),
     slam = clip(0.36),
     text = clip(0.48),
-    choices = clip(0.51)
+    parcel = clip(0.51)
   const tau = 2 * Math.PI
   for (let ch = 0; ch < 2; ch++) {
     const origin = chain.getChannelData(1 - ch)
@@ -153,7 +155,7 @@ function makeSigns(ctx) {
         0.155 * tone * Math.min(1, t * 450) * Math.exp(-11 * t) +
         0.084 * Math.sin(tau * t * (540 + 4950 * t)) * Math.exp(-24 * t)
     }
-    for (const buffer of [board, choices]) {
+    for (const buffer of [board, parcel]) {
       const data = buffer.getChannelData(ch)
       const opposite = buffer.getChannelData(1 - ch)
       let low = 0,
@@ -169,7 +171,7 @@ function makeSigns(ctx) {
       }
     }
   }
-  return { chain, board, slam, text, choices }
+  return { chain, board, slam, text, parcel }
 }
 
 // The loaded planks slip in short pulses. A much higher, longer resonance
@@ -329,9 +331,11 @@ export function createAudio() {
     for (let i = 0; i < data.length; i++) data[i] = 2 * Math.random() - 1
     tracks.set('steel', makeRails(ctx))
     tracks.set('snap', makeSnap(ctx))
+    tracks.set('stoneLift', makeGate(ctx))
     if (!tracks.has('titleStrike')) tracks.set('titleStrike', makeTitle(ctx))
     for (const [key, clip] of Object.entries({
       ...makeSigns(ctx),
+      ...makeQuizEffects(ctx),
       ...makeCountdown(ctx),
       ...makeImpacts(ctx),
       ...makeBridge(ctx),
@@ -355,7 +359,6 @@ export function createAudio() {
         'roll',
         'overture',
         'cavern',
-        'win',
         'forest',
         'game-over',
         'descent',
@@ -530,14 +533,17 @@ export function createAudio() {
   function railContact({ phase, side, age }) {
     const elapsed = age - tuning.rollIn
     const exit = tuning.arcTime
-    if (phase !== 'SUSPENSE' || !side || elapsed >= exit) {
+    if (phase !== 'SUSPENSE' || !side) {
       // Also cancel a pending start if the player abandons this run.
       if (rubbing && ctx.currentTime < rubbing.end) rubbing.source.stop(ctx.currentTime)
       rubbing = null
       return
     }
+    // At the straight, leave the release and stop scheduled on the audio
+    // clock. The first straight frame can lead the speakers by several ms.
+    if (rubbing || elapsed >= exit) return
     const buffer = tracks.get('friction')
-    if (rubbing || !buffer) return
+    if (!buffer) return
     const offset = Math.max(0, elapsed)
     const start = ctx.currentTime + Math.max(0, -elapsed)
     const source = ctx.createBufferSource()
@@ -605,19 +611,20 @@ export function createAudio() {
         if (phase === 'INTRO') {
           foley('chain', age - startCue.lift, 1.04, 0.93, effects)
           foley('snap', age - startCue.snap, 1, 0.91, effects)
+          foley('stoneLift', age - startCue.snap, 1, 0.85, effects)
           play('vent', 0, age - startCue.roll)
         } else play('release')
       }
       if (phase === 'QUESTION_INTRO') {
         for (const [name, at] of Object.entries(cues)) {
           if (stage === 4 && name === 'choices') continue
-          foley(name, age - at)
+          foley(name, age - at, 1, name === 'choices' ? 0.83 : 1)
         }
         if (stage === 4) {
-          foley('choices', age - cues.choices, 0.61, 0.67)
+          foley('parcel', age - cues.choices, 0.61, 0.67)
           foley(frame.ice ? 'snowBurst' : 'timber', age - finalCue.land, 0.87, 0.64)
           foley(frame.ice ? 'snowBurst' : 'lid', age - finalCue.open, 1.02, 1.12)
-          foley('choices', age - finalCue.reveal, 1, 0.9)
+          foley('choices', age - finalCue.reveal, 1, 0.79)
         }
       }
       if (phase === 'ANSWERING') scheduleCountdown(frame)
@@ -655,12 +662,11 @@ export function createAudio() {
         }
       }
       if (phase === 'CORRECT') {
-        play('gem')
-        play('warp')
+        foley('rightBell', age - verdictCue.hit)
         if (stage === 4) {
           play('gate')
           play('victory')
-        } else play('answer')
+        }
       }
       if (phase === 'WRONG') {
         const impact = age - contactTime(stage)
@@ -690,7 +696,10 @@ export function createAudio() {
           }
         }
       }
-      if (phase === 'TRANSITION' && stage === 4) foley('scatter', age - (2.96 - tuning.correct))
+      if (phase === 'TRANSITION') {
+        foley('facts', age - verdictCue.bell)
+        if (stage === 4) foley('scatter', age - (2.96 - tuning.correct))
+      }
       if (phase === 'FINISH') {
         play('open')
         foley('shower', age)
@@ -795,7 +804,7 @@ export function createAudio() {
     const env = (i) => (i === stage ? 1 - crossing : i === stage + 1 ? crossing : 0)
     const urgency = phase === 'ANSWERING' ? smooth(1 - remaining / tuning.answer) : 0
     // The stage cue handles its own ending, separately from the
-    // mechanical and ambient mix. Leave space under the brass sting.
+    // mechanical and ambient mix. Leave space under the electronic bell.
     let intensity = 0.86 + urgency * 0.1 - platform * 0.2
     if (reading) intensity = 0.64
     else if (lock) intensity = 0.72

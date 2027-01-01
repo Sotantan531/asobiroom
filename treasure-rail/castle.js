@@ -199,11 +199,19 @@ export function palaceDescent(entrance) {
   const width = 5.89
   // Deep frozen floor under the final arc. The first complete rib of
   // the level gallery meets the arch on the far side of the well.
-  g.block(0, -1.33, 8.8, 13.1, 1.64, 10, ice)
+  // Fit the well to the actual join. Extending the run into the hall can
+  // move its first bay several metres relative to the end of the arc.
+  const lip = front - 0.45
+  g.block(0, -1.33, (13.8 + lip) / 2, 13.1, 1.64, 13.8 - lip, ice)
   g.block(0, 12.36, front - 0.32, 13.2, 14.25, 0.77, roof)
   g.block(0, 8.91, 12.26, 13.2, 22.73, 1, ice)
   for (const side of sides) {
-    g.block(side * width, 8.91, 8.24, 0.66, 22.73, 8.42, roof)
+    g.block(side * width, 8.91, (12.45 + lip) / 2, 0.66, 22.73, 12.45 - lip, roof)
+    g.block(side * 4.36, 0.02, (4.12 + lip) / 2, 2.5, 1.38, 4.12 - lip, ice)
+    for (const h of [5.18, 9.88, 14.58, 19.28]) {
+      g.block(side * 5.21, h, (4.1 + lip) / 2, 1.55, 0.46, 4.1 - lip, ice)
+      g.block(side * 5.03, h + 0.21, (4 + lip) / 2, 1.31, 0.12, 4 - lip, snow)
+    }
     g.block(side * 4.59, 2.4, front - 0.18, 2.47, 6.1, 0.51, ice)
     for (const z of [4.68, 8.19, 11.62]) {
       const x = side * 4.91

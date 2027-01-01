@@ -10,30 +10,52 @@ import { spray } from './eruption.js'
 // the resting point, in the local frame of the selected branch.
 const p = (x, y, forward) => new Vector3(x, y, -forward)
 
-function flow(batch, x, z, width, h, m, rand) {
-  // A lip, a broken vertical curtain and a flared foot at the pool.
+function flow(batch, x, z, width, h, rand) {
+  // Ribbons leave the same lip and separate as the water gathers speed.
+  // The outer streams hit the rocks first and kick out over the pool.
   const upper = h > 10
-  const n = Math.max(18, Math.ceil(h * 1.55))
-  let prev
-  for (let j = 0; j <= n; j++) {
-    const t = j / n,
-      level = h * t
-    const row = []
-    for (let i = 0; i <= 14; i++) {
-      const u = i / 7 - 1
-      const d =
-        z +
-        (upper ? 3.16 * t ** 18 : 1.6 * t ** 8) -
-        0.44 * (1 - t) ** 9 +
-        0.085 * Math.sin(u * 17 + t) +
-        0.051 * Math.sin(u * 31 + 5 * t)
-      const w = width * (0.75 + 0.4 * (1 - t) ** 3 + 0.18 * t ** 12 + 0.072 * Math.cos(t * 16 + x))
-      const drift = upper ? -0.31 * Math.sign(x) * (1 - t) ** 2 + 0.05 * Math.sin(19 * t) : 0
-      const at = p(x + u * w + drift, level - 0.19 + 0.052 * rand(), d)
-      row.push(batch.vertex(at, w * u * 0.54, level * 0.34, m))
-      if (prev && i) batch.quad(prev[i - 1], prev[i], row[i], row[i - 1])
+  const n = upper ? 49 : 21
+  const lobes =
+    width < 0.45
+      ? [[0, 0.8]]
+      : [
+          [-0.89, 0.095],
+          [-0.54, 0.31],
+          [0.046, 0.38],
+          [0.56, 0.22],
+          [0.87, 0.085],
+        ]
+  for (const [c, radius] of lobes) {
+    const phase = rand() * 6.28
+    const count = radius > 0.26 ? 6 : 3
+    const spread = 0.12 + rand() * 0.17
+    let prev
+    for (let j = 0; j <= n; j++) {
+      const t = j / n,
+        level = h * t
+      const foot = (1 - t) ** (upper ? 18 : 6)
+      const split = 1 - t ** 3
+      const bow = (upper ? 3.16 * t ** 18 : 1.63 * t ** 6) - spread * Math.sqrt(1 - t)
+      const arc = width * (c * (0.88 + spread * split) + Math.sin(4.8 * t + phase) * split * 0.068)
+      const row = []
+      for (let i = 0; i <= count; i++) {
+        const u = (2 * i) / count - 1
+        const ripple = Math.sin(phase + u * 4.55 + t * 6.1)
+        const d =
+          z +
+          bow -
+          (0.94 + spread * 1.9) * foot -
+          (1 - u * u) * radius * 0.51 +
+          0.1 * ripple +
+          c * 0.39 * Math.sin(phase + 3 * t)
+        const w = width * radius * (1.22 - 0.42 * split + 1.3 * foot + 0.1 * ripple)
+        const drift = -0.29 * Math.sign(x) * (1 - t) ** 2
+        const at = p(x + arc + u * w + drift, level - 0.26 + 0.095 * rand(), d)
+        row.push(batch.vertex(at, u * width * radius + phase, level * 0.34, 10, u, foot))
+        if (prev && i) batch.quad(prev[i - 1], prev[i], row[i], row[i - 1])
+      }
+      prev = row
     }
-    prev = row
   }
 }
 
@@ -99,7 +121,7 @@ function headwall(batch, stage) {
     [stream, 2.16],
     [-stream * 1.35, 1.18],
   ]) {
-    flow(batch, x, 11.1, width, 33, 10, rand)
+    flow(batch, x, 11.1, width, 33, rand)
     for (const side of [-1, 1]) {
       const offset = x + side * width * 1.18
       for (const y of [19, 31.7]) {
@@ -109,7 +131,7 @@ function headwall(batch, stage) {
       }
     }
   }
-  flow(batch, stream * 1.68, 11.16, 0.32, 33, 10, rand)
+  flow(batch, stream * 1.68, 11.16, 0.32, 33, rand)
 }
 
 function shore(stage, material) {
@@ -146,8 +168,13 @@ function shore(stage, material) {
     const fallX = side * (big ? 2.7 : 3.74)
     const width = (big ? 1.15 : 0.62) * 1.37
     const height = 6.6
-    flow(batch, fallX, z - 0.74, width, height, 10, rand)
-    flow(batch, fallX + side * width * 1.34, z - 0.51, width * 0.16, height, 10, rand)
+    flow(batch, fallX, z - 0.74, width, height, rand)
+    flow(batch, fallX + side * width * 1.34, z - 0.51, width * 0.16, height, rand)
+    for (const offset of [-0.73, 0.39, 1.1]) {
+      const x = fallX + side * width * offset
+      const h = 0.62 + rand() * 0.88
+      boulder(batch, p(x, -0.18, z - 1.19), 0.38 + rand() * 0.44, h, stone, rand, 0.54)
+    }
     for (let i = 0; i < 10; i++) {
       const f = rand() * 6 + 0.32
       const x = side * (2.36 + rand() * 1.25 + f * 0.37)

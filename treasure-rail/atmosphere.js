@@ -408,6 +408,7 @@ export function skyDome(scene, { haze, immersion, gorge, woodland, flow, ice, ca
         vec3 skyLight=haze*sky;
         vec3 openSky=mix(vec3(.75,.94,.99),vec3(.18,.72,.93),smoothstep(-.01,.51,normalize(ray).y));
         vec3 skyView=mix(inPassage(skyLight,-ray*120.,.45),openSky,gorge*woodland);
+        skyView=mix(skyView,vec3(.416,.271,.155),.12*(1.-woodland)*(1.-gorge));
         skyView=underCanopy(skyView,-normalize(ray),120.,gorge);
         vec3 polar=mix(vec3(.952,.99,1.),vec3(.036,.226,.69),smoothstep(.0,.7,normalize(ray).y));
         gl_FragColor=vec4(mix(mix(skyView,sea,immersion),polar,castle),1.);

@@ -12,7 +12,9 @@ SIZES = [(1920,1080), (1366,768), (1280,800), (844,390), (390,844), (667,375), (
 HARNESS = """
 import {createHud} from './hud.js'
 import {bank,choose} from './quiz.mjs'
+import {comparisons} from './comparisons.mjs'
 import {zones} from './ride.mjs'
+window.comparisons = comparisons
 window.zoneNames = zones
 window.hud = createHud(zones)
 window.all = bank.flat().map(q => choose([q]))
@@ -232,6 +234,34 @@ async () => {
   const elements = [...document.querySelectorAll('#question,.face,.face b')]
   display({age:1.13,remain:6.37})
   const settled = bounds('#timer')
+  const facts = document.querySelector('#explanation')
+  const checkFacts = (q, failed=false) => {
+    display({phase:'TRANSITION', age:.16, q})
+    const frame = bounds('#explanation')
+    const hud = bounds('#hud')
+    check(frame.left>=hud.right-1 || frame.bottom<=hud.top+1, q.id+' lamps clear of facts')
+    const pair = comparisons[q.id]
+    const labels = [...facts.querySelectorAll('b')].map(el=>el.textContent)
+    check(labels.join() === (pair ? q.options.join() : q.correct), q.id+' accurate caption order')
+    const images = facts.querySelectorAll('img')
+    const shown = !failed && q.images && (!pair || q.images[0]!==q.images[1])
+    check(images.length===(shown ? labels.length : 0),q.id+' photos on board')
+    images.forEach((img,i)=>check(img.getAttribute('src')===q.images[q.options.indexOf(labels[i])],
+                                q.id+' picture follows label'))
+    if (pair) {
+      const values = [...facts.querySelectorAll('strong')].map(el=>el.textContent)
+      check(values.length===2 && values[q.right===-1?0:1]===pair[0] &&
+            values[q.right===-1?1:0]===pair[1], q.id+' comparison values')
+      check(facts.querySelector('em')?.textContent===pair[2], q.id+' footnote')
+    } else check(facts.querySelector('p')?.textContent===q.note, q.id+' explanation')
+    for(const el of facts.querySelectorAll('b,strong,p,em')) {
+      const r=el.getBoundingClientRect(), parent=el.parentElement.getBoundingClientRect()
+      check(r.left>=parent.left-1 && r.right<=parent.right+1 && r.top>=parent.top-1 && r.bottom<=parent.bottom+1 &&
+            el.scrollWidth<=el.clientWidth+2, [q.id,el.tagName,'fact overflow'])
+    }
+    display({phase:'ANSWERING',age:1.13})
+    check(facts.hidden,q.id+' old facts hidden')
+  }
   for (const q of all) {
     display({q})
     if (q.images) await Promise.all(imgs.map(img => img.decode()))
@@ -248,6 +278,7 @@ async () => {
     check(buttons[0].querySelector('b').getBoundingClientRect().right<=settled.left &&
           buttons[1].querySelector('b').getBoundingClientRect().left>=settled.right,
           q.id+' numeral covers answer text')
+    checkFacts(q)
     if (!q.images) continue
     // Lose just one file. Both panels should stay readable, and the next
     // question must be able to show its own photos again.
@@ -257,6 +288,7 @@ async () => {
           q.id+' answer labels intact after error')
     check(elements.every(el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1),
           q.id+' text fits after error')
+    if (q.id==='deck' || q.id==='noodles') checkFacts(q, true)
   }
   display({q:all.find(q=>q.id==='deck')})
   await Promise.all(imgs.map(img=>img.decode()))
@@ -330,8 +362,8 @@ async () => {
       const done = practice ? [stage+1] : Array.from({length:stage+1},(_,i)=>i+1)
       check(!progress.hidden && String(tallyDone())===String(done), 'show completed marks '+stage)
       check(tally.getAttribute('aria-label').includes(done.length+'問正解'), 'correct total '+stage)
-      check(getComputedStyle(tally.children[stage]).backgroundColor==='rgb(221, 20, 51)',
-            'correct answer turns red')
+      check(getComputedStyle(tally.children[stage]).color==='rgb(209, 9, 37)',
+            'correct digit turns red')
     }
   }
   display({phase:'FINISH',stage:4,practice:false})
@@ -341,7 +373,7 @@ async () => {
   for (const phase of ['PLUNGE','RESCUE']) {
     for (const age of (phase==='PLUNGE'?[0,0.8,1.78,2.04,2.86,3.119]:[0,.45,1.46,2.359])) {
       display({phase,stage:3,age,practice:true,side:1})
-      check(banner.hidden && progress.hidden && document.querySelector('#controls').hidden,
+      check(banner.hidden && progress.hidden && facts.hidden && document.querySelector('#controls').hidden,
             'no early verdict at '+phase+' '+age)
     }
   }
@@ -399,19 +431,31 @@ async () => {
     check(banner.hidden && !progress.hidden && document.querySelector('#practiceTag').hidden===!practice,
           'restore progress on replay')
   }
-  display({phase:'CORRECT',age:.15,reduced:false,comfort:false})
+  display({phase:'CORRECT',age:.025,reduced:false,comfort:false})
   check(banner.querySelector('#stamp').hidden===false && !banner.querySelector('i'), 'no leftover lettering')
-  bounds('#stamp img')
-  const burst = banner.querySelector('.burst')
-  check(Number(getComputedStyle(burst).opacity)>.7, 'correct impact sparks')
-  display({age:.44})
-  check(getComputedStyle(burst).opacity==='0', 'sparks end before the highlight')
-  check(Number(banner.style.getPropertyValue('--left-glint'))>.8, 'moving reflection')
-  display({age:.15,comfort:true})
-  check(getComputedStyle(burst).opacity==='0', 'comfort mode hides impact')
-  display({age:.44,comfort:true})
-  check(banner.style.getPropertyValue('--left-glint')==='0', 'comfort mode hides reflection')
+  const small = bounds('#stamp img')
+  const flash = banner.querySelector('.flash')
+  display({age:.14})
+  const full = bounds('#stamp img')
+  check(full.width>small.width*3 && full.y+full.height/2<small.y+small.height/2,'verdict rushes up')
+  check(getComputedStyle(flash).opacity==='0' && facts.hidden, 'hold first frame')
+  display({age:.37})
+  const reflection=flash.getAttribute('transform')
+  check(Number(getComputedStyle(flash).opacity)>.95, 'rotating glint')
+  display({age:.37})
+  check(flash.getAttribute('transform')===reflection,'pause holds reflection')
+  display({age:.47})
+  check(flash.getAttribute('transform')!==reflection,'reflection turns')
+  display({age:1.5})
+  check(getComputedStyle(flash).opacity==='0' && bounds('#stamp img').width===full.width,'hold still')
+  display({age:1.65})
+  check(bounds('#stamp img').width>full.width*1.2,'enlarge on cut')
+  display({age:.37,comfort:true})
+  check(getComputedStyle(flash).opacity==='0' && bounds('#stamp img').width===full.width,'comfort still')
+  display({phase:'TRANSITION',age:0})
+  check(banner.hidden && !facts.hidden,'explanation replaces verdict')
   display({phase:'RUNNING',age:0,comfort:false})
+  check(facts.hidden,'explanation ends before next prompt')
   display({phase:'FINISH',age:.4})
   check(banner.querySelector('strong').textContent==='CLEARED','clear text after a failure')
   check(banner.querySelectorAll('strong i').length===7, 'one gold letter per die')

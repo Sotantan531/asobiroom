@@ -1,5 +1,6 @@
 import { Vector3 } from '../billiards/vendor/three.module.min.js'
 import { station, forest, forkPose } from './course.js'
+import { pitFrame, ledge, torch, stem } from './timbering.js'
 import { seed } from './surface.js'
 import { tuning, smooth, mix } from './ride.mjs'
 const { sin, cos, PI } = Math
@@ -9,10 +10,14 @@ export function loft(batch, base, profile, n, type, rand, amplitude = 0.07, brig
   let last
   for (const [h, r, x = 0, z = 0, ao = 1] of profile) {
     const row = []
+    let first
     for (let i = 0; i <= n; i++) {
       const a = (tau * i) / n,
         rad = r * (1 + amplitude * (sin(a * 3 + h) + rand() - 0.5))
-      const p = base.clone().add(new Vector3(x + rad * sin(a), h, z + rad * cos(a)))
+      // Duplicate the vertex for its UV seam, never the random radius.
+      // Still consume the last sample so the next rock stays in place.
+      const p = i === n ? first : base.clone().add(new Vector3(x + rad * sin(a), h, z + rad * cos(a)))
+      if (!i) first = p
       row.push(batch.vertex(p, (i * Math.max(2, r * 0.87)) / n, h * 0.27, type, ao * brightness, heat))
       if (i && last) batch.quad(last[i - 1], last[i], row[i], row[i - 1])
     }
@@ -156,7 +161,7 @@ export function overhang(batch, s, rand) {
       const x = side * (4.35 - i * 1.61)
       const crown = at(x, 5.4 - 0.71 * i + rand() * 0.24, 0.45 + i * 3.24 + side * 0.63)
       const w = 0.54 - i * 0.204
-      batch.beam(joint, crown, w, w, 1, 0.71, 0)
+      stem(batch, [joint, crown], [w * 0.78, w * 0.58], 8, 1, 0.89, 0, 0.32)
       joint = crown
       for (let j = 0; j < 10; j++) {
         const a = yaw + (tau * (j + rand() * 0.38)) / 10
@@ -193,10 +198,178 @@ function limitFrond(batch, start, root, axis, room) {
     p[i + 2] = root.z + (p[i + 2] - root.z) * scale
   }
 }
+// Heart-shaped leaves with two shoulders, a curled tip and a folded blade.
+// The central ridge has its own normal and follows the hanging stem.
+function ivy(batch, at, x, y, z, size, turn, slant, tone) {
+  const c = cos(turn),
+    s = sin(turn)
+  const put = (u, v, curl) => {
+    const dx = size * (u * c - v * s)
+    const dy = size * (-u * s - v * c)
+    return batch.vertex(
+      at(x + dx, y + dy, z + size * (curl + slant * u)),
+      0.5 + u,
+      v,
+      4,
+      0.78 + 0.23 * v + 0.11 * u,
+      tone,
+    )
+  }
+  const top = put(0, 0, 0)
+  put(-0.225, -0.085, 0.059)
+  put(-0.43, 0.135, 0.102)
+  put(-0.38, 0.438, 0.17)
+  put(0.018, 1, -0.28)
+  put(0.354, 0.454, 0.121)
+  put(0.445, 0.14, 0.066)
+  put(0.238, -0.08, 0.044)
+  put(0, 0.29, -0.132)
+  for (let i = 0; i < 8; i++) batch.index.push(top + i, top + ((i + 1) % 8), top + 8)
+}
+
+// An arched fern with individually tapered pinnae. These grow below the
+// broad leaves, where the sun comes back up off the wet riverbed.
+function fern(batch, at, k, x, y, z, reach, angle, rand) {
+  const color = -0.28 - 0.61 * rand()
+  const rise = 0.21 + 0.39 * rand()
+  const twist = 0.52 * rand() - 0.26
+  const ray = (t, wing = 0, dy = 0) =>
+    at(
+      k * (x + reach * (-cos(angle) * t + sin(angle) * wing)),
+      y + reach * (t * (1.99 - 1.62 * t) + rise * t + wing * twist + dy),
+      z + reach * (sin(angle) * t + cos(angle) * wing),
+    )
+  let prev
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12
+    const joint = batch.vertex(ray(t, -0.011), 0.44, t, 4, 1.12, color)
+    batch.vertex(ray(t, 0.011), 0.56, t, 4, 1.12, color)
+    if (i) batch.quad(prev, prev + 1, joint + 1, joint)
+    prev = joint
+    if (!i || i === 12) continue
+    const span = 0.176 * sin(PI * t) ** 0.63
+    for (const dir of [-1, 1]) {
+      const u = t + 0.016 * dir
+      const w = dir * span * (0.86 + 0.28 * rand())
+      const start = batch.vertex(ray(u - 0.036), 0.45, 0, 4, 0.74, color)
+      batch.vertex(ray(u + 0.045, w * 0.64, 0.026), 0, 0.53, 4, 1.18, color)
+      batch.vertex(ray(u + 0.127, w, -0.009), 0.52, 1, 4, 1.32, color)
+      batch.vertex(ray(u + 0.072, w * 0.41, 0.031), 1, 0.56, 4, 1.08, color)
+      batch.quad(start, start + 1, start + 2, start + 3)
+    }
+  }
+}
+
+// Offset all of the vegetation from a course-local bank. Even where the
+// gallery has two routes the lowest twigs stay outside the running gauge.
+function thicket(batch, at, k, rand, spread = 1) {
+  const lean = 0.38 * (rand() - 0.5)
+  const h = 3.59 + 0.81 * rand()
+  const trunk = [
+    at(k * 3.37, -1.65, -0.51),
+    at(k * 2.77, -0.22, -0.29),
+    at(k * 2.51, 0.61, -0.03),
+    at(k * (2.48 + lean), 1.49, 0.23),
+    at(k * 2.94, 2.47, 0.42),
+    at(k * 2.45, h - 0.22, 0.72),
+    at(k * 1.39, h + 0.34, 1.07),
+    at(-k * 0.61, h + 0.63, 1.6),
+  ]
+  stem(batch, trunk, [0.83, 0.62, 0.43, 0.334, 0.375, 0.312, 0.234, 0.075], 8, 1, 1.17, 0, 0.37)
+  const crook = at(k * 1.91, h - 0.44, -0.43)
+  stem(
+    batch,
+    [trunk[4], crook, at(k * 0.79, h - 0.17, -1.19), at(k * 0.31, h + 0.27, -1.47)],
+    [0.195, 0.143, 0.086, 0.026],
+    6,
+    1,
+    0.93,
+    0,
+    0.48,
+  )
+  for (let j = 0; j < 2; j++) {
+    const roots = [
+      trunk[3],
+      at(k * (2.29 + 0.41 * j), 0.63, 0.19 - j * 0.38),
+      at(k * 1.91, -0.12, 0.77 - j * 1.52),
+      at(k * (1.56 + 0.12 * j), -0.59, 1.16 - j * 2.14),
+      at(k * 2.42, -1.44, 1.7 - j * 3.12),
+    ]
+    stem(batch, roots, [0.22, 0.215, 0.178, 0.108, 0.041], 6, 1, 0.77, 0, 0.63)
+  }
+  const garland = []
+  for (let j = 0; j <= 12; j++) {
+    const t = j / 12
+    const x = 2.48 - 2.77 * t
+    const y = h - 0.18 + 0.58 * t - 0.8 * sin(PI * t)
+    const z = 0.74 + 0.69 * t - 0.21 * sin(PI * t * 2)
+    garland.push(at(k * x, y, z))
+    if (rand() > 0.12)
+      ivy(
+        batch,
+        at,
+        k * x,
+        y,
+        z,
+        0.29 + 0.31 * rand(),
+        (j % 2 ? 0.65 : -0.72) + rand() * 0.35,
+        0.62 - rand(),
+        -0.18 - rand() * 0.78,
+      )
+  }
+  stem(batch, garland, 0.037, 4, 1, 1.28, 0, 0.64)
+  for (let strand = 0; strand < 4; strand++) {
+    const length = 2.24 + rand() * 2.19
+    const width = 1.96 + 0.91 * rand()
+    const start = 3.61 + 0.65 * rand()
+    const vine = [trunk[5]]
+    for (let j = 0; j <= 9; j++) {
+      const x = k * (width + 0.23 * cos(j * 0.83 + strand) + 0.12 * sin(j * 1.67))
+      const y = start - (length * j) / 9
+      const z = (strand - 1.5) * 0.819 + 0.26 * cos(j * 0.87)
+      vine.push(at(x, y, z))
+      const turn = (j % 2 ? -1 : 1) * (0.28 + 0.81 * rand())
+      if (rand() < 0.87)
+        ivy(batch, at, x, y, z, 0.396 + 0.38 * rand(), turn, rand() - 0.53, -0.08 - 0.81 * rand())
+    }
+    stem(batch, vine, 0.023 + rand() * 0.034, 4, 1, 0.76, 0, 0.91)
+  }
+  for (let i = 0; i < spread * 5; i++) {
+    const x = 2.34 + 0.59 * rand()
+    fern(
+      batch,
+      at,
+      k,
+      x,
+      -0.58 + 0.39 * rand(),
+      rand() * 2.61 - 1.7,
+      Math.min(x - 1.19, 0.82 + rand() * 0.92),
+      rand() * 2.8 - 1.35,
+      rand,
+    )
+  }
+  for (let j = 0; j < 17; j++) {
+    const x = k * (0.28 + 2.49 * rand())
+    const z = j % 2 ? 0.9 + 0.69 * rand() : -1.25 + 0.97 * rand()
+    ivy(
+      batch,
+      at,
+      x,
+      h + 0.14 + rand() * 0.59,
+      z,
+      0.56 + rand() * 0.53,
+      1.92 * rand() - 0.91,
+      0.57 - rand(),
+      -0.041 - 0.96 * rand(),
+    )
+  }
+}
+
 export function garden(batch, s, rand, setback = 0) {
   const { at, r, u, origin } = station(s)
   for (const k of [-1, 1]) {
-    const x = k * (2.74 + setback + rand() * 1.34),
+    if (Math.floor(s / 3) % 2 === (k + 1) / 2) thicket(batch, at, k, seed(s * 7867 + k))
+    const x = k * (2.49 + setback + rand() * 1.26),
       y = -0.6 + rand() * 1.8
     const root = at(x, y)
     const outward = r.clone().multiplyScalar(k)
@@ -230,7 +403,7 @@ export function garden(batch, s, rand, setback = 0) {
           2,
           rand,
         )
-    const trunk = at(k * (4.28 + rand() * 2), -2),
+    const trunk = at(k * (3.64 + rand() * 1.78), -2),
       h = 10 + rand() * 9
     loft(
       batch,
@@ -249,7 +422,7 @@ export function garden(batch, s, rand, setback = 0) {
       0.67,
       0,
     )
-    const high = at(k * (2.87 + rand() * 1.55), 4.34 + rand() * 1.58)
+    const high = at(k * (2.89 + rand() * 1.13), 3.96 + rand() * 1.39)
     batch.beam(trunk.clone().add(new Vector3(0, h * 0.86, 0)), high, 0.44, 0.44, 1, 0.55, 0)
     for (let j = 0; j < 11; j++) {
       const first = batch.positions.length
@@ -278,16 +451,26 @@ export function garden(batch, s, rand, setback = 0) {
 }
 export function landmark(batch, s, rand) {
   const { at } = station(s)
-
+  // Paired uprights are deliberately hand cut, with slightly askew heads.
+  const width = 2.21 + rand() * 0.25
+  pitFrame(batch, at, s, width, 3.51 + 0.18 * rand(), -3.1, s % 24 ? -1 : 1, s % 36 !== 0)
+  // Short guy ropes sink into the rock beyond the frame. They never bridge
+  // a potential opening, even when a chunk stops at the lip of the pit.
   for (const k of [-1, 1]) {
-    const w = 2.36 + rand() * 0.16
-    batch.beam(at(k * w, -3.1), at(k * (w - 0.22), 3.57), 0.31, 0.34, 1, 0.78)
-    batch.beam(at(k * w, 2.25), at(k * 1.2, 3.57), 0.24, 0.28, 1, 0.82)
-    if (k === (s % 24 ? -1 : 1)) lamp(batch, at, k * (w - 0.11), 1.72)
-    for (const h of [0.5, 0.84, 2.5])
-      batch.beam(at(k * (w - 0.11), h), at(k * (w - 0.11), h + 0.12), 0.44, 0.42, 3)
+    const last = 3.52 + rand() * 0.38
+    const rope = []
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7
+      rope.push(
+        at(
+          k * (width - 0.05 + (last - width) * t * t),
+          0.78 + 0.29 * k + 1.01 * t - 0.68 * sin(t * PI),
+          4.1 * t,
+        ),
+      )
+    }
+    stem(batch, rope, 0.034, 5, 1, 1.16, 0.39, 0.84)
   }
-  batch.beam(at(-2.7, 3.48), at(2.7, 3.6), 0.38, 0.37, 1, 0.89)
 }
 // Both faces of the spur share a jagged leading edge on the incoming
 // centre plane. Sweep them back along the two inner banks. No isolated
@@ -327,7 +510,7 @@ function divide(batch, leg, fork, jungle, ice) {
     batch.beam(at(0, -11.2), at(0, 3.62), 0.34, 0.36, 1, 1.19)
     for (const h of [0.36, 0.52, 2.13, 3.09]) batch.beam(at(0, h), at(0, h + 0.1), 0.42, 0.41, 3)
     for (const k of [-1, 1]) batch.beam(at(0, 2.57), at(k * 1.16, 3.58), 0.23, 0.26, 1)
-    lamp(batch, at, 0, 1.61)
+    torch(batch, at, 0, 1.41)
     return
   }
   const rand = seed(6391 + Math.floor(leg.fork))
@@ -363,18 +546,11 @@ function divide(batch, leg, fork, jungle, ice) {
 // upright each branch has its own ribs and light on the outside wall.
 function header(batch, fork, n) {
   const { x, z, yaw } = forkPose(n)
-  const w = x + 2.32 * cos(yaw)
+  const w = x + 2.13 * cos(yaw)
   const at = (a, y, d = 0) => fork.at(a, y, n - z - 2.32 * sin(yaw) + d)
-  for (const k of [-1, 1]) {
-    batch.beam(at(k * w, -11.2), at(k * (w - 0.11), 3.48), 0.29, 0.31, 1, 1.21)
-    batch.beam(at(k * w, 2.1), at(k * (w - 1.22), 3.48), 0.26, 0.3, 1)
-    for (const y of [0.47, 0.67, 2.27, 3.08])
-      batch.beam(at(k * (w - 0.1), y), at(k * (w - 0.1), y + 0.12), 0.41, 0.4, 3, 1.2)
-    if (n !== 3) lamp(batch, at, k * (w - 0.14), 1.71)
-  }
-  batch.beam(at(-w - 0.32, 3.49), at(w + 0.32, 3.49), 0.35, 0.34, 1, 1.24)
+  pitFrame(batch, at, n, w, 3.22, -11.2, n === 3 ? 0 : 2)
 }
-export function bores(batch, leg, rand, ice = false) {
+export function bores(batch, leg, rand, ice = false, crown = () => batch) {
   const jungle = leg.fork > forest
   const fork = station(leg.fork)
   divide(batch, leg, fork, jungle, ice)
@@ -384,22 +560,28 @@ export function bores(batch, leg, rand, ice = false) {
   for (const branch of [-1, 1]) {
     const side = Math.sign(station(leg.straight, branch).f.dot(fork.r))
     if (jungle) {
+      // Each curved bank has several independently visible crowns. The
+      // shared fork and its floor remain one continuous, watertight mesh.
+      let bankLeaves = batch
       // Keep the leafy ceiling over both arcs. The first shared vine
       // spans the fork before either bank has diverged.
       if (branch === 1) canopy(batch, leg.fork + 5, rand, branch)
       const bank = station(leg.fork + 3.6, branch)
       boulder(batch, bank.at(side * 4.45, 0.83), 1.51, 4.18, 7, seed(3862 + side))
       for (let n = 6; n <= tuning.turn + 10; n += 3) {
+        if (n % 18 === 6) bankLeaves = crown(branch, leg.fork + n)
+        const batch = bankLeaves
         const { at } = station(leg.fork + n, branch)
         if (n >= 30 && n % 12 === 6) canopy(batch, leg.fork + n, rand, branch)
         for (const k of [side, -side]) {
           // Keep the inside open until each bank fits on its own side of
           // the fork. A frond on the opposite path can otherwise cross ours.
           if (k === -side && forkPose(n).x < 5.6) continue
-          const x = k * (3.85 + rand() * 0.58)
+          if (n % 6 === (k === side ? 0 : 3)) thicket(batch, at, k, seed(2933 * n + k), 0.71)
+          const x = k * (3.58 + rand() * 0.48)
           const h = 4.6 + rand() * 5
           boulder(batch, at(x * 1.22, -1.6), 1.75, h, 7, rand)
-          const root = at(x, n % 2 ? -0.16 : 3.85)
+          const root = at(x, n % 2 ? -0.16 : 2.48)
           for (let j = 0; j < 10; j++)
             blade(
               batch,
@@ -417,7 +599,7 @@ export function bores(batch, leg, rand, ice = false) {
           // At the mouth the two banks spread apart. Let their crowns
           // reach over the open water, keeping the rail level clear.
           if (n >= 12 && n <= 30 && n % 6 === 0) {
-            const tip = at(k * 0.83, 3.68 + rand() * 0.82, 1.1)
+            const tip = at(k * 0.83, 3.62 + rand() * 0.82, 1.1)
             batch.beam(high, tip, 0.2, 0.23, 1, 0.86, 0)
             for (let j = 0; j < 9; j++)
               blade(batch, tip, j * 0.7, 2.4 + rand() * 1.65, rand() - 0.45, 0.69, rand(), rand, j % 4 === 0)
@@ -450,25 +632,9 @@ export function bores(batch, leg, rand, ice = false) {
         if (prev && j) batch.quad(prev[j - 1], prev[j], row[j], row[j - 1])
       }
       prev = row
-      if (i % 10 === 1) {
-        for (const side of [-1, 1]) {
-          const x = side * 2.26
-          batch.beam(at(x, -11.2), at(x, 3.24), 0.33, 0.4, 1, 1.36)
-          batch.beam(at(x, 2.36), at(x * 0.57, 3.64), 0.23, 0.33, 1, 1.18)
-          for (const h of [0.54, 0.78, 2.12, 3.04]) batch.beam(at(x, h), at(x, h + 0.13), 0.43, 0.49, 3, 1.26)
-          if (side === (i % 20 === 1 ? -1 : 1)) lamp(batch, at, x, 1.76)
-        }
-        batch.beam(at(-1.61, 3.66), at(1.61, 3.66), 0.34, 0.35, 1, 1.18)
-      }
+      if (i % 10 === 1) pitFrame(batch, at, dist, 2.25, 3.52, -11.2, i % 20 === 1 ? -1 : 1)
+      if (i % 13 === 7) ledge(batch, at, dist, 2.44, 2.44, 1.26, 0.55)
     }
-  }
-}
-function lamp(batch, at, x, y) {
-  const p = (h, dx = 0) => at(x + dx, y + h, -0.32)
-  batch.beam(p(-0.16), p(0.16), 0.17, 0.17, 11)
-  for (const k of [-1, 1]) {
-    batch.beam(p(k * 0.16), p(k * 0.23), 0.26, 0.26, 3, 1.6)
-    batch.beam(p(-0.19, 0.093 * k), p(0.19, 0.093 * k), 0.035, 0.22, 3)
   }
 }
 

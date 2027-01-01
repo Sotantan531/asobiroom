@@ -1,7 +1,86 @@
-import { buzzer, smooth, titleCue, tuning } from './ride.mjs'
+import { buzzer, smooth, startCue, titleCue, tuning } from './ride.mjs'
 
 const rate = 24000
 const rand = () => Math.random() * 2 - 1
+
+// A spinning overtone sweeps up with the cards, then rings like a small
+// piece of metal. Integrate pitch so the sweep can stop without a click.
+export function makeQuizEffects(ctx) {
+  const clip = (duration) => ctx.createBuffer(1, Math.round(rate * duration), rate)
+  const choices = clip(1.48)
+  const rightBell = clip(1.34)
+  const facts = clip(0.79)
+  const { sin, exp, PI } = Math
+  const tau = 2 * PI
+  const sweep = choices.getChannelData(0)
+  let phase = 0
+  let turn = 0
+  let rush = 0
+  let last = 0
+  let dust = 0
+  let ring = 0
+  for (let i = 0; i < sweep.length; i++) {
+    const t = i / rate
+    const k = Math.min(1, t / 0.244)
+    const tail = Math.max(0, t - 0.244)
+    const hz = 1400 * exp(3.16 * (k - 1))
+    phase += (tau * hz) / rate
+    // A shorter, airier pass races ahead of the main glissando. The
+    // faint shimmer left behind is shared with the tail of the strike.
+    turn += (tau * 3790 * exp(3.44 * (Math.min(1, t / 0.188) - 1))) / rate
+    rush += (tau * 4860 * exp(2.16 * (Math.min(1, t / 0.11) - 1))) / rate
+    const airIn = rand()
+    dust += 0.48 * (airIn - dust)
+    const hiss = (airIn - last) * 0.71
+    last = airIn
+    ring = 0.72 * ring + 0.28 * dust
+    const flutter = sin(phase * 0.008) * 0.34 + sin(phase * 0.003) * 0.23 + ring * 0.62
+    const puff = exp(-(((t - 0.103) / 0.109) ** 2)) * smooth(t / 0.04)
+    const edge =
+      (0.064 * hiss + 0.087 * dust) * puff +
+      sin(turn + ring * 1.74) * 0.032 * exp(-(((t - 0.134) / 0.079) ** 2)) * smooth(t / 0.069) +
+      sin(rush + dust * 1.89) * 0.025 * exp(-(((t - 0.075) / 0.052) ** 2)) * smooth(t / 0.038)
+    const metal =
+      (0.021 * sin(2 * phase + flutter) + 0.046 * sin(3 * phase + ring * 0.54)) * exp(-2.61 * tail) +
+      0.051 * sin(5 * phase + flutter) * exp(-1.86 * tail) +
+      0.01 * sin(6 * phase - flutter) * exp(-3.43 * tail) +
+      (0.011 * sin(4.896 * phase - flutter) + 0.023 * hiss) * exp(-2.89 * tail)
+    sweep[i] = edge + metal * smooth(t / 0.228) * smooth((choices.duration - t) / 0.38)
+  }
+
+  // Two pairs of electronic pips, then one simultaneous, brighter
+  // chime on the cut to the comparison. Each has its own release.
+  function ping(buffer, at, hz, hold, decay, level, third, fifth) {
+    const samples = buffer.getChannelData(0)
+    for (let i = Math.round(rate * at); i < samples.length; i++) {
+      const t = i / rate - at
+      const phase = tau * (hz * t + 0.034 * (1 - exp(-t * 140)))
+      const env = smooth(t / 0.006) * exp(-Math.max(0, t - hold) / decay)
+      const tone = sin(phase) + third * sin(3 * phase) + fifth * sin(5 * phase)
+      samples[i] += level * env * tone * smooth((buffer.duration - i / rate) / 0.09)
+    }
+  }
+  for (const [start, strength] of [
+    [0, 1],
+    [0.293, 0.92],
+  ]) {
+    ping(rightBell, start, 891, 0.146, 0.045, 0.147 * strength, 0.55, 0.28)
+    ping(
+      rightBell,
+      start + 0.158,
+      713,
+      start ? 0.235 : 0.12,
+      start ? 0.176 : 0.084,
+      0.115 * strength,
+      0.81,
+      0.2,
+    )
+  }
+  ping(facts, 0, 695, 0.107, 0.093, 0.059, 0.15, 0.09)
+  ping(facts, 0, 1049, 0.201, 0.106, 0.092, 0.36, 0.22)
+  ping(facts, 0, 1390, 0.207, 0.093, 0.092, 0.33, 0.11)
+  return { choices, rightBell, facts }
+}
 
 // Two short electronic pips. The upper partials carry the reply through
 // the moving wheels, even on speakers with very little bass.
@@ -11,7 +90,10 @@ export function makeCountdown(ctx) {
   const { sin, exp, PI } = Math
   const tau = 2 * PI
   const bell = chime.getChannelData(0)
-  for (const [delay, hz, hold, body] of [[0, 788, 0.058, 1], [0.08, 579, 0.078, 0.66]]) {
+  for (const [delay, hz, hold, body] of [
+    [0, 788, 0.058, 1],
+    [0.08, 579, 0.078, 0.66],
+  ]) {
     for (let i = Math.round(delay * rate); i < bell.length; i++) {
       const t = i / rate - delay
       const phase = tau * (hz * t + 0.026 * (1 - exp(-t * 120)))
@@ -190,6 +272,36 @@ export function makeSnap(ctx) {
         near[i] += sample
         far[i] += 0.28 * sample
       }
+    }
+  }
+  return clip
+}
+
+// Stone sliding in a mortise. Match the scrape to the derivative of
+// the gate's smoothstep, with a separate thud as it meets the stop.
+export function makeGate(ctx) {
+  const travel = startCue.gate - startCue.snap
+  const clip = ctx.createBuffer(2, Math.round(rate * (travel + 0.26)), rate)
+  const { sin, PI, exp } = Math
+  for (let ch = 0; ch < 2; ch++) {
+    const wave = clip.getChannelData(ch)
+    let low = 0,
+      dust = 0,
+      phase = 0
+    for (let i = 0; i < wave.length; i++) {
+      const t = i / rate
+      const u = Math.min(1, t / travel)
+      const speed = 4 * u * (1 - u)
+      const noise = rand()
+      low += 0.025 * (noise - low)
+      dust += 0.226 * (noise - dust)
+      phase += ((2 * PI) / rate) * (43 + 16 * speed + 4.5 * low + 0.64 * ch)
+      const rub = 0.67 + 0.19 * sin(phase * 0.179) + 0.14 * sin(phase * 0.446)
+      const scrape = low * 0.83 + 0.119 * (dust - low) + 0.046 * sin(phase) + 0.021 * sin(phase * 2.278)
+      const age = Math.max(0, t - travel)
+      const knock = 0.29 * sin(2 * PI * (64 * age + 0.65 * (1 - exp(-88 * age)))) + 0.34 * dust + 0.37 * low
+      wave[i] =
+        speed * rub * scrape + knock * smooth(age / 0.006) * exp(-19 * age) * smooth((0.26 - age) / 0.084)
     }
   }
   return clip
@@ -569,19 +681,6 @@ export function makeEffects(ctx, noise, effects) {
           voice(0.021 + i * i * 0.007, 0.163, f, f * 0.51, 0.107, pan)
           voice(0.023 + i * i * 0.007, 0.15, f * 7, f * 2, 0.118, pan, pan, 1.4)
         }
-        break
-      case 'gem':
-        // A glassy strike, its inharmonic partials and a short stereo echo.
-        voice(0, 0.56, 1254, 1231, 0.112, -0.23)
-        voice(0.001, 0.36, 3091, 3080, 0.044, 0.23)
-        voice(0.052, 0.37, 1243, 1231, 0.039, 0.53)
-        voice(0.018, 0.33, 7200, 2712, 0.096, -0.3, 0.74, 1.9, 0.044)
-        break
-      case 'warp':
-        voice(0, 0.93, 192, 4212, 0.246, -0.94, 0.89, 1.2, 0.4)
-        voice(0.05, 1.12, 311, 5140, 0.242, 0.94, -0.86, 0.96, 0.43)
-        voice(0.26, 0.48, 144, 1342, 0.064, 0, 0, 0, 0.18)
-        voice(0.48, 0.46, 155, 45, 0.193)
         break
       case 'open':
         latch(0, 0.14)

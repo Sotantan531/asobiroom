@@ -23,11 +23,12 @@ function icePieces() {
       y + d * (0.81 * sin(22 * x - 12 * y) + 0.29 * sin(41 * x + 54 * y)),
     ]
   }
-  function piece(rim, chip = false) {
+  function piece(rim, thickness = 0) {
     const x = rim.reduce((s, p) => s + p[0], 0) / rim.length
     const y = rim.reduce((s, p) => s + p[1], 0) / rim.length
     const r = hypot(x, y)
-    const depth = chip ? -0.032 : -0.255 - 0.038 * sin(12 * x + 6 * y) - 0.031 * cos(8 * y)
+    const chip = thickness > 0
+    const depth = chip ? -thickness : -0.255 - 0.038 * sin(12 * x + 6 * y) - 0.031 * cos(8 * y)
     const loose = chip || r < 0.57
     const speed = chip ? 2 + rand() * 7 : loose ? 4.3 + rand() * 4.9 : 1.42 + rand() * 2.63
     const plunge = chip ? 13 + rand() * 11 : loose ? 12 + rand() * 6 : 2 + rand() * 6
@@ -58,7 +59,7 @@ function icePieces() {
       const length = hypot(b[0] - a[0], b[1] - a[1])
       const main = abs(hypot(...a) - hypot(...b)) > 0.66 * length
       const width = abs((a[0] - x) * (b[1] - y) - (a[1] - y) * (b[0] - x)) / length
-      const peak = point(mid, chip ? 0.036 : 0, width, main ? 1 : 0)
+      const peak = point(mid, thickness * 0.6, width, main ? 1 : 0)
       const count = chip ? 1 : min(70, Math.ceil(length * 19))
       let previous = chip ? a : rough(a)
       for (let j = 1; j <= count; j++) {
@@ -129,15 +130,19 @@ function icePieces() {
       r = 0.12 + rand() * 0.95
     const x = r * sin(a),
       y = r * cos(a)
-    const h = 0.007 + rand() ** 3 * 0.081
-    piece(
-      [
-        [x, y + h],
-        [x + h * 0.64, y - h],
-        [x - h, y - 0.53 * h],
-      ],
-      true,
-    )
+    // Conchoidal chips have a thin, irregular cross section. Sample an
+    // ellipse in angular order so that even the slivers are convex.
+    const h = 0.008 + rand() ** 3 * 0.081
+    const w = h * (0.21 + rand() * 0.65)
+    const twist = tau * rand()
+    const facets = 3 + Math.floor(rand() * 4)
+    const rim = Array.from({ length: facets }, (_, j) => {
+      const angle = (tau * (j + 0.67 * rand())) / facets
+      const u = w * sin(angle)
+      const v = h * cos(angle)
+      return [x + u * cos(twist) - v * sin(twist), y + u * sin(twist) + v * cos(twist)]
+    })
+    piece(rim, w * (0.25 + 0.62 * rand()))
   }
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
@@ -197,11 +202,21 @@ export function lakeBreak(scene, { rock, flow }) {
       if(rim.y>2.5){
         if(delta<.017)discard;
         color=mix(color,vec3(.88,.997,1.),.3+.69*grain.g);
+      }else if(rim.y>1.5){
+        // A free chip catches the cold skylight on just one facet at a
+        // time. Don't project the surface crack pattern onto its faces.
+        vec3 face=faceforward(n,-view,n);
+        float light=.5+.5*dot(face,vec3(.36,.89,.26));
+        float edge=1.-clamp(dot(view,face),0.,1.);
+        vec3 through=mix(vec3(.051,.29,.44),color,.15+.41*grain.b);
+        color=mix(through,vec3(.81,.979,1.),.12+.52*light+.28*edge*edge);
+        float glint=max(0.,dot(reflect(-view,face),vec3(-.32,.82,.47)));
+        color+=vec3(.91,1.,1.)*pow(glint,15.);
       }else if(rim.x<0.){
         float depth=abs(rim.x);
         float fresnel=pow(1.-abs(dot(view,n)),2.);
-        float band=sin(depth*48.+grain.g*7.);
-        vec3 deep=mix(vec3(.022,.2,.45),vec3(.067,.65,.88),.24+.15*band+.34*grain.g);
+        vec3 chip=texture2D(flow,vec2(uv.x+uv.y,depth*.18)*2.3+grain.rg*.14).rgb;
+        vec3 deep=mix(vec3(.022,.2,.45),vec3(.067,.65,.88),.07+.34*chip.g+.34*grain.g);
         color=mix(deep,vec3(.82,.97,1.),min(1.,.19+.51*fresnel+.51*exp(-depth*7.)+.24*grain.r));
       }else{
         float w=clamp(fwidth(rim.x),.002,.009);
@@ -214,7 +229,7 @@ export function lakeBreak(scene, { rock, flow }) {
         color+=open*vec3(.56,.87,.98)*white;
       }
       float flash=pow(max(0.,dot(n,normalize(vec3(.36,.89,.26)))),18.);
-      color+=vec3(.52,.83,1.)*(.52*flash+.27*float(rim.y>1.5));
+      color+=vec3(.52,.83,1.)*(.52*flash+.27*float(rim.y>2.5));
       color+=vec3(.09,.14,.17)*exp(-22.*abs(time))*(1.-calm);
       gl_FragColor=vec4(color,1.);
     }`,

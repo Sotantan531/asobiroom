@@ -3,11 +3,14 @@ export const zones = ['洞窟 1', '洞窟 2', '密林 1', '密林 2', '神殿']
 // The title is timed from the first visible view down the track. The plate,
 // camera recoil and the strike in the sound buffer meet on the same frame.
 export const titleCue = { appear: 0.16, hit: 0.9, settle: 1.7 }
-export const startCue = { lift: 0.68, clear: 1.1, snap: 1.2, roll: 1.4 }
+export const startCue = { lift: 0.68, clear: 1.1, snap: 1.2, roll: 1.4, gate: 2.64 }
 // The lip is reached after the dark approach. Run out under full power
 // for a moment so the change in pitch never feels like a brake.
 export const chute = { angle: 79, start: 3.6, peak: 7.075, bottom: 7.32, level: 9.1 }
 export const cues = { chain: 0, board: 0.42, slam: 0.64, text: 0.82, choices: 2.32 }
+// The bell sounds when the type reaches its full size. The reply lands
+// as the single lens flare spins over the upper edge.
+export const verdictCue = { hit: 0.14, glint: 0.265, shine: 0.255, bell: 0.04 }
 // Q5 carries the answers in from the vanishing point. The lids (or snow)
 // must clear the lettering before any of the five beats is spent.
 export const finalCue = { land: 4.16, open: 4.47, reveal: 4.79, ready: 5.6 }
@@ -94,8 +97,8 @@ export const tuning = {
   riverContact,
   gravity,
   floors: [...lavaPits.map((pit) => pit.floor), -33, -33, -25],
-  correct: 1.4,
-  transition: 3.8,
+  correct: 1.66,
+  transition: 3.54,
   gameOver: 1.95,
   letterStep: 0.095,
   letterImpact: 0.23,
@@ -176,10 +179,9 @@ function travel(keys, time) {
 }
 const t = tuning
 const answerWindow = t.answer + t.grace
-// Spend part of Q4's existing transfer on the submerged track. Even a
-// fast answer reaches Q5 on the same beat as before.
-export const transitionTime = (stage) =>
-  stage === 4 ? t.lastRun - t.correct : stage === 3 ? t.transition - t.rescue : t.transition
+// The dive precedes the verdict. Leave a complete reading interval in
+// the temple too, without changing either the speed or the catch.
+export const transitionTime = (stage) => (stage === 4 ? t.lastRun - t.correct : t.transition)
 // Let gravity take over after the first trestle. Ramp the acceleration
 // at the crest and on the pull-out, with one continuous gain in between.
 // Integrate it exactly so the wheel joints, wind and camera cannot drift.
@@ -513,7 +515,8 @@ export class Journey {
       remaining,
       remain: remaining,
       buzzerAge: phase === 'ANSWERING' && time >= round.countEnd ? (time - round.countEnd) * 0.001 : -1,
-      lockedRemain: phase === 'ANSWER_LOCKED' && round.side ? Math.max(0, (round.countEnd - round.at) * 0.001) : 0,
+      lockedRemain:
+        phase === 'ANSWER_LOCKED' && round.side ? Math.max(0, (round.countEnd - round.at) * 0.001) : 0,
       side: round?.side || 0,
       practice: this.practice,
       score: this.score,

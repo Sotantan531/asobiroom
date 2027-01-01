@@ -413,6 +413,7 @@ with sync_playwright() as p:
                     assert abs(arriving['d']-arrival['d']-ms*.0045)<1e-6,arriving
                     if ms==1500:
                         snap(key+'-arrival')
+        assert pg.locator('#explanation').is_hidden()
         result = step(1,'CORRECT' if success else 'WRONG')
         assert result['win']==success and result['cliff']==(not success),result
         assert (result['score']>s['score'] if success else result['score']==s['score']),result
@@ -446,18 +447,24 @@ with sync_playwright() as p:
                     snap(key+'-straight')
             if stage==3:
                 snap(key+'-exit')
-            finish_phase(1400,'TRANSITION')
+            finish_phase(1660,'TRANSITION')
+            assert pg.locator('#stamp').is_hidden() and pg.locator('#explanation').is_visible()
+            caption = pg.locator('#explanation b').all_text_contents()
+            assert pg.locator('#left' if s['right']==-1 else '#right').get_attribute('aria-label') in caption
+            step(360,'TRANSITION')
+            snap(key+'-explanation')
             if stage==3:
                 finish_phase(1200,'TRANSITION')
                 snap(key+'-temple-approach')
             if stage==4:
-                finish_phase(2850,'FINISH')
+                finish_phase(2590,'FINISH')
                 step(900,'FINISH')
                 assert pg.locator('#reveal strong').text_content()=='CLEARED'
                 snap('finish')
                 finish_phase(2500,'RESULT')
             else:
-                finish_phase(1440 if stage==3 else 3800,'RESULT' if s['practice'] else 'RUNNING')
+                finish_phase(3540,'RESULT' if s['practice'] else 'RUNNING')
+            assert pg.locator('#explanation').is_hidden()
         else:
             delay = [1570,1850,1520,0,0][stage]
             if stage < 2:

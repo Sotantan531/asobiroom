@@ -100,7 +100,7 @@ with sync_playwright() as p:
    step(160,'CORRECT')
    step(410,'CORRECT')
    shot('shrine-correct')
-   step(990,'TRANSITION')
+   step(1250,'TRANSITION')
   elif i in [0,4]:
    if i==4:
     for ms,name in [(800,'bridge-start'),(2000,'bridge'),(1799,'bridge-end')]:
@@ -114,20 +114,23 @@ with sync_playwright() as p:
     assert result['win'] and result['score']>state['score'],result
    step(360,'CORRECT')
    shot('gate' if i else 'correct')
-   step(1040,'TRANSITION')
-  else:step(1400,'TRANSITION')
+   step(1300,'TRANSITION')
+  else:step(1660,'TRANSITION')
+  step(400,'TRANSITION')
+  assert pg.locator('#explanation').is_visible() and pg.locator('#stamp').is_hidden()
+  shot('explanation'+str(i+1))
   if i==4:
-   step(3700,'FINISH')
+   step(3040,'FINISH')
    assert pg.locator('#reveal strong').text_content()=='CLEARED'
    shot('clear')
    state=step(1650,'RESULT')
    assert state['score']>=5000
    shot('result')
   elif i in (1,3):
-   step(3100 if i==1 else 740,'TRANSITION')
+   step(2440,'TRANSITION')
    shot('daylight' if i==1 else 'shrine')
    step(700,'RUNNING')
-  else:step(3800,'RUNNING')
+  else:step(3140,'RUNNING')
  pg.locator('#retry').press('Enter')
  s=step(4050,'ANSWERING')
  choose(s,-s['right'])

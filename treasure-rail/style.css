@@ -539,7 +539,7 @@ nav svg,
   color: #fff185;
   font-weight: inherit;
 }
-/* A brass strip links the five lamps. Only light a red face after the verdict. */
+/* Cool steel sockets and red digits on a backlit ivory face after the verdict. */
 #progress {
   display: flex;
   gap: 0.055em;
@@ -548,7 +548,7 @@ nav svg,
   background:
     radial-gradient(circle, #fff6cf 3%, #9d580e 8%, #40210c 10%, transparent 12%) left / 0.2em 50% repeat-y,
     radial-gradient(circle, #fff6cf 3%, #9d580e 8%, #40210c 10%, transparent 12%) right / 0.2em 50% repeat-y,
-    linear-gradient(#fff6c3, #e8a240 9%, #6b3519 32%, #f5cd6c 63%, #9a541e 84%, #ffdd7b 96%, #632a0c);
+    linear-gradient(#f5eff2, #8296aa 9%, #352f42 32%, #c7bec2 63%, #584e54 84%, #e4d9ca 96%, #352e34);
   box-shadow:
     0 0 0 0.04em #2e120a,
     0 0.06em 0 #150a04;
@@ -569,7 +569,7 @@ nav svg,
     900 0.85em / 1 Arial,
     sans-serif;
   font-variant-numeric: tabular-nums;
-  color: #ffdf75;
+  color: #ffec52;
   text-shadow:
     0 0.045em 0 #98430b,
     0 0.07em 0.08em #000;
@@ -593,15 +593,15 @@ nav svg,
   filter: drop-shadow(0 0.04em 0.025em #6c3103);
 }
 #progress .done {
-  color: #fff;
-  background: linear-gradient(#ff9d9777, #ff466633 47%, #85001f77 51%, transparent 95%), #dd1433;
+  color: #d10925;
+  background: linear-gradient(150deg, #fff9, #ffd2da22 57%, #ff9d9b88), #ffeae5;
   box-shadow:
-    inset 0 0 0 0.04em #62091a,
-    inset 0 0.085em 0 #ffc6aa,
-    inset 0 -0.08em 0 #97051b;
+    inset 0 0 0 0.045em #72142b,
+    inset 0 0.085em 0 #fff,
+    inset 0 -0.08em 0 #e97e75;
   text-shadow:
-    0 0.05em 0 #88001c,
-    0 0 0.2em #ffbfc8;
+    0 0.04em 0 #fff,
+    0 0 0.18em #ff9f9f;
 }
 #skip {
   position: absolute;
@@ -982,60 +982,20 @@ nav svg,
   font-size: 0.45em;
 }
 [data-scene='CORRECT'] #reveal {
-  --width: min(82cqw, 72dvh);
-  top: 25%;
-  --shock: 1;
-  --reflection: 0;
-  isolation: isolate;
-}
-[data-scene='CORRECT'] #reveal::before,
-[data-scene='CORRECT'] #reveal::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 50%;
+  top: 43%;
   translate: -50% -50%;
-  height: 100%;
-}
-[data-scene='CORRECT'] #reveal::before {
-  width: var(--width);
-  z-index: -1;
-  scale: calc(0.45 + 1.65 * var(--shock));
-  opacity: calc(1 - var(--shock));
-  border: 0.41dvh solid #fffbc9;
-  border-radius: 50%;
-  box-shadow:
-    0 0 1.8dvh #ffb131,
-    inset 0 0 2.6dvh #ffdb51;
-}
-[data-scene='CORRECT'] #reveal::after {
-  width: var(--width);
-  background: linear-gradient(117deg, transparent 44%, #fff4b69c 48%, white 50%, transparent 55%);
-  background-size: 300% 100%;
-  background-position: calc(100% - var(--reflection) * 100%) center;
-}
-[data-scene='CORRECT'] #reveal::after,
-#stamp::after {
-  -webkit-mask: url(./ui/correct.webp) 50% / contain no-repeat;
-  mask: url(./ui/correct.webp) 50% / contain no-repeat;
 }
 #stamp {
-  width: var(--width);
+  width: min(66cqw, 70cqh);
   position: relative;
+  aspect-ratio: 616 / 306;
   margin-inline: auto;
 }
 #stamp img {
-  width: 100%;
   display: block;
-  filter: saturate(1.35) drop-shadow(0 0.75dvh #09298a) drop-shadow(0 0 0.26dvh #2baaff)
-    drop-shadow(0 0.58dvh 0.51dvh #070112);
-}
-#stamp::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(#ff4301f5, #ff500190 24%, #ffeb4a42 50%, transparent 64%, #ff2101cf);
-  mix-blend-mode: multiply;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0.7cqh 0.6cqh #120b12be) drop-shadow(0 -0.28cqh 0.46cqh #ffca4270);
 }
 #stamp svg {
   position: absolute;
@@ -1044,21 +1004,159 @@ nav svg,
   height: 100%;
   overflow: visible;
   stroke: none;
-  z-index: 1;
-}
-#stamp .burst {
-  transform-origin: center;
-  scale: calc(0.88 + 0.46 * var(--burst));
-  opacity: calc(1 - var(--burst));
 }
 #stamp .flash {
-  transform-origin: center;
-  transform-box: fill-box;
-  scale: var(--left-glint);
-  filter: drop-shadow(0 0 3px #fff59b);
+  opacity: 0;
+  filter: drop-shadow(0 0 4px white) drop-shadow(0 0 11px #fff9b5);
 }
-#stamp .flash:last-child {
-  scale: var(--right-glint);
+
+/* Hold the board against the same baseline as the lamps. On a narrow
+   screen it gets the full width of its own row above the lamps. */
+#explanation {
+  position: absolute;
+  left: max(26%, calc(6.25 * var(--tiles) + 3cqw));
+  right: 7%;
+  bottom: 3%;
+  height: 18%;
+  container-type: size;
+  display: flex;
+  align-items: stretch;
+  isolation: isolate;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 1.3cqh #2c1108,
+    0 0.32cqh 1.1cqh #100704;
+  background:
+    linear-gradient(#17060299, transparent 32% 65%, #190801b3),
+    linear-gradient(90deg, #3f1a0ae6, #a2580d82 31%, #572905cf 50%, #562b10db 72%, #2c1309e6),
+    url(./timber.webp) 50% 50% / 100% 200%;
+}
+#explanation::before,
+#explanation::after {
+  content: '';
+  position: absolute;
+  inset: -4cqh 0;
+  background: url(./ui/links.webp) top left / auto 9cqh repeat-x,
+    url(./ui/links.webp) bottom right / auto 9cqh repeat-x;
+  filter: saturate(0.25) brightness(1.5) drop-shadow(0 0.6cqh 0.8cqh #231002);
+}
+#explanation::after {
+  inset: auto;
+  top: 50%;
+  left: 100%;
+  width: 100cqh;
+  height: 9cqh;
+  transform: translate(-50%, -50%) rotate(90deg);
+  background-size: auto 100%;
+}
+#explanation > div {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  padding-left: 100cqh;
+  text-shadow: 0 1cqh 2cqh #2f1205;
+}
+#explanation .caption {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100cqh;
+  z-index: 1;
+  background: linear-gradient(#dbf6ff, #fff 38%, #fffcf0);
+  border: 2cqh solid #252026;
+  outline: 0.65cqh solid #fff9;
+  box-shadow: 0 0 2.8cqh #150900;
+  color: #080609;
+  text-align: center;
+  line-height: 1.07;
+  text-shadow: none;
+}
+.caption img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+#explanation b {
+  position: relative;
+  display: block;
+  padding: 4cqh 1cqh;
+  font-size: min(36cqh, calc(91cqh / var(--chars)));
+  white-space: nowrap;
+  -webkit-text-stroke: 0.035em;
+}
+#explanation b span {
+  display: block;
+}
+#explanation img + b {
+  align-self: start;
+  font-size: min(25cqh, calc(91cqh / var(--chars)));
+  background: linear-gradient(#fffffff5, #fff9 62%, #fff0);
+  width: 100%;
+  -webkit-text-stroke: 0.155em #fff;
+  paint-order: stroke fill;
+}
+#explanation strong {
+  color: #fffcf0;
+  white-space: nowrap;
+  font: 700 min(75cqh, calc((47cqw - 100cqh) / var(--chars))) / 1 Arial, 'Noto Sans CJK JP', sans-serif;
+  letter-spacing: -0.037em;
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 0.04em;
+}
+#explanation small {
+  font-size: 0.68em;
+  letter-spacing: -0.05em;
+}
+#explanation em {
+  position: absolute;
+  left: 100cqh;
+  right: 0;
+  bottom: 9%;
+  text-align: center;
+  font-style: normal;
+  font-size: min(17cqh, calc((47cqw - 100cqh) / var(--foot)));
+  white-space: nowrap;
+  line-height: 1;
+  color: #ffeec3;
+}
+#explanation .noted strong {
+  padding-bottom: 16cqh;
+  font-size: min(60cqh, calc((47cqw - 100cqh) / var(--chars)));
+}
+#explanation p {
+  padding-inline: 2.4cqw;
+  font-size: min(24cqh, calc((92cqw - 100cqh) * 2 / var(--chars)), 4.4cqw);
+  font-weight: 800;
+  line-height: 1.22;
+  text-wrap: balance;
+  line-break: strict;
+  color: #fffaf0;
+}
+@media (max-aspect-ratio: 3/2) {
+  #explanation {
+    left: 3%;
+    right: 3%;
+    bottom: calc(5% + 2 * var(--tiles));
+    height: min(17cqh, 16cqw);
+  }
+}
+@media (max-aspect-ratio: 11/10) {
+  #explanation {
+    bottom: calc(5% + 2 * var(--tiles));
+    height: 16cqw;
+  }
+  #explanation.detail {
+    height: 23cqw;
+  }
+  #explanation p {
+    font-size: min(4.2cqw, calc((91cqw - 100cqh) * 3 / var(--chars)));
+  }
 }
 @media (max-aspect-ratio: 11/10), (max-aspect-ratio: 4/3) and (max-width: 460px) {
   #question.wrap {

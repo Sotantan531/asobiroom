@@ -11,7 +11,17 @@ uniform vec2 impact;
 void main(){
  tex=uv; f=finish;
  vec3 p=position;
+ if(f.x==11.&&f.z<0.){
+   float wind=sin(10.*clock+p.x*5.+p.z*2.);
+   p.x+=tex.y*tex.y*(.084*wind+.046*cos(clock*23.+p.y*9.));
+   p.y+=tex.y*(.057*wind+.031*sin(clock*21.+3.*p.x));
+ }
  if(f.x==4.) p.x+=.046*tex.y*sin(clock*2.1+p.z*3.+p.x*.6);
+ if(f.x==10.){
+   float pulse=sin(clock*6.7+2.3*p.y+tex.x*8.7);
+   p.x+=.026*pulse*f.y;
+   p.z+=.062*pulse*(.34+f.z);
+ }
  if(f.x==5.||(f.x==6.&&ice<=0.&&castle<=0.)||f.x==12.)p.y+=.064*sin(p.z*2.7+clock*3.+p.x)*cos(p.x*3.-clock);
  if(f.x==15.){
    float r=length(uv);
@@ -30,7 +40,7 @@ void main(){
 export const passageLight = `
  uniform float woodland;
  vec3 shadeColour(){
-   return mix(vec3(.015,.018,.028),vec3(.027,.088,.076),woodland);
+   return mix(vec3(.076,.071,.049),vec3(.028,.109,.086),woodland);
  }
  // The last bay, the sleepers and the wall beyond the switch must
  // converge on the same backlit ice crystals, even during a bank.
@@ -78,9 +88,14 @@ export const jungleLight = `
    vec2 uv=eyeDir.xz/(1.35-eyeDir.y)+cameraPosition.xz*.0009;
    vec3 crown=texture2D(flow,uv*.91).rgb;
    float gap=dot(crown,vec3(.54,.32,.14))-.5;
-   float light=smoothstep(-.015,.49,-eyeDir.y+gap*.24);
-   vec3 distant=vec3(.024,.080,.055)*(1.+.8*gap)+vec3(.075,.19,.075)*light;
-   distant=mix(distant,vec3(.72,.94,.87),light*light);
+   float light=smoothstep(-.021,.45,-eyeDir.y+gap*.27);
+   // The furthest shade is still a canopy, mottled with light. Bake its
+   // shape from the ray alone so a rail end cannot stand out against it.
+   vec3 bough=texture2D(flow,uv*2.8+.087*crown.gb).rgb;
+   float tangle=smoothstep(.28,.71,.52*bough.r+.39*bough.g+.36*gap);
+   vec3 distant=mix(vec3(.035,.105,.081),vec3(.086,.221,.124),tangle);
+   distant+=vec3(.07,.196,.103)*light*(1.+gap);
+   distant=mix(distant,vec3(.68,.953,.963),light*light);
    if(ice>0.){
      // White spindrift between the blue walls. Vary the near edge of
      // the mist, never its opaque limit: the far rail, gaps and sky must
@@ -155,11 +170,11 @@ void main(){
   vec3 b=texture2D(rock,q*.49+a.rg*.09).rgb;
   vec3 grain=texture2D(flow,q*vec2(.74,.12)+a.gb*.082).rgb;
   float rise=pos.y*.64+pos.x*.11+pos.z*.08+.31*a.g+.086*b.g;
-  float strata=pow(max(0.,sin(rise*5.2)),9.)*.079+.037*sin(42.*rise);
+  float strata=pow(max(0.,sin(rise*5.2)),9.)*.061+.031*sin(42.*rise);
   float fissure=1.-smoothstep(.004,.031,abs(grain.r+.28*a.b+.036*b.g-.635));
   float depth=clamp((.26+.52*a.r+.18*grain.g+.24*n.y+.16*key+strata)*f.y,0.,1.);
-  vec3 body=mix(vec3(.015,.123,.37),vec3(.11,.68,.89),smoothstep(.26,.71,depth));
-  body=mix(body,vec3(.74,1.,1.),smoothstep(.62,1.,depth));
+  vec3 body=mix(vec3(.036,.163,.38),vec3(.168,.643,.846),smoothstep(.22,.75,depth));
+  body=mix(body,vec3(.76,.955,1.),smoothstep(.58,1.,depth));
   // A rough crust reflects diffuse skylight. Clear ice catches an
   // independent glancing highlight along the fracture planes.
   vec3 H=normalize(V+L);
@@ -167,15 +182,18 @@ void main(){
   float rim=pow(1.-clamp(dot(nf,V),0.,1.),3.);
   float flash=pow(max(dot(H,nf),0.),39.);
   body+=vec3(.48,.84,1.)*(rim*.52+flash*.59+.24*fissure*(.38+a.b)+.073*grain.b);
-  float frost=max(-f.z,smoothstep(.53,.97,n.y+.56*(b.b-.42)+.31*(a.g-.44)));
-  vec3 snow=mix(vec3(.58,.81,.98),vec3(1.,1.,1.),clamp(.19+.38*b.b+.67*key,0.,1.));
+  float ridge=pow(max(0.,sin(11.*q.x+1.9*grain.g+.8*q.y)),14.);
+  body+=vec3(.53,.84,.98)*ridge*(.043+.23*rim+.071*grain.g);
+  float frost=max(-f.z,smoothstep(.51,.97,n.y+.66*(b.b-.42)+.31*(a.g-.44)));
+  vec3 snow=mix(vec3(.44,.711,.951),vec3(1.,1.,1.),clamp(.16+.42*b.b+.65*key+.21*n.y,0.,1.));
+  snow+=vec3(.096,.085,.054)*smoothstep(.72,.84,b.g)*max(0.,n.y);
   col=mix(body,snow,frost);
  }else if(materialId<.5||materialId==7.||materialId==8.||materialId==13.){
   vec3 a=texture2D(rock,tex).rgb;
   vec3 b=texture2D(rock,tex*3.7).rgb;
   vec3 X=normalize(cross(n,abs(n.z)>.89?vec3(0.,1.,0.):vec3(0.,0.,1.)));
   vec3 B=cross(n,X);
-  vec2 normal=(a.rg-.5)*1.63+(b.rg-.5)*.52;
+  vec2 normal=((a.rg-.5)*1.26+(b.rg-.5)*.44)*(materialId==0.?.49:1.);
   n=normalize(n+X*normal.x+B*normal.y);
   float rough=clamp(.98-a.b*.6,.27,.95);
   float base=pow(.09+.82*a.b+.26*b.b,1.6)*f.y;
@@ -185,14 +203,29 @@ void main(){
   col=(vec3(.16,.158,.19)*(.46+key)+
     vec3(1.46,.36,.079)*(down*down+.44*spec+.12)*wave+
     vec3(1.35,.25,.025)*pow(down,5.)*wave)*base;
-  // Amber work lights pick out the upper faces between the beams.
-  // Keep the red reflection under the ledges and on the lower walls.
-  if(materialId==0.&&mine>0.){
-    float spill=mine*smoothstep(-1.72,1.28,pos.y);
-    vec3 stone=vec3(.93,.693,.403)*base*(.57+.59*key+.26*lit+.18*spec);
-    col=mix(col,stone+col*vec3(.21,.34,.39),spill);
+  // Warm, cut sandstone. Large bands travel through the walls in world
+  // space, so the rough strata stay continuous across the fitted collars.
+  if(materialId==0.){
+    float strata=pos.y*.48+pos.z*.11+pos.x*.24+.47*fleck+.12*a.b;
+    float seam=smoothstep(.35,.96,cos(strata*3.6))*(.18+.37*b.b);
+    float cavity=smoothstep(.06,.53,a.b+.21*b.b);
+    float grain=.283+.34*a.b+.139*b.b+.191*cavity+.096*seam;
+    float facing=.61+.36*max(0.,dot(n,normalize(vec3(-.4,.8,.48))))+.16*key;
+    float warm=smoothstep(.22,.72,.67*fleck+.3*a.b+.08*lit);
+    vec3 earth=mix(vec3(.52,.377,.241),vec3(.814,.671,.431),warm);
+    float torch=.087*lit+.05*sin(pos.y*2.1+pos.x*.57+pos.z*.761);
+    vec3 rockFace=earth*grain*(facing+torch)*f.y;
+    vec3 ember=vec3(.59,.162,.023)*(.08+down*down*.49)*wave*grain;
+    float under=1.-smoothstep(-2.6,1.18,pos.y);
+    vec3 dry=rockFace*(1.-.37*under)+ember+vec3(.046,.029,.018);
+    dry*=mix(vec3(.98,1.01,.98),vec3(.91,.91,.93),mine);
+    col=mix(dry,col,.81*gorge*under);
   }
-  if(materialId==7.)col=mix(col,base*mix(vec3(.30,.33,.24),vec3(.45,.64,.08),smoothstep(.1,.7,n.y+.45*lit))*(.6+sun*max(0.,dot(n,L))*1.6)+vec3(.018,.08,.05),air);
+  if(materialId==7.){
+    float moss=smoothstep(-.32,.61,n.y+.77*lit+.43*fleck);
+    vec3 ground=mix(vec3(.42,.31,.193),vec3(.218,.496,.108),moss);
+    col=mix(col,(.108+.8*base)*ground*(.71+sun*(.19+key*1.09))+vec3(.018,.093,.064),air);
+  }
   if(materialId==8.)col=base*vec3(1.,.8,.55)*(.48+.94*key*sun);
   if(materialId==13.){
     // Cool fracture planes over the warm reflected light of the pool.
@@ -214,6 +247,17 @@ void main(){
     float c=(g*1.45+scratch*.36)*f.y;
     col=c*vec3(.54,.345,.21)*intensity*(.88+.55*sun)+orange*(.088+max(0.,-n.y)*.54)*c;
     col+=.115*sheen*scratch;
+    if(rail){
+      float patina=smoothstep(.27,.6,g+.09*scratch);
+      col*=vec3(.78,.76,.79)*(.76+.32*patina);
+      col+=vec3(.04,.031,.019)*max(0.,n.y);
+    }else{
+      float bark=.61+.52*g+.31*scratch;
+      float green=smoothstep(.31,.87,.38*scratch+.37*fleck+.25*n.y);
+      vec3 sapwood=mix(vec3(.57,.351,.164),vec3(.343,.398,.105),green);
+      vec3 trunk=sapwood*bark*(.45+.56*key+.39*sun)*f.y;
+      col=mix(col*vec3(.85,.82,.76),trunk,air);
+    }
     if(ice>0.&&rail){
       float frost=smoothstep(.47,.71,.61*fleck+.21*g+.18*scratch);
       col=mix(col*vec3(.78,.93,1.22),vec3(.82,.94,.98),ice*smoothstep(.55,.92,n.y)*frost);
@@ -223,19 +267,30 @@ void main(){
     float glossy=materialId==2.?.248:.08;
     col=steel*(.56+.66*intensity)*f.y*(.47+.44*scratch)+vec3(.9,.98,1.)*(glossy*sheen+.16*fresnel)*f.y;
     col+=orange*max(0.,1.-n.y)*(.105+.15*scratch);
+    if(materialId==2.&&rail){
+      float scuff=1.-smoothstep(.026,.088,abs(tex.y-.089+.004*lit));
+      col=col*vec3(.84,.93,1.04)+vec3(.13,.14,.19)*scuff*max(0.,n.y)*(.43+.58*g);
+      col+=vec3(.085,.068,.039)*f.z*max(0.,n.y);
+    }
     if(ice>0.&&rail)col=col*vec3(.78,.97,1.17)+vec3(.02,.073,.112)*sheen;
   }
  }else if(materialId<4.5){
   float r=abs(tex.x-.5)*2.;
   float v=tex.y-.19*pow(r,1.35);
-  float vein=.1*cos(v*178.)+.045*cos(v*397.)+.46*exp(-r*47.);
-  vec3 hue=mix(vec3(.065,.25,.081),vec3(.55,.73,.085),f.z);
+  float vein=.06*cos(v*139.)+.029*cos(v*263.)+.46*exp(-r*47.);
+  vec3 hue=mix(vec3(.024,.26,.179),vec3(.169,.74,.274),smoothstep(.0,.71,f.z));
+  hue=mix(hue,vec3(.598,.788,.117),smoothstep(.59,1.,f.z));
   if(f.z<0.){
-    hue=mix(vec3(.028,.35,.19),vec3(.41,.86,.095),-f.z);
-    vein=.47*exp(-r*27.)+.22*pow(max(0.,cos(34.*v)),9.)*(1.-r);
+    hue=mix(vec3(.016,.264,.188),vec3(.393,.792,.131),-f.z);
+    vein=.61*exp(-r*31.)+.34*pow(max(0.,cos(37.*v)),9.)*(1.-r);
   }
-  col=hue*(.70+vein+.31*key)*(.54+.74*sun)*f.y+vec3(.044,.093,.047);
-  col+=pow(max(0.,dot(n,normalize(L+V))),12.)*.38*sun;
+  float thin=pow(1.-abs(dot(n,V)),3.);
+  float veins=texture2D(flow,vec2(r*.31,tex.y*.6)+pos.xz*.12).r;
+  float shafts=smoothstep(.36,.73,.43*veins+.81*fleck+.07*n.y);
+  float sunlit=.595+.37*key+.49*shafts+.38*vein;
+  col=hue*(.861+vein*.51+.13*veins)*sunlit*f.y+vec3(.012,.061,.032);
+  col+=vec3(.497,.76,.37)*(.063*thin+.082*shafts);
+  col+=pow(max(0.,dot(n,normalize(L+V))),22.)*.34*sun;
   if(f.z>1.5)col=vec3(1.,.125,.026)*(.64+key);
  }else if(materialId==14.){
    // Striations in a curtain of descending melt. Cooler edges turn red.
@@ -270,7 +325,11 @@ void main(){
    float glint=texture2D(flow,pos.xz*.25+.36*wave+.041*t).g;
    col=mix(vec3(.06,.35,.52),vec3(.78,1.,1.),smoothstep(.28,.72,.47*glint+.53*wave.x));
  }else if(materialId==11.){
-  col=vec3(1.56, .94, .59)*(.9+.12*sin(clock*11.+pos.z));
+  if(f.z<0.){
+    float heat=clamp(f.y*(1.14-tex.y+.09*sin(t*17.+pos.z*12.)),0.,1.);
+    col=mix(vec3(.85,.044,.012),vec3(1.35,.54,.021),smoothstep(.03,.68,heat));
+    col+=vec3(.48,.81,.55)*smoothstep(.47,.81,heat);
+  }else col=vec3(1.56,.94,.59)*(.9+.12*sin(clock*11.+pos.z));
  }else{
   bool fall=materialId>8.5;
   vec2 uv=tex;
@@ -280,12 +339,20 @@ void main(){
   vec3 c=texture2D(flow,uv*3.12+b.gr*.123).rgb;
   float field=a.r*.44+b.g*.35+c.r*.21;
   if(materialId==5.||materialId==9.){
-    float lava=clamp(field+.27*(.5-b.b)+.12*(.5-c.b)+.042*sin(t*3.+a.r*14.),0.,1.);
-    col=mix(vec3(.065,.019,.024),vec3(.43,.044,.008),smoothstep(.17,.37,lava));
-    col=mix(col,vec3(1.23,.205,.009),smoothstep(.34,.47,lava));
-    col=mix(col,vec3(1.55,.78,.035),smoothstep(.45,.67,lava));
-    col=mix(col,vec3(1.5,1.39,.75),smoothstep(.65,.86,lava));
-    if(fall)col*=.83+.25*sin(46.*tex.x+field*5.);
+    // A continuous yellow current with viscous red margins, rather than
+    // equally bright patches right up to both walls of the shaft.
+    float bank=abs(tex.x*7.14+.64*(a.r-.5)+.43*sin(2.1*tex.y+.73*t));
+    float hot=fall?.49:1.-smoothstep(.34,3.81,bank);
+    float lava=clamp(.53*field+.46*hot+.114*(.5-b.b)+.057*(.5-c.b)+.023*sin(t*3.+a.r*14.),0.,1.);
+    col=mix(vec3(.169,.042,.016),vec3(.61,.072,.006),smoothstep(.14,.34,lava));
+    col=mix(col,vec3(.99,.247,.012),smoothstep(.32,.54,lava));
+    col=mix(col,vec3(1.16,.706,.036),smoothstep(.49,.73,lava));
+    col=mix(col,vec3(1.34,.972,.27),smoothstep(.66,.92,lava));
+    if(fall){
+      float streak=.49+.29*sin(25.13*tex.x+field*4.)+.48*(c.g-.5);
+      col*=.62+.48*streak;
+      col+=vec3(.25,.17,.033)*smoothstep(.35,.91,streak);
+    }
   }else{
     float foam=smoothstep(.56,.71,field+.145*(1.-b.b)+.16*pow(abs(lit),5.));
     float reflection=pow(clamp(1.-abs(V.y)+.35*(b.g-.5),0.,1.),4.);
@@ -300,8 +367,22 @@ void main(){
       col=mix(col,depth+vec3(.27,.48,.56)*(reflection+.76*spray),gorge);
       foam=mix(foam,smoothstep(.56,.716,surge+.16*(1.-b.b)),gorge);
     }
+    if(!fall&&pos.y>-13.){
+      float shallows=smoothstep(.06,.83,field+.11*lit);
+      vec3 stream=mix(vec3(.024,.246,.208),vec3(.49,.744,.536),shallows);
+      col=mix(col,stream+.32*reflection,.82);
+      foam*=.66;
+    }
     col=mix(col,vec3(.91,1.,1.),foam);
-    if(fall)col=mix(vec3(.29,.57,.6),vec3(1.1),clamp(field+.19+.13*sin(tex.x*130.+b.r*6.),0.,1.));
+    if(fall){
+      // Different speeds in the smooth core and the ragged, foaming lip.
+      vec2 ribbon=vec2(tex.x*1.86+.074*(a.r-.5),tex.y*.32+.55*t);
+      vec3 jets=texture2D(flow,ribbon+.054*b.rg).rgb;
+      float edge=smoothstep(.58,1.,abs(f.y));
+      float suds=.51*jets.g+.32*field+.17*c.r+.16*edge+.29*f.z;
+      vec3 sheet=mix(vec3(.046,.22,.29),vec3(.29,.75,.84),smoothstep(.23,.56,suds));
+      col=mix(sheet,vec3(.94,1.,1.),smoothstep(.5,.76,suds));
+    }
   }
  }
  // The low ceiling and floor under the lamps receive warm, local bounce
@@ -315,6 +396,16 @@ void main(){
    vec3 amber=vec3(1.,.63,.28)*fire;
    if(materialId==0.)col=mix(col,(vec3(.72,.553,.42)+2.4*amber)*(.19+shade)*(.58+.94*key),light);
    else col+=light*(.11+shade)*amber;
+   float relief=smoothstep(2.2,4.2,-local.z)*(1.-smoothstep(7.9,9.,-local.z));
+   if(materialId==0.){
+     float bounce=.69+.49*max(0.,dot(n,normalize(vec3(.53,.64,.56))));
+     vec3 wear=texture2D(rock,pos.xy*.26+pos.z*vec2(.186,.092)).rgb;
+     float cracks=smoothstep(.117,.31,wear.b+.06*fleck);
+     float lichen=smoothstep(.36,.79,.51*wear.b+.61*fleck-.12*n.y);
+     vec3 pale=mix(vec3(.941,.82,.566),vec3(.676,.684,.376),lichen);
+     pale*=(.26+.17*fleck+.21*shade+.28*wear.b+.17*cracks)*f.y*bounce;
+     col=mix(col,pale*mix(.28,1.14,smoothstep(.9,3.5,local.y)),relief);
+   }
  }
  // Light the pit from the river below. The upper walls are lit by the
  // lamps until the rider has actually dropped into the orange glow.
@@ -331,7 +422,7 @@ void main(){
    }else if(materialId==0.){
      float glint=(.44+.68*key)*(.42+.96*fleck);
      float rough=texture2D(rock,tex).b;
-     vec3 stone=vec3(.78,.563,.386)*glint*(.15+rough*rough*1.45)*f.y;
+     vec3 stone=vec3(.77,.59,.393)*(.26+.68*glint)*(.42+rough*.58)*f.y;
      col=mix(col,stone+vec3(.14,.28,.48)*col,shadow);
    }else if(materialId<4.)col*=1.-.36*shadow;
  }
@@ -374,6 +465,10 @@ void main(){
  // Both arms of a switch can leave the headlamp beam sideways.
  // Darken the metal and timber without punching holes in either.
  if(rail)exposed=mix(exposed,shadeColour(),(1.-ice)*smoothstep(sight-6.,sight-1.,mix(length(local.xz),dist,immersion)));
+ // Dust and the bounced light from the floor share one colour across
+ // the rails, props, and walls. Let it dissipate over the open drop.
+ float dust=(1.-air)*(1.-gorge)*smoothstep(1.9,10.,dist);
+ exposed=mix(exposed,vec3(.416,.271,.155),dust*(.12+.09*shaft));
  if(shaft>0.){
    // A backlit silhouette still writes full depth. Scatter the same hot
    // air across the ties, the river and the rock, fading it in the tunnel.

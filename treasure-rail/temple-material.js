@@ -45,7 +45,7 @@ export function gilt(uniforms) {
       float repeatZ(float z){return mod(z+4.,8.)-4.;}
 
       // GGX distribution with Schlick visibility and Fresnel, shared by the
-      // roof slots and the point light on the same side of the track.
+      // upper vault and the point light on the same side of the track.
       vec3 lightBRDF(vec3 N, vec3 V, vec3 L, float a, vec3 base, vec3 f0) {
         vec3 H=normalize(V+L);
         float nh=sat(dot(N,H)), nl=sat(dot(N,L)), nv=sat(dot(N,V));
@@ -296,6 +296,25 @@ export function gilt(uniforms) {
         if (p.z<0. && m<.5) {
           tint*=vec3(.397,.322,.421);
           metal=.129;
+        }
+        // Rubbed ridges on the trim and staggered stone courses. In the
+        // bend use arclength so the joins follow both curving walls.
+        if((gallery||narrow)&&winter<.5){
+          if(m<.5&&!vertical){
+            vec2 laid=vec2(gallery?aisle.y:uv.x,p.y)/vec2(1.74,.747);
+            laid+=slope*.087;
+            laid.x+=floor(laid.y)*.53;
+            float patina=fract(dot(floor(laid),vec2(.432,.744)));
+            vec2 joint=fract(laid)-.5;
+            float edge=max(abs(joint.x),abs(joint.y));
+            ao*=.78+.21*patina-.35*smoothstep(.463,.5,edge);
+            slope+=sign(joint)*smoothstep(.445,.49,abs(joint))*.18;
+            tint=mix(tint,vec3(.478,.322,.188),.32+.56*patina);
+          }else if(m>1.5&&m<2.5){
+            float stain=smoothstep(.38,.79,b.b*.69+a.b*.21+.17*(.5-N.y));
+            tint=mix(tint,vec3(.368,.228,.093),stain);
+            rough+=.085*stain;
+          }
         }
         rough-=metal*.384;
         slope*=1.-.64*metal;

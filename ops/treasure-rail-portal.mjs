@@ -1,6 +1,6 @@
 // Refresh only the authenticated rail preview and its DEV listing.
 export function updateRail(source, build, bytes, updated) {
-  const previous = '37747e8950d8d44b7075239122ea4f2d6897d0cb'
+  const previous = 'a6e3e0dc16b1b65a8ab74bc34d8f76c578aeef22'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -29,9 +29,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2027-01-01T13:24:30.000Z',
-    '判定前に太鼓の連打でBGMが盛り上がり、最後の一打から少し間を置いて結果が分かります。ジャングルと氷山では、もう少し先までレールが見えるようにしました。',
-    9018226,
+    '2027-01-01T14:23:22.000Z',
+    'カウントの数字が短い電子音とともに現れ、手前に広がって消えます。カーブの後は太鼓の一打で曲が止まり、崖から落ちると着地に向かって風切り音が強まります。',
+    9019538,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -42,7 +42,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        'カウントの数字が短い電子音とともに現れ、手前に広がって消えます。カーブの後は太鼓の一打で曲が止まり、崖から落ちると着地に向かって風切り音が強まります。',
+        '選択肢が飛び出す瞬間に音が駆け上がります。正解すると赤と金の文字が光り、鎖をかけた板に答えの解説が出ます。洞窟の石の門、密林の木々、氷壁のつらら、神殿と氷の城の回廊も作り込みました。',
         bytes,
         build,
       ),

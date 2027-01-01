@@ -4,7 +4,9 @@ import { afterEach, test } from 'node:test'
 import { suspension, landing } from '../treasure-rail/motion.js'
 import { linksAt } from '../treasure-rail/barrier.js'
 import { glacier } from '../treasure-rail/ice.js'
+import { lakeBreak } from '../treasure-rail/lake.js'
 import { answerLines, bank, deal, remember } from '../treasure-rail/quiz.mjs'
+import { comparisons } from '../treasure-rail/comparisons.mjs'
 import { statSync } from 'node:fs'
 import {
   choose,
@@ -63,6 +65,7 @@ import { particles } from '../treasure-rail/atmosphere.js'
 import { createWorld } from '../treasure-rail/world.js'
 import { chasms } from '../treasure-rail/chasm.js'
 import { basins } from '../treasure-rail/basin.js'
+import { palaceDescent } from '../treasure-rail/castle.js'
 import { seal } from '../treasure-rail/seal.js'
 import { submerged } from '../treasure-rail/underwater.js'
 import { windfall } from '../treasure-rail/treasure.js'
@@ -77,6 +80,7 @@ import {
   TextureLoader,
   Group,
   MeshBasicMaterial,
+  Mesh,
   PerspectiveCamera,
   Vector3,
 } from '../billiards/vendor/three.module.min.js'
@@ -95,6 +99,22 @@ const firstPhotos = ['music-iris', 'music-hall', 'music-burst', 'music-dried']
 const isEncore = (q) => q.id.startsWith('encore-')
 const classicTrip = ['deck', 'noodles', 'teeth', 'expedition', 'lake-size']
 const isPhoto = (q) => q.images?.length === 2 && q.images.every((src) => src.endsWith('.webp'))
+
+test('two-up verdict captions follow the correct and wrong labels in either direction', () => {
+  const questions = new Map(bank.flat().map((q) => [q.id, q]))
+  assert(Object.keys(comparisons).length >= 125)
+  for (const [id, row] of Object.entries(comparisons)) {
+    assert(questions.has(id), id)
+    assert([2, 3].includes(row.length) && row.every((value) => typeof value === 'string' && value.trim()), id)
+    assert.notEqual(row[0], row[1], id)
+    const q = questions.get(id)
+    for (const r of [0.1, 0.9]) {
+      const { options, right } = choose([q], [], () => r)
+      const displayed = options.map((option) => row[option === q.correct ? 0 : 1])
+      assert.equal(displayed[right === -1 ? 0 : 1], row[0])
+    }
+  }
+})
 
 test('five quiz positions share three areas and have distinct questions, concise signs and a reveal', () => {
   assert.equal(zones.length, 5)
@@ -345,6 +365,44 @@ test('the title hits, the sign clears the gate and the two chains part before th
   }
 })
 
+test('the moving stone gate starts closed, clears both rails and resets on a replay', () => {
+  routeFrame([])
+  const group = new Group(),
+    mat = new MeshBasicMaterial({ side: DoubleSide })
+  const world = createWorld(group, mat)
+  const stone = group.getObjectByName('sandstone-gate')
+  const height = (age, phase = 'INTRO') => {
+    world({ phase, stage: 0, age, ...pose(0, phase, age) }, 43)
+    group.updateMatrixWorld(true)
+    return stone.position.y
+  }
+  const closed = height(12, 'HOME')
+  assert(stone.visible)
+  assert.equal(height(startCue.snap), closed)
+  const p = station(mouth)
+  const beam = new Raycaster(p.at(0, tuning.eye), p.f)
+  assert(beam.intersectObject(stone).length > 0)
+  const lifting = height(2)
+  assert(lifting > closed)
+  assert.equal(lifting, height(2))
+  const open = height(startCue.gate)
+  assert(open > lifting)
+  for (const x of [-1, 0, 1]) {
+    for (const h of [0.04, tuning.eye, 2.1]) {
+      beam.set(p.at(x, h), p.f)
+      assert.equal(beam.intersectObject(stone).length, 0)
+    }
+  }
+  assert.equal(height(3.54), open)
+  assert(stone.visible)
+  height(4.3)
+  assert(!stone.visible)
+  assert.equal(height(0, 'HOME'), closed)
+  assert(stone.visible)
+  group.traverse((o) => o.geometry?.dispose())
+  mat.dispose()
+})
+
 test('the dark approach leads to a 93.4 m drop with a fast, level runout', () => {
   const home = pose(0, 'HOME', 0)
   near(valley - crest, 93.384, 0.001)
@@ -482,6 +540,39 @@ test('only a correct fourth ice dive cracks the surface, both icy misses settle 
     near(impact.drop, tuning.eye - tuning.floors[stage] - 1.64)
     near(impact.recover, 1)
   }
+})
+
+test('ice fragments have varied outlines and thickness and only fly through the initial break', () => {
+  const parent = new Group()
+  const show = lakeBreak(parent, {})
+  const shell = parent.getObjectByName('湖面の薄氷')
+  const { position, finish, pivot } = shell.geometry.attributes
+  const pieces = new Map()
+  for (let i = 0; i < position.count; i++) {
+    if (finish.getY(i) !== 2) continue
+    const id = pivot.getW(i)
+    if (!pieces.has(id)) pieces.set(id, { rim: new Set(), depth: 0 })
+    const piece = pieces.get(id)
+    const z = position.getZ(i)
+    if (z === 0) piece.rim.add([position.getX(i), position.getY(i)].join(','))
+    piece.depth = Math.max(piece.depth, -z)
+  }
+  const chips = [...pieces.values()]
+  assert.equal(chips.length, 236)
+  assert.deepEqual(new Set(chips.map((p) => p.rim.size)), new Set([3, 4, 5, 6]))
+  assert(chips.every((p) => p.depth > 0 && p.depth < 0.08))
+  assert(chips.some((p) => p.depth < 0.002) && chips.some((p) => p.depth > 0.025))
+  for (const ice of [true, false]) {
+    show({ phase: 'PLUNGE', age: 2.86, breakIce: false, ice })
+    assert.equal(shell.visible, false)
+    for (const age of [0, 0.12, 0.439, 0.44]) {
+      show({ phase: 'RESCUE', ice, age, reduced: true })
+      assert.equal(shell.visible, ice && age < 0.44)
+      if (shell.visible) assert.equal(shell.material.uniforms.calm.value, 1)
+    }
+  }
+  shell.geometry.dispose()
+  shell.material.dispose()
 })
 
 test('the opening descent is an arc-length rail with a level approach and exit', () => {
@@ -777,7 +868,10 @@ test('discard retired prompts and migrate only issued IDs without resetting prog
   for (const id of retired) assert(!ids.has(id))
   const save = ['deck', ...retired, ...old.map((row) => row[0]), 'noodles', 'deck']
   assert.deepEqual(remember(save, 'teeth'), ['noodles', 'deck', 'teeth'])
-  assert.deepEqual(deal(save, () => 0).map((q) => q.id), firstTrip)
+  assert.deepEqual(
+    deal(save, () => 0).map((q) => q.id),
+    firstTrip,
+  )
   assert.deepEqual(remember(save, 'puzzle-001'), ['noodles', 'deck'])
 })
 
@@ -830,7 +924,10 @@ test('the first visit to the second leg offers a recent hit even with a pre-upda
     assert.ok(line?.includes('https://'), q.id)
     assert.equal(q.category, 'ヒット曲')
   }
-  const old = bank.flat().filter((q) => !isEncore(q)).map((q) => q.id)
+  const old = bank
+    .flat()
+    .filter((q) => !isEncore(q))
+    .map((q) => q.id)
   assert.equal(old.length, 1250)
   for (const history of [[], ['close-001', 'song-001', ...classicTrip], old]) {
     const seen = new Set()
@@ -879,7 +976,9 @@ test('each leg introduces the new comparisons then a classic, with independent s
         assert.equal(a.images[0], a.images[1], row.id)
       if (
         !isPhoto(a) ||
-        ['cu-pavilion', 'sc-jelly', 'cu-corner', 'close-001', 'bio-016', 'play-001', 'tour-072'].includes(row.id)
+        ['cu-pavilion', 'sc-jelly', 'cu-corner', 'close-001', 'bio-016', 'play-001', 'tour-072'].includes(
+          row.id,
+        )
       )
         assert.notEqual(a.images[0], a.images[1], row.id)
       assert.deepEqual(a.images, [...b.images].reverse())
@@ -987,7 +1086,10 @@ test('only reached cards count, even across many failed first attempts', () => {
   for (let i = 0; i < 22; i++) {
     const deck = deal(recent, random)
     assert(hitOpeners.includes(deck[1].id))
-    assert.deepEqual(deck.slice(2).map((q) => q.id), firstTrip.slice(2))
+    assert.deepEqual(
+      deck.slice(2).map((q) => q.id),
+      firstTrip.slice(2),
+    )
     assert(!recent.includes(deck[0].id))
     assert([3, 4].includes(deck.filter(isPhoto).length))
     recent = remember(recent, deck[0].id)
@@ -1285,7 +1387,7 @@ for (const side of [-1, 1]) {
           ['PLUNGE', tuning.plunge],
           ['RESCUE', 2.36],
           ['WRONG', lossDuration(stage)],
-          ['CORRECT', 1.4],
+          ['CORRECT', 1.66],
           ['TRANSITION', transitionTime(stage)],
         ]) {
           if ((phase === 'PLUNGE' || phase === 'RESCUE') && stage !== 3) continue
@@ -1382,7 +1484,7 @@ test('all transfers hold the same rail speed and field of view outside the fourt
       ['SUSPENSE', 6],
     ]
     if (stage === 3) intervals.push(['PLUNGE', tuning.plunge], ['RESCUE', 2.36])
-    if (stage < 4) intervals.push(['CORRECT', 1.4], ['TRANSITION', stage === 3 ? 1.44 : 3.8])
+    if (stage < 4) intervals.push(['CORRECT', 1.66], ['TRANSITION', 3.54])
     for (const [phase, span] of intervals) {
       for (let i = 0; i <= 60; i++) {
         const age = (span * i) / 60
@@ -1423,7 +1525,7 @@ test('Q5 decelerates once at the bridge, rolls slowly to the vault and stops at 
     near(pose(4, 'ARRIVAL', age).d, leg.takeoff + 4.5 * age)
     assert(pose(4, 'WRONG', age).d < gate - 13)
   }
-  near(pose(4, 'TRANSITION', 2.85).speed, 0)
+  near(pose(4, 'TRANSITION', 2.59).speed, 0)
   near(pose(4, 'WRONG', 1.42).speed, 0)
 })
 
@@ -1683,7 +1785,7 @@ test('all 32 wins hold the selected heading with the suspension applied about th
               ? shot.phase === 'FINISH'
                 ? 1
                 : shot.phase === 'TRANSITION'
-                  ? smooth((shot.age - 1.82) / 1.03)
+                  ? smooth((shot.age - 1.56) / 1.03)
                   : 0
               : 0
           const tilt = 0.042 + 0.205 * vault
@@ -1803,7 +1905,9 @@ test('the walls, posts and crossbars of the opening shaft leave both running rai
     })
     const eye = station(d).at(0, tuning.eye - 0.16)
     for (const x of [-tuning.gauge / 2, tuning.gauge / 2]) {
-      const line = station(d + 5).at(x).sub(eye)
+      const line = station(d + 5)
+        .at(x)
+        .sub(eye)
       ray.far = line.length()
       ray.set(eye, line.normalize())
       assert.equal(ray.intersectObjects(meshes, false).length, 0, 'obstruction at ' + d + ', side ' + x)
@@ -2857,7 +2961,10 @@ test('both cliffs meet the opaque rails, clear the camera, and reset spray on re
       for (let i = 0; i <= 60; i++) {
         const s = ((pit.far + 3) * i) / 60
         const age = s / tuning.rolling
-        render(age < 1.4 ? 'CORRECT' : 'TRANSITION', age < 1.4 ? age : age - 1.4)
+        render(
+          age < tuning.correct ? 'CORRECT' : 'TRANSITION',
+          age < tuning.correct ? age : age - tuning.correct,
+        )
         assert(!group.visible && !scene.children.some((g) => g.visible))
       }
       for (let i = 0; i <= 60; i++) {
@@ -2929,6 +3036,39 @@ test('the second broken rail pivots below the wheel path only on a failed second
   mat.dispose()
 })
 
+test('the jungle drops only distant crowns, exposes them on a fall and reuses both banks on rewind', () => {
+  const land = new Group(),
+    material = new MeshBasicMaterial()
+  const draw = createWorld(land, material)
+  for (const stage of [2, 3]) {
+    for (const side of [-1, 1]) {
+      routeFrame(Array(stage).fill(-side).concat(side))
+      const fork = legs[stage].fork
+      const inspect = (step, cliff = false) => {
+        const d = fork + step
+        draw({ stage, d, cliff }, 52)
+        const eye = station(d).at(0, tuning.eye)
+        const pieces = land.children.filter((g) => g.visible).flatMap((g) => g.children)
+        const leaves = pieces.filter((m) => m.name === 'curved-canopy')
+        assert(leaves.length >= 8)
+        if (cliff) assert(leaves.every((m) => m.visible))
+        else assert(leaves.some((m) => !m.visible))
+        for (const m of leaves) {
+          if (m.geometry.boundingBox.distanceToPoint(eye) < tuning.jungleShade + 1)
+            assert(m.visible, 'crown still in view at ' + step)
+        }
+        return leaves.filter((m) => m.visible).map((m) => m.id)
+      }
+      const first = inspect(0)
+      for (let n = 1; n <= tuning.turn + 5; n += 2) inspect(n)
+      inspect(12, true)
+      assert.deepEqual(inspect(0), first)
+    }
+  }
+  land.traverse((o) => o.geometry?.dispose())
+  material.dispose()
+})
+
 test('the jungle riverbed stays open below both arms of each switch', () => {
   const land = new Group()
   const mat = new MeshBasicMaterial({ side: DoubleSide })
@@ -2987,6 +3127,60 @@ test('no river cliff or stone column appears inside the shaded distance at the r
   mat.dispose()
 })
 
+test('the frozen floor and both side walls join the hall under the quarter circle', () => {
+  const entrance = gate - 8 * Math.round((gate - shrine) / 8)
+  const length = entrance - riverRail.arcEnd
+  const hall = new Mesh(palaceDescent(entrance), new MeshBasicMaterial({ side: DoubleSide }))
+  const ray = new Raycaster()
+  const down = new Vector3(0, -1, 0)
+  for (let z = 23.95; z < length + 5; z += 0.33) {
+    for (const x of [-2, 0, 2]) {
+      ray.set(new Vector3(x, 3, z), down)
+      assert(ray.intersectObject(hall).length, 'open floor at ' + x + ', ' + z)
+    }
+    for (const side of [-1, 1]) {
+      ray.set(new Vector3(0, 3, z), new Vector3(side, 0, 0))
+      assert(ray.intersectObject(hall).length, 'open wall at ' + side + ', ' + z)
+    }
+  }
+  hall.geometry.dispose()
+  hall.material.dispose()
+})
+
+test('an early answer carries the nearby ground forward until the shortened straight meets the fork', () => {
+  const land = new Group()
+  const material = new MeshBasicMaterial({ side: DoubleSide })
+  const world = createWorld(land, material)
+  const ray = new Raycaster(),
+    down = new Vector3(0, -1, 0)
+  for (const stage of [0, 1, 2, 3]) {
+    routeFrame(Array(stage).fill(1).concat(-1))
+    const { ask, lock, pace } = legs[stage]
+    for (const ice of stage < 2 ? [false] : [false, true]) {
+      for (const delay of [0, 2.2, 4.13, 9.997]) {
+        const picked = ask + delay * pace
+        const skippedDistance = lock - picked
+        world({ stage, ice, d: picked }, 52)
+        const cached = land.children.filter((g) => g.visible && g.isGroup)
+        for (const age of [0, 0.67, 1.31, 1.74, 3.92]) {
+          const d = lock + age * pace
+          world({ stage, ice, d, skippedDistance }, 52)
+          land.updateMatrixWorld(true)
+          const visible = land.children.filter((g) => g.visible && g.isGroup)
+          if (!age) assert(cached.some((g) => g.visible && g.parent === land && g.position.length() > 0.001))
+          for (const step of [0.18, 4.69, 11.26]) {
+            ray.set(station(d + step).at(0, 1.43), down)
+            const ground = ray.intersectObjects(visible)[0]
+            assert(ground && ground.distance < 14, 'missing ground at ' + [stage, ice, delay, age, step])
+          }
+        }
+      }
+    }
+  }
+  land.traverse((m) => m.geometry?.dispose())
+  material.dispose()
+})
+
 test('normal passes keep the narrow cave or jungle, including after a fall on the identical route', () => {
   const land = new Group()
   const material = new MeshBasicMaterial({ side: DoubleSide })
@@ -3021,7 +3215,10 @@ test('normal passes keep the narrow cave or jungle, including after a fall on th
       if (stage < 3) {
         for (let i = 0; i <= 6; i++) {
           const t = i * 0.33
-          const pass = draw(t < 1.4 ? 'CORRECT' : 'TRANSITION', t < 1.4 ? t : t - 1.4)
+          const pass = draw(
+            t < tuning.correct ? 'CORRECT' : 'TRANSITION',
+            t < tuning.correct ? t : t - tuning.correct,
+          )
           assert(pass.parts.every((g) => !g.userData.falling))
           assert(pass.depth(pace * t + 6) < 12)
           assert(pass.depth(pace * t + 14) < 12)

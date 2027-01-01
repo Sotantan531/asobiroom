@@ -19,6 +19,12 @@ for (const row of bank.flat()) {
   }
 }
 assert.deepEqual(new Set(Object.keys(files).filter((name) => name.startsWith('/answers/'))), expectedArt)
+for (const name of ['/timbering.js', '/comparisons.mjs', '/ui/correct.svg']) {
+  assert(files[name], name)
+}
+for (const name of ['/ui/correct.webp', '/win.mp3']) {
+  assert.equal((await worker.fetch(new Request(base + name))).status, 404, name)
+}
 for (const name of Object.keys(files)) {
   assert(/^\/[a-z0-9._/-]+$/i.test(name) && !name.includes('..'))
   const res = await worker.fetch(new Request(base + name))
@@ -65,6 +71,8 @@ const root = await worker.fetch(new Request(base))
 const html = await root.text()
 assert(html.includes('<title>2択ラッシュ | asobiroom DEV</title>'))
 assert(html.includes('alt="2択ラッシュ"'))
+assert(html.includes('<img src="./ui/correct.svg" alt="正解"'))
+assert(html.includes('id="explanation" role="status"'))
 assert(!html.includes('トロッコアドベンチャー'))
 assert.equal((await worker.fetch(new Request(base + '/express/'))).status, 404)
 assert(!Object.keys(files).some((n) => n.startsWith('/express/')))

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 616 306">
+  <defs>
+    <!-- Both characters share one horizon across the enamel and the plated rim. -->
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#ffe745"/>
+      <stop offset=".12" stop-color="#fff9b7"/>
+      <stop offset=".3" stop-color="#c68644"/>
+      <stop offset=".43" stop-color="#fff"/>
+      <stop offset=".56" stop-color="#9589a9"/>
+      <stop offset=".68" stop-color="#ebf6ff"/>
+      <stop offset=".74" stop-color="#7db5fa"/>
+      <stop offset="1" stop-color="#395889"/>
+    </linearGradient>
+    <linearGradient id="lip" x2="0" y2="1">
+      <stop stop-color="#b93f14"/>
+      <stop offset=".11" stop-color="#ff7b38"/>
+      <stop offset=".36" stop-color="#ffe689"/>
+      <stop offset=".49" stop-color="#fff280"/>
+      <stop offset=".7" stop-color="#ffb33e"/>
+      <stop offset=".92" stop-color="#eb3c13"/>
+      <stop offset="1" stop-color="#a5200c"/>
+    </linearGradient>
+    <linearGradient id="paint" x2="0" y2="1">
+      <stop stop-color="#b42a13"/>
+      <stop offset=".11" stop-color="#f05d26"/>
+      <stop offset=".24" stop-color="#ff892d"/>
+      <stop offset=".44" stop-color="#ffdb26"/>
+      <stop offset=".52" stop-color="#fff22e"/>
+      <stop offset=".6" stop-color="#ffdc27"/>
+      <stop offset=".76" stop-color="#ff8b29"/>
+      <stop offset=".90" stop-color="#fc4e1d"/>
+      <stop offset="1" stop-color="#c12313"/>
+    </linearGradient>
+    <linearGradient id="bevel" x2="0" y2="1">
+      <stop stop-color="#4a1311"/>
+      <stop offset=".5" stop-color="#c2751c"/>
+      <stop offset="1" stop-color="#6c1012"/>
+    </linearGradient>
+    <linearGradient id="gleam">
+      <stop stop-color="#ffe6a7" stop-opacity="0"/>
+      <stop offset=".27" stop-color="#fffacc" stop-opacity=".85"/>
+      <stop offset=".58" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff6ad" stop-opacity="0"/>
+    </linearGradient>
+    <path id="type" fill-rule="evenodd" d="
+      M30 29H283V83H196V119H266V172H196V220H293V273H17V220H49V109H104V220H137V83H30Z
+      M352 16L405 24L401 36H451V29H592Q592 89 584 116Q579 133 554 134H536V145H585V187H536V201H593V245H536V288H488V245H443V251Q443 288 408 288H378L369 248H389Q399 248 399 239V224H364Q361 263 345 288L307 257Q326 221 326 168V116L313 93Q345 62 352 16Z
+      M374 75L365 90H390L399 75Z
+      M364 125V143H380V125Z M398 125V143H414V125Z
+      M364 173V191H380V173Z M398 173V191H414V173Z
+      M445 102L427 92L445 60V71H470Q463 90 445 102Z
+      M443 117V170Q454 144 457 128Z
+      M480 118Q508 94 513 71H543Q543 94 539 98H517L521 108H489V145H474L479 131L466 127Z
+      M443 184V202H488V187H462L457 194Z"/>
+    <clipPath id="die"><use xlink:href="#type" clip-rule="evenodd"/></clipPath>
+  </defs>
+  <g stroke-linejoin="round">
+    <use xlink:href="#type" y="6" stroke="#130f1b" stroke-width="24" fill="#16141d"/>
+    <use xlink:href="#type" stroke="url(#rim)" stroke-width="23" fill="#532615"/>
+    <use xlink:href="#type" stroke="#35120c" stroke-width="14" fill="#35120c"/>
+    <use xlink:href="#type" stroke="url(#bevel)" stroke-width="7" fill="url(#bevel)"/>
+    <use xlink:href="#type" stroke="url(#lip)" stroke-width="2" fill="url(#lip)"/>
+    <use xlink:href="#type" stroke="url(#lip)" stroke-width="6" fill="url(#paint)" clip-path="url(#die)"/>
+  </g>
+  <g fill="url(#bevel)" clip-path="url(#die)" opacity=".61">
+    <path d="M445 31L448 70L453 31Z M443 182L446 239L439 286L440 228Z M519 105L530 141L514 110Z"/>
+    <path d="M442 105Q463 89 470 69Q472 93 442 105Z M446 175L441 179L443 116L449 142Z"/>
+  </g>
+  <g fill="url(#gleam)" clip-path="url(#die)">
+    <rect x="42" y="37" width="221" height="9" rx="4"/>
+    <rect x="49" y="116" width="54" height="8" rx="4"/>
+    <rect x="105" y="83" width="89" height="6" rx="3" opacity=".53"/>
+    <rect x="189" y="127" width="73" height="8" rx="4"/>
+    <rect x="192" y="228" width="94" height="9" rx="4"/>
+    <rect x="346" y="27" width="57" height="9" rx="4" transform="rotate(9 370 31)"/>
+    <rect x="392" y="42" width="60" height="7" rx="3"/>
+    <rect x="445" y="208" width="42" height="7" rx="3"/>
+    <rect x="519" y="100" width="22" height="6" rx="2"/>
+    <rect x="359" y="145" width="24" height="4" rx="2"/>
+    <rect x="393" y="145" width="24" height="4" rx="2"/>
+    <rect x="359" y="193" width="24" height="4" rx="2"/>
+    <rect x="393" y="193" width="24" height="4" rx="2"/>
+    <rect x="456" y="36" width="125" height="9" rx="4"/>
+    <rect x="531" y="151" width="52" height="7" rx="3"/>
+    <rect x="526" y="207" width="65" height="7" rx="3"/>
+    <rect x="380" y="254" width="41" height="7" rx="3"/>
+  </g>
+</svg>

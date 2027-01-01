@@ -26,7 +26,7 @@ base = f'http://127.0.0.1:{args.port}/treasure-rail/'
 shell = '''<!doctype html><html><head><link rel="icon" href="data:,"></head>
 <body><script src="../asobi-runtime.js"></script></body></html>'''
 
-# Exercise the real shared mixer in an isolated page. The nine original
+# Exercise the real shared mixer in an isolated page. The eight original
 # recordings must decode only once even when several input gestures unlock it.
 start = '''async () => {
   const {createAudio} = await import('./audio.js')
@@ -60,7 +60,11 @@ start = '''async () => {
       openingLoops.set(offset,this)
       this.addEventListener('ended',()=>openingLoops.delete(offset))
     }
-    if(window.eventsPlayed) eventsPlayed.push({when,offset,speed:this.playbackRate.value,loop:this.loop,duration:this.buffer?.duration})
+    if(window.eventsPlayed) {
+      const buf=this.buffer
+      const quiz=buf?.sampleRate===24000 && buf.numberOfChannels===1 && [1.48,1.34,.79].includes(buf.duration)
+      eventsPlayed.push({when,offset,speed:this.playbackRate.value,loop:this.loop,duration:buf?.duration,quiz:quiz&&buf})
+    }
     if(this.buffer?.numberOfChannels===1 && this.buffer.sampleRate===24000 &&
        [15360,12000].includes(this.buffer.length)) {
       const shot={when,offset,duration,kind:this.buffer.length===15360?'chime':'buzz',buffer:this.buffer}
@@ -208,6 +212,18 @@ lifecycle = '''async () => {
     sound.update({...frame,phase:'ANSWER_LOCKED',side:1,age:0})
     if(pending.some(s=>!(s.end<s.when))) throw Error('Pending warning played after a choice')
   }
+  // The display can get ahead of the output clock by a few frames. Join
+  // the final 120 ms of the curve, then render the straight immediately.
+  // Its visual transition must not truncate the scheduled gain envelope.
+  const turn={phase:'SUSPENSE',stage:0,age:4.38,remaining:0,speed:22.5,side:1,d:game.legs[0].straight-2.7}
+  const prior=wheelShots.length
+  sound.update(turn)
+  const tail=wheelShots[prior]
+  if(!tail || Math.abs(tail.end-tail.when-.12)>.0001) throw Error('Missing curve release')
+  const exit=tail.end
+  sound.update({...turn,age:4.51,d:game.legs[0].straight+.225})
+  if(tail.end!==exit || wheelShots.length!==prior+1)
+    throw Error('Visual exit cut the scheduled wheel fade short')
   sound.dispose()
   await wait('closed')
   return {changes,clips}
@@ -382,12 +398,9 @@ mix = '''async ({mode,route}) => {
   // the exact digit boundary and check that locking cancels future tones.
   const prompts=timeline.filter(x=>x.phase==='ANSWERING')
   if(countShots.length!==prompts.length*8) throw Error('Extra or missing countdown sound '+countShots.length)
-  if(mode==='timeout') {
-    // Measure the third partial of each electronic pip in the real buffer.
-    // The delayed reflections must be much quieter than the second pip.
-    const b=countShots[0].buffer
+  function meter(b) {
     const samples=b.getChannelData(0)
-    function level(ms,hz) {
+    return function level(ms,hz) {
       const start=Math.round(ms*b.sampleRate/1000)
       const span=Math.round(.038*b.sampleRate)
       let x=0,y=0
@@ -398,6 +411,11 @@ mix = '''async ({mode,route}) => {
       }
       return 2*Math.hypot(x,y)/span
     }
+  }
+  if(mode==='timeout') {
+    // Measure the third partial of each electronic pip in the real buffer.
+    // The delayed reflections must be much quieter than the second pip.
+    const level=meter(countShots[0].buffer)
     if(level(15,2364)<.08 || level(15,1737)>.01 ||
        level(95,1737)<.08 || level(95,2364)>.03 ||
        level(258,1737)<.02 || level(258,1737)>.055 ||
@@ -520,6 +538,27 @@ mix = '''async ({mode,route}) => {
       Math.abs(e.when-e.offset/e.speed-markers[i].onset-delay)>.001))
       throw Error('Unexpected treasure cue '+duration+' in '+mode+' '+JSON.stringify(clips))
   }
+  // Test the actual scheduled buffers, including the final parcels and
+  // the fourth dive. Losses and timeouts must not give away a verdict.
+  for (const [duration,phase,delay] of [[1.48,'QUESTION_INTRO',2.32],[1.34,'CORRECT',.14],[.79,'TRANSITION',.04]]) {
+    const markers=timeline.filter(p=>p.phase===phase)
+    const sounds=eventsPlayed.filter(e=>e.quiz && e.duration===duration)
+    if(sounds.length!==markers.length || sounds.some((e,i)=>{
+      const {stage,onset}=markers[i]
+      const at=stage===4 && phase==='QUESTION_INTRO' ? 4.79 : delay
+      return e.speed!==1 || Math.abs(e.when-e.offset-onset-at)>1/rate
+    })) throw Error('Unexpected '+phase+' effect in '+mode)
+    if(!sounds.length)continue
+    const level=meter(sounds[0].quiz)
+    if(phase==='QUESTION_INTRO' && (level(95,4200)>.012 || level(267,4200)<.04 ||
+       level(267,7000)<.023 || level(860,7000)<.006 || level(1400,4200)>.003))
+      throw Error('Choice sweep and ring')
+    if(phase==='CORRECT' && (level(40,891)<.09 || level(188,713)<.08 ||
+       level(331,891)<.09 || level(519,713)<.08 || level(1250,713)>.01))
+      throw Error('Missing verdict pips')
+    if(phase==='TRANSITION' && (level(45,1049)<.055 || level(45,1390)<.055 || level(710,1049)>.005))
+      throw Error('Missing simultaneous explanation cue')
+  }
   const signs=[]
   if (mode==='clear' || mode==='score') {
     const birds=eventsPlayed.some(e=>e.offset===1.1 && e.loop)
@@ -530,7 +569,7 @@ mix = '''async ({mode,route}) => {
   for (const {onset,stage} of timeline.filter(p=>p.phase==='QUESTION_INTRO')) {
     const times=[0,.42,.64,.82,2.32]
     if(stage===4) times.push(4.16,4.47,4.79)
-    const clips=eventsPlayed.filter(e=>!e.loop && e.when>=onset && e.when<onset+(stage===4?5.6:2.85) && e.duration<1)
+    const clips=eventsPlayed.filter(e=>!e.loop && e.when>=onset && e.when<onset+(stage===4?5.6:2.85) && (e.duration<1 || e.quiz))
     if(clips.length!==times.length) throw Error('Missing or duplicate question cue '+JSON.stringify(clips))
     if(stage===4 && Math.abs(clips[6].duration-(winter?.72:.66))>1/rate)
       throw Error('Lid or breaking snow expected')
@@ -541,7 +580,7 @@ mix = '''async ({mode,route}) => {
     signs.push(offsets)
   }
   if(mode==='opening') {
-    for (const [length, onset] of [[.5,.68],[.84,1.2]]) {
+    for (const [length, onset] of [[.5,.68],[.84,1.2],[1.7,1.2]]) {
       if (!eventsPlayed.some(e=>Math.abs(e.duration-length)<.0001 && Math.abs(e.when-onset)<.001))
         throw Error('Departure effect mistimed at '+onset)
     }
@@ -629,11 +668,11 @@ mix = '''async ({mode,route}) => {
       throw Error('Expected a single water impact and no second brake')
     water={start,approach,splashes,bubbles,verdict,rails}
     if(mode==='underwater') {
-      const success=eventsPlayed.filter(e=>!e.loop && e.when>=start && e.offset===0 && Math.abs(e.duration-5.5)<.05)
+      const success=eventsPlayed.filter(e=>!e.loop && e.when>=start && e.quiz && e.duration===1.34)
       const hit=catchAt+1.46
       const flames=cues(10.39)
       if(!recovered||Math.abs(recovered.onset-catchAt)>1e-6||rails.length!==1 || rails[0]<catchAt-1/rate || rails[0]>catchAt+.053 ||
-         flames.length!==1 || flames[0]<hit-1/rate || flames[0]>=verdict || success.length!==1 || success[0].when<verdict-1/rate || success[0].when>verdict+.053)
+         flames.length!==1 || flames[0]<hit-1/rate || flames[0]>=verdict || success.length!==1 || Math.abs(success[0].when-verdict-.14)>1/rate)
         throw Error('Expected water rail, collision, flame and verdict in order '+JSON.stringify({success,hit,flames,rails,verdict}))
       water.temple=[catchAt,hit,flames[0],success[0].when]
     } else if(recovered || rails.length || cues(10.39).length || cues(11.92).length || !eventsPlayed.some(e=>!e.loop && e.offset>=5.08 && e.offset<5.15 && e.when>=verdict))
@@ -810,10 +849,10 @@ with sync_playwright() as pw:
     page.route(base+'check', lambda route: route.fulfill(status=200, content_type='text/html', body=shell))
     page.goto(base+'check')
     page.evaluate(start)
-    page.wait_for_function('clips.length===9')
+    page.wait_for_function('clips.length===8')
     result = page.evaluate(lifecycle)
     print(result)
-    for actual, expected in zip(sorted(result['clips']), (2.6, 3.5, 4.4, 5.5, 6.8, 15, 24, 26, 60), strict=True):
+    for actual, expected in zip(sorted(result['clips']), (2.6, 3.5, 4.4, 6.8, 15, 24, 26, 60), strict=True):
         assert abs(actual - expected) < 0.1, result
     print('Late score and cancellation', page.evaluate(late_score))
     for mode, seconds in [('win', 37), ('lose', 30), ('bridge-timeout', 35),
@@ -822,7 +861,7 @@ with sync_playwright() as pw:
                           ('score', 161), ('clear', 161), ('loss', 165), ('ice-loss', 165), ('timeout', 37), ('rapid', 27),
                           ('sparse', 27), ('late', 27), ('mute', 27), ('zero', 27)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
-        page.wait_for_function('clips.length===9')
+        page.wait_for_function('clips.length===8')
         result = page.evaluate(mix, dict(mode=mode, route=args.route))
         print(mode, result['peak'], result['peaks'], 'wheel', result['wheel'], flush=True)
         if mode in ('score','clear','loss','timeout','rapid','bridge-timeout'):

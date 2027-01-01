@@ -20,9 +20,8 @@ def add(name,p):
     else:compressed=False
     mime=guess_type(str(p))[0] or 'application/octet-stream'
     assets['/'+name]=[mime,compressed,b64encode(data).decode()]
-# Skip the old chain and timer sprites. The current UI uses links.webp and
-# count.svg. Do not spend the shared Worker's script budget on retired assets.
-unused={'landscape.svg','portrait.svg','ui/chain.webp','ui/sling.webp','ui/timer.webp'}
+# Keep the old UI sprites and brass sting archived outside the shared Worker.
+unused={'landscape.svg','portrait.svg','ui/chain.webp','ui/sling.webp','ui/timer.webp','ui/correct.webp','win.mp3'}
 # Archive art stays in the repository. SVG references include the extension,
 # while WebP references use the photo key (or a slash-separated pair).
 # Parse the data, not substrings of the source: keys like "tea" and "ant"

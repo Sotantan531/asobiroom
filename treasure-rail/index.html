@@ -17,7 +17,7 @@
     <link rel="preload" as="image" href="./timber.webp" />
     <link rel="preload" as="image" href="./ui/answer.svg" />
     <link rel="preload" as="image" href="./ui/count.svg" />
-    <link rel="preload" as="image" href="./ui/correct.webp" />
+    <link rel="preload" as="image" href="./ui/correct.svg" />
   </head>
   <body>
     <svg id="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -213,6 +213,7 @@
           <span id="practiceTag" hidden>練習モード</span>
           <div id="progress" role="group" aria-label="正解数"></div>
         </div>
+        <div id="explanation" role="status" aria-live="polite" aria-atomic="true" hidden></div>
         <button id="pause" aria-label="一時停止">
           <svg><use href="#pauseMark" /></svg>
         </button>
@@ -236,16 +237,15 @@
         <div id="countExit" class="count-digit" aria-hidden="true" hidden></div>
         <div id="reveal" aria-live="polite" hidden>
           <div id="stamp" hidden>
-            <img src="./ui/correct.webp" alt="正解" />
-            <svg viewBox="0 0 300 156" aria-hidden="true">
-              <g class="burst">
-                <use href="#sparks" transform="translate(21 48) rotate(217)" />
-                <use href="#sparks" transform="translate(22 110) rotate(150)" />
-                <use href="#sparks" transform="translate(258 42) rotate(-22)" />
-                <use href="#sparks" transform="translate(274 98) rotate(50)" />
+            <img src="./ui/correct.svg" alt="正解" />
+            <svg viewBox="0 0 616 306" aria-hidden="true">
+              <g transform="translate(269 39)">
+                <g class="flash">
+                  <circle r="72" fill="none" stroke="#fffcc9" stroke-width="8" />
+                  <path fill="white" d="M0-109Q6-8 14-8L104 0 14 8Q6 8 0 109Q-6 8-14 8L-104 0-14-8Q-6-8 0-109" />
+                  <circle r="16" fill="white" />
+                </g>
               </g>
-              <use class="flash" href="#glint" x="48" y="22" />
-              <use class="flash" href="#glint" x="256" y="109" />
             </svg>
           </div>
           <strong></strong>
