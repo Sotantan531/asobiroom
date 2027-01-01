@@ -59,16 +59,17 @@ with sync_playwright() as pw:
             "Emulation.setSafeAreaInsetsOverride",
             {"insets": m | {k + "Max": v for k, v in m.items()}},
         )
-        for side in range(6):
+        for side in range(10):
             box = p.evaluate(
                 """side=>{
      document.querySelector('#reaction').classList.toggle('from-right',side%2===1)
-     const n=side>>1
+     const n=(side>>1)%3
      document.querySelector('#top').classList.toggle('large',n!==1)
      for(const loc of ['#score strong','#best b'])document.querySelector(loc).textContent=['369,150','91,328','1,204,123'][n]
      document.querySelector('#chain').textContent=['819 コンボ','607 コンボ','7863 コンボ'][n]
      document.querySelector('#lap b').textContent=[39,23,386][n]
-     document.querySelector('#hand-now').textContent=['左から2回！ 右へ ▶','両側！ ジャンプ準備','今だ！ ジャンプ'][n]
+     document.querySelector('#hand-now').textContent=['左から2回！ 右へ ▶','両側！ ジャンプ準備','今だ！ ジャンプ','右の犬が2回！ ◀ 左へ','左から猫！ 右へ ▶'][side>>1]
+     document.querySelector('#reaction').textContent=['えっ、今の寿司、逃げた？','えっ、今の寿司、逃げた？','えっ、今の寿司、逃げた？','ワン、ワン！','ニャッ！'][side>>1]
      document.querySelector('#hand-next b').textContent=['ジャンプ','◀ 左へ','右へ ▶'][n]
      return Object.fromEntries('score lap pause best gauge chain reaction hand-now hand-next bonus message left right jump'.split(' ').map(n=>{
        const b=document.getElementById(n).getBoundingClientRect()

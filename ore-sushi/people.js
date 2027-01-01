@@ -416,8 +416,16 @@ export function createPerson(index) {
       0.12 * pointing +
       0.049 * watch -
       0.086 * surprise
+    // When the rim passes across the chest, lead with the reaching
+    // shoulder. The fixed-length forearm alone cannot span the diagonal.
+    const cross = smooth(0, 0.25, rim.x) * stretch * reach
     const turn =
-      0.032 * sin(clock) + 0.064 * anticipation + 0.092 * reach + 0.05 * hold + 0.34 * idle * attitude[1]
+      0.032 * sin(clock) +
+      0.064 * anticipation +
+      0.092 * reach +
+      0.05 * hold +
+      0.34 * idle * attitude[1] +
+      0.2 * cross
     spine.rotation.set(lean, turn, -0.016 * sin(clock * 1.3) - 0.046 * reach, 'YXZ')
     head.position
       .set(0.012 * idle * sin(phase), 0.495 + 0.003 * sin(1.76 * clock), 0.04)

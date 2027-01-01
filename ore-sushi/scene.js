@@ -1,12 +1,13 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { makeBelt, lightRoom, shadow } from './belt.js'
-import { approach, trail } from './motion.js'
+import { createPets } from './pets.js'
+import { approach, trail, rimInSeat } from './motion.js'
 import { lens } from './lens.js'
 import { createPerson, secondServing } from './people.js'
 import { createRoom } from './room.js'
 import { createDish } from './food.js'
 import { handCues } from './highlights.js'
-import { LENGTH, STEP, R, seats, track, mod, types, smooth, clamp } from './rules.js'
+import { LENGTH, STEP, R, seats, track, mod, types, isPet, smooth, clamp } from './rules.js'
 
 const lerp = T.MathUtils.lerp
 function place(o, d, x, y = 0) {
@@ -84,6 +85,14 @@ export function makeScene(canvas, settings) {
     scene.add(p.root)
     return p
   })
+  const pets = createPets()
+  for (const pet of Object.values(pets)) {
+    pet.dark = shadow(0.158, 0.127, 0.49)
+    pet.brace = shadow(0.14, 0.135, 0.54)
+    pet.base = shadow(0.38, 0.33, 0.57)
+    pet.root.add(pet.dark, pet.base, pet.brace)
+    scene.add(pet.root)
+  }
   const heroes = [],
     obstacles = [],
     waves = [ripple(), ripple()]
@@ -218,6 +227,7 @@ export function makeScene(canvas, settings) {
   }
   function guests(run, time, title, carry, eat, end) {
     for (const p of cast) p.root.visible = false
+    pets.cat.root.visible = pets.dog.root.visible = false
     for (const wave of waves) wave.visible = false
     let eater = null
     const dist = run.distance
@@ -233,8 +243,37 @@ export function makeScene(canvas, settings) {
         !e && run.events.find((a) => a.signal === seat && Math.abs(a.d - LENGTH / 30 - dist - ahead) < 0.01)
       if (!e && !family && (seat.index * 7 + (seat.side > 0 ? 2 : 0)) % 11 >= 5 + Math.min(6, run.laps))
         continue
-      const side = seat.side,
-        p = cast[((seat.index % 30) % 10) + (side > 0 ? 10 : 0)]
+      const side = seat.side
+      const caught = e && run.caught === e
+      const sec = e ? run.eta(e) : 0
+      if (e && !title) {
+        // Only the current hazard pulses red. Showing both rims for two
+        // staggered guests looks like a simultaneous jump to a new player.
+        if (!run.caught && sec > 0 && current?.d === e.d) {
+          const wave = waves[side > 0 ? 1 : 0]
+          wave.visible = true
+          place(wave, dist + clamp(ahead * 0.55, 0.046, 0.17), run.x, 0.037 + run.y)
+          wave.rotation.x = 0.41
+          wave.scale.set(side * (1 + 0.055 * Math.sin(17 * time)), 1, 1)
+          for (const a of wave.children) a.material.uniforms.pulse.value = 0.91 + 0.09 * Math.sin(17 * time)
+        }
+      }
+      if (!title && isPet(e)) {
+        const pet = pets[e.move]
+        pet.root.visible = true
+        place(pet.root, seat.d, 0)
+        pet.root.scale.x = side
+        const paw = pet.paw.position
+        pet.pose(run, e, time, carry, end, hero.root.position.y, ahead > 2.65)
+        const onTable = paw.x > 0.275
+        pet.dark.position.set(paw.x + 0.016, onTable ? -0.029 : 0.0006, paw.z)
+        pet.dark.material.opacity = 0.55 * (1 - smooth((paw.y + (onTable ? 0.03 : 0)) / 0.19))
+        pet.brace.position.set(pet.other.position.x + 0.016, -0.029, pet.other.position.z)
+        pet.base.position.set(pet.body.position.x, -0.0285, pet.body.position.z)
+        if (caught) eater = pet
+        continue
+      }
+      const p = cast[((seat.index % 30) % 10) + (side > 0 ? 10 : 0)]
       const person = family ? 2 : (e?.person ?? (seat.index % 9 === 7 ? 2 : seat.index % 7 === 2 ? 3 : 0))
       p.root.visible = true
       place(p.root, seat.d, 0)
@@ -265,9 +304,7 @@ export function makeScene(canvas, settings) {
         second = null
       if (p.extra) p.extra.visible = false
       target.set(0.19, 0.017, 0)
-      const caught = e && run.caught === e
       if (e && !title) {
-        const sec = run.eta(e)
         const windup = approach(run, e, sec, target)
         look = windup.look
         reach = windup.reach
@@ -284,10 +321,12 @@ export function makeScene(canvas, settings) {
         }
         if (caught) {
           eater = p
-          target.set(
+          rimInSeat(
+            target,
+            e,
+            lerp(dist, e.d, carry),
             lerp(run.x * side, 0.4, carry) + R,
             hero.root.position.y + 0.017,
-            (e.d - dist) * (1 - carry),
           )
           grip = 1 - smooth((end - 1.23) / 0.22)
           reach = 1 - smooth((end - 1.34) / 0.43)
@@ -295,16 +334,6 @@ export function makeScene(canvas, settings) {
         } else if (sec < 0 || run.caught) {
           reach *= 1 - smooth((Math.max(-sec, 0) + end) / 0.42)
           grip *= reach
-        }
-        // Only the current hazard pulses red. Showing both rims for two
-        // staggered guests looks like a simultaneous jump to a new player.
-        if (!run.caught && sec > 0 && current?.d === e.d) {
-          const wave = waves[side > 0 ? 1 : 0]
-          wave.visible = true
-          place(wave, dist + clamp(ahead * 0.55, 0.046, 0.17), run.x, 0.037 + run.y)
-          wave.rotation.x = 0.41
-          wave.scale.set(side * (1 + 0.055 * Math.sin(17 * time)), 1, 1)
-          for (const a of wave.children) a.material.uniforms.pulse.value = 0.91 + 0.09 * Math.sin(17 * time)
         }
       }
       const signal = family && !title && !run.caught ? run.eta(family) : 0
@@ -356,10 +385,12 @@ export function makeScene(canvas, settings) {
     }
     const dist = run.distance
     const side = run.caught?.side || 1
+    const petCatch = isPet(run.caught)
     const carry = smooth((end - 0.28) / 0.94),
-      eat = smooth((end - 1.7) / 1.91)
+      eat = petCatch ? 0 : smooth((end - 1.7) / 1.91)
     const lift = 0.094 * Math.sin(Math.PI * clamp(((run.ticks - run.impact) * STEP) / 0.34))
-    const y = lerp(Math.max(run.y, lift), -0.03, carry) + 0.137 * Math.sin(Math.PI * carry)
+    const y =
+      lerp(Math.max(run.y, lift), -0.03, carry) + (petCatch ? 0.083 : 0.137) * Math.sin(Math.PI * carry)
     const x = lerp(run.x, 0.4 * side, carry)
     const plateD = dist + ((run.caught?.d ?? dist) - dist) * carry
     place(hero.root, plateD, x, y)
@@ -392,14 +423,23 @@ export function makeScene(canvas, settings) {
     camY = title || !run.ticks ? 0 : lerp(camY, y, follow)
     const wide = clamp((camera.aspect - 0.6) / 0.8)
     const fov = Math.max(48, (2 * Math.atan(0.313 / camera.aspect) * 180) / Math.PI)
-    const push = title ? 0.317 : 0.526 - 0.128 * wide
-    const rise = title ? 0.185 : 0.253 - 0.052 * wide
-    const tilt = title ? 0.448 : 0.185 + 0.057 * wide
+    // Frame the raised paw and keep the safe rail in view. Ease over
+    // both taps in belt space, independent of the changing retry ETA.
+    const visitor = title ? null : run.events.find((e) => isPet(e) && e.warned && e.d > dist - 0.98)
+    const until = visitor ? (visitor.d + visitor.offset - dist) / run.v : 0
+    const reveal = visitor ? smooth((1.34 - until) / 0.78) * smooth((until + 0.67) / 0.54) * (1 - wide) : 0
+    const push = title ? 0.317 : 0.526 - 0.128 * wide + 0.318 * reveal
+    const rise = title ? 0.185 : 0.253 - 0.052 * wide + 0.052 * reveal
+    const tilt = title ? 0.448 : 0.185 + 0.057 * wide - 0.048 * reveal
     const orbit = title && !quiet.matches ? 0.025 * Math.sin(time * 0.33) : 0
     place(rig, dist, 0)
     const focus = !title && !quiet.matches && !end ? Math.sin((Math.PI * run.focus) / 0.26) : 0
     camera.fov = fov + (title ? 0 : Math.max(0, run.v - 0.85) * 5 - 2.8 * focus)
-    camera.position.set(camX * 0.78 + orbit, rise + camY * 0.34, push)
+    camera.position.set(
+      lerp(camX * 0.78, camX * 0.28 + (visitor?.side ?? 0) * 0.027, reveal) + orbit,
+      rise + camY * 0.34,
+      push,
+    )
     const bend = Math.sin(track(dist + 0.68).yaw - track(dist).yaw)
     camera.rotation.set(-tilt, orbit / push + bend * 0.092, 0, 'YXZ')
     if (eater) {
@@ -407,7 +447,20 @@ export function makeScene(canvas, settings) {
       eater.mouth.getWorldPosition(gaze)
       rig.worldToLocal(gaze)
       const focus = new T.Vector3(x, y + 0.03, 0).lerp(gaze, 0.77 * smooth((end - 0.68) / 1.1))
-      camera.position.lerp(new T.Vector3(-0.075 * side, 0.295, 0.47), pan)
+      if (petCatch) {
+        // An offset strike can land either side of a seat. Frame the two
+        // subjects relative to the seat, even on a curve.
+        const angle = smooth((end - 0.29) / 0.91)
+        const point = (a, b, c) => rig.worldToLocal(eater.root.localToWorld(new T.Vector3(a, b, c)))
+        focus
+          .copy(rig.worldToLocal(hero.root.getWorldPosition(bite)))
+          .lerp(point(0.435, 0.101, -0.025), angle)
+        // Leave headroom for both ears and the logotype on a 4:5 card.
+        camera.position.lerp(
+          exportMode === 'poster' ? point(-0.248, 0.303, 0.779) : point(-0.028, 0.238, 0.52),
+          pan,
+        )
+      } else camera.position.lerp(new T.Vector3(-0.075 * side, 0.295, 0.47), pan)
       const desired = new T.Matrix4().lookAt(camera.position, focus, camera.up)
       camera.quaternion.slerp(new T.Quaternion().setFromRotationMatrix(desired), pan)
     }

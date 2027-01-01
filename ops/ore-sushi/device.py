@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+from fixtures import route_draws
 
 url = "http://127.0.0.1:4319/dev/ore-sushi/"
 out = Path(sys.argv[1])
@@ -19,7 +20,9 @@ window.qa = {
   finish: ()=>{
     let i=0
     while(state==='game'&&i++<700) tick()
-    if(!run.caught || run.score!==28) throw Error('Unexpected score on retry')
+    if(!run.caught || run.distance!==run.caught.contact ||
+        run.avoids!==0 || run.score!==Math.floor(run.caught.contact*10) ||
+        run.score<27 || run.score>30) throw Error('Unexpected score on retry')
     caught()
     view.draw(run,time,.1,false,0)
     document.querySelector('#skip').click()
@@ -46,6 +49,8 @@ with sync_playwright() as pw:
         device_scale_factor=1,
     )
     p.set_default_timeout(90000)
+    # Warm both guest meshes before checking allocation stability.
+    p.add_init_script(route_draws([13, 2, 5, 3, 14, 1] * 6))
     errors = []
 
     def route(r):

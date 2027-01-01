@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import sync_playwright
+from fixtures import route_draws
 
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
@@ -35,7 +36,7 @@ window.qa={
     hud()
   },
   seek(move,laps,seconds){
-    run=new Run(0,onEvent)
+    run=new Run(0,onEvent,13)
     while(!run.caught && run.laps<=laps){
       const e=run.events.find(e=>!e.done&&!e.plate)
       if(run.laps===laps && e.move===move && run.eta(e)<seconds){
@@ -130,6 +131,9 @@ with sync_playwright() as p:
             r.continue_()
 
     page.route("**/*", route)
+    # 1 and 3 keep the original opening for the drift, bump and
+    # first-contact photographs. 13 and 14 exercise both animals.
+    page.add_init_script(route_draws([1, 2, 3, 1, 13, 14]))
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on(
         "console",
@@ -223,8 +227,10 @@ with sync_playwright() as p:
     page.keyboard.up("d")
     shot("landscape")
     page.keyboard.down("ArrowLeft")
-    advance(0.25)
-    advance(0.25)
+    # The earlier possible cat warning ends the startup grace before
+    # this turn. Keep each synthetic frame inside the 100 ms safety cap.
+    for _ in range(5):
+        advance(0.10)
     page.keyboard.up("ArrowLeft")
     assert game()["x"] < 0 and game()["hits"] == 0
     page.keyboard.down("ArrowRight")
@@ -260,7 +266,8 @@ with sync_playwright() as p:
     advance(0.20)
     assert game()["x"] > 0
     page.keyboard.up("d")
-    advance(0.21)
+    for _ in range(3):
+        advance(0.07)
     assert game()["x"] < 0
     page.keyboard.up("a")
     print("slide, jump and overlapping directions passed", flush=True)
@@ -359,14 +366,16 @@ with sync_playwright() as p:
     advance(0.07)
     assert game()["state"] == "game" and 255 <= game()["ticks"] <= 258
     size(390, 844)
-    for kind in [0, 1, 3, 2, 5, 6, 4]:
+    for kind in [7, 8, 0, 1, 3, 2, 5, 6, 4]:
         who, lap, tick, side, eta, pair, avoids, points = page.evaluate(
             "p=>qa.approach(p)", kind
         )
         warning = page.inner_text("#alert")
         print(who, lap + 1, tick, round(eta, 4), warning, flush=True)
         assert 0.21 < eta < 0.234
-        assert ("ジャンプ" if pair else "右から" if side > 0 else "左から") in warning
+        assert ("ジャンプ" if pair else "左へ" if side > 0 else "右へ") in warning
+        if kind in (7, 8):
+            assert ("猫" if kind == 7 else "犬が2回") in warning
         page.screenshot(path=out / f"reach-{kind}.png")
         after, pts, bonus = page.evaluate("qa.dodge()")
         assert after - avoids == (2 if pair else 1)

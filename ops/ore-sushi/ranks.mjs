@@ -1,4 +1,4 @@
-import { Run, STEP, dishes } from '../../ore-sushi/rules.js'
+import { Run, STEP, dishes, validSeed } from '../../ore-sushi/rules.js'
 
 const day = 86400000
 // Monday at midnight in Japan. All-time is period 0.
@@ -6,6 +6,12 @@ export const week = (now) => Math.floor((now + 9 * 3600000 - 4 * day) / (7 * day
 const isFish = (n) => Number.isInteger(n) && n >= 0 && n < dishes.length
 const validId = (value) =>
   typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value)
+function routeSeed(ticket) {
+  if (validId(ticket)) return 0
+  if (typeof ticket !== 'string' || ticket.length !== 45 || !validId(ticket.slice(0, 36))) return null
+  if (!/^\.[0-9a-f]{8}$/.test(ticket.slice(36))) return null
+  return parseInt(ticket.slice(37), 16) || null
+}
 // Count complete higher bands, then just the strictly higher point values
 // within our own band. Preserve competition ranking even for large ties.
 export const rankSQL = `SELECT 1+
@@ -35,9 +41,10 @@ async function readEntry(req, limit) {
     return null
   }
 }
-export function verify(fish, ticks, inputs, score) {
+export function verify(fish, ticks, inputs, score, seed = 0) {
   if (
     !isFish(fish) ||
+    (seed !== 0 && !validSeed(seed)) ||
     !Number.isSafeInteger(ticks) ||
     ticks < 1 ||
     ticks > 864000 ||
@@ -51,7 +58,7 @@ export function verify(fish, ticks, inputs, score) {
     if (!Number.isSafeInteger(packed) || packed < 0 || packed >= ticks * 8 || packed >> 3 <= last) return null
     last = packed >> 3
   }
-  const run = new Run(fish)
+  const run = new Run(fish, undefined, seed)
   let j = 0,
     input = 0
   while (run.ticks < ticks && !run.caught) {
@@ -79,13 +86,17 @@ export async function ranks(req, db, now = Date.now()) {
     ).all()
     return respond({ rows: results })
   }
-  if (req.method !== 'POST' || !/^application\/json(?:;|$)/i.test(req.headers.get('Content-Type'))) return bad()
+  if (req.method !== 'POST' || !/^application\/json(?:;|$)/i.test(req.headers.get('Content-Type')))
+    return bad()
   const data = await readEntry(req, path === '/ranks/start' ? 512 : 600000)
   if (!validId(data?.player)) return bad()
   const { player, fish, ticket, ticks, inputs, score } = data
   if (!isFish(fish)) return bad()
   if (path === '/ranks/start') {
-    const id = crypto.randomUUID()
+    // Bind the route to the existing one-use row. Keep the full UUID and
+    // its entropy, and keep accepting the old, unseeded ticket format.
+    if (data.seed !== undefined && !validSeed(data.seed)) return bad()
+    const id = crypto.randomUUID() + (data.seed ? '.' + data.seed.toString(16).padStart(8, '0') : '')
     const res = await query(
       'INSERT INTO sushi_dev_runs(ticket,player,fish,started) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM sushi_dev_runs WHERE player=? AND started>?)<120',
       id,
@@ -103,9 +114,11 @@ export async function ranks(req, db, now = Date.now()) {
       ).run()
     return respond({ ticket: id })
   }
+  const seed = routeSeed(ticket)
   if (
     path !== '/ranks' ||
-    !validId(ticket) ||
+    seed === null ||
+    data.seed !== undefined ||
     typeof data.name !== 'string' ||
     data.name.length > 128 ||
     !Number.isSafeInteger(ticks) ||
@@ -131,7 +144,7 @@ export async function ranks(req, db, now = Date.now()) {
     fish,
   ).first()
   if (!entry || now - entry.started > day || now - entry.started + 1800 < ticks * STEP * 1000) return bad()
-  const run = verify(fish, ticks, inputs, score)
+  const run = verify(fish, ticks, inputs, score, seed)
   if (!run) return bad()
   // D1 executes the batch as a single transaction. Read the still-open
   // ticket in each upsert, then consume it in that same batch. A concurrent

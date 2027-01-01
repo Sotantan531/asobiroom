@@ -58,7 +58,9 @@ export function epithet({ distance, avoids, laps }) {
               : '即完売'
 }
 export const types = ['普通の客', '腹ペコ大学生', '子ども', '寿司マニア', '大食い選手', 'グループ客', '店員']
-export const JUMP_NOW = 0.54
+// The prompt covers a 450 ms reaction and display quantisation down to
+// 20 Hz. A jump on the first frame still clears both hands.
+export const JUMP_NOW = 0.56
 export const HAND_HEIGHT = 0.048
 export const awards = { avoid: 50, close: 150, perfect: 300, pair: 200 }
 // The opening lap shares a narrow range of belt speeds across all six dishes.
@@ -83,6 +85,8 @@ const personFor = {
   steal: 5,
   choice: 0,
   family: 0,
+  cat: 7,
+  dog: 8,
 }
 const guests = {
   feint: 'フェイント客',
@@ -90,8 +94,39 @@ const guests = {
   steal: '横取り客',
   choice: '優柔不断な客',
   family: '親子連れ',
+  cat: '茶トラ猫',
+  dog: '柴犬',
 }
 export const guestName = (e) => guests[e.move] ?? types[e.person]
+export const isPet = (e) => e?.move === 'cat' || e?.move === 'dog'
+export const validSeed = (x) => Number.isInteger(x) && x > 0 && x <= 0xffffffff
+
+// Pick the whole route at start, including offline games. The low three bits
+// select the first four directions. A retry always gets a different phrase.
+export function nextSeed(previous = 0) {
+  let seed = crypto.getRandomValues(new Uint32Array(1))[0] || 1
+  if (previous && (seed & 7) === (previous & 7)) {
+    // Redistribute a repeat among all seven alternatives, even offline.
+    const change = 1 + ((seed >>> 3) % 7)
+    seed = (seed ^ change) >>> 0 || 8
+  }
+  return seed
+}
+// Per-lap deterministic stream. Rendering, audio, and branching on a hit
+// must never consume randomness that the scorer or highlights would need.
+function stream(seed, lap) {
+  let state = (seed ^ Math.imul(lap + 1, 0x85ebca6b)) >>> 0
+  return () => {
+    state = (state + 0x9e3779b9) >>> 0
+    let x = Math.imul(state ^ (state >>> 16), 0x21f0aaad)
+    x = Math.imul(x ^ (x >>> 15), 0x735a2d97)
+    return ((x ^ (x >>> 15)) >>> 0) / 0x100000000
+  }
+}
+const pick = (random, list) => list[Math.floor(random() * list.length)]
+
+// Zero is reserved for the pre-shuffle game. This keeps outstanding scores
+// from an already-open tab reproducible across a DEV rollout.
 // Seat number, side of the aisle, action. Leave two seats between a jump
 // prompt and a different gesture. A chain of two singles teaches the preview.
 const opening = [
@@ -110,6 +145,38 @@ const opening = [
   [27, -1, 'pair'],
   [29, 1, 'hand'],
 ]
+const starts = [
+  [1, -1, 1, -1],
+  [1, -1, -1, 1],
+  [1, 1, -1, 1],
+  [1, -1, 1, 1],
+]
+function firstLap(seed, random) {
+  const line = opening.map((row) => row.slice())
+  const mirror = seed & 1 ? 1 : -1
+  const sides = starts[(seed >>> 1) & 3]
+  // Every phrase has a quick reversal. Move it earlier only where that
+  // still leaves a free seat on each side of the dog's second tap.
+  const early = sides[1] !== sides[2] && (sides[2] === sides[3] || random() < 0.4)
+  line[1][0] = random() < 0.5 ? 5 : 6
+  if (early) line[2][0] = line[1][0] + 1
+  for (let j = 0; j < 4; j++) line[j][1] = mirror * sides[j]
+  const catFirst = random() < 0.5
+  const firstPet = catFirst && random() < 0.29 ? 0 : early ? 3 : 1
+  line[firstPet][2] = catFirst ? 'cat' : 'dog'
+  // Keep the hungry student, the platter and the final one-seat switch.
+  // The later cameo has room for the full reach and recovery on both sides.
+  const secondPet = pick(random, [6, 7, 8, 9])
+  line[secondPet][2] = catFirst ? 'dog' : 'cat'
+  const start = random() < 0.5 ? -1 : 1
+  const hold = pick(random, [1, 2, 3, 4])
+  for (let j = 0; j < 6; j++) {
+    line[5 + j][1] = start * ((j - Number(j >= hold)) % 2 ? -1 : 1)
+  }
+  line[11][1] = -line[10][1]
+  line[13][1] = random() < 0.5 ? 1 : -1
+  return line
+}
 // Five columns per ten seats. A '+' adds a second diner in the intervening
 // seat. No jump, moving double reach or family signal shares that seat.
 const courses = [
@@ -162,18 +229,19 @@ const champions = [
   ['pair', 'student', 'pair', 'eater', 'fan'],
   ['hand+', 'quick', 'pair', 'eater', 'pair'],
 ]
-export function plan(lap, fish) {
+export function plan(lap, fish, seed = 0) {
   const events = []
+  const random = stream(seed, lap)
   const seatAt = (i, side) => seats[i + (side > 0 ? 30 : 0)]
   const at = (i) => lap * LENGTH + seats[i].d
   function plate(d, x, r, fish, big = false, stalled = false) {
     events.push({ plate: true, d, x, r, fish, big, stalled })
   }
-  function attack(i, side, move) {
+  function attack(i, side, move, offset) {
     const seat = seatAt(i, side)
     const person = personFor[move]
     const pair = move === 'pair'
-    const retry = move === 'student' || move === 'chase'
+    const retry = move === 'student' || move === 'chase' || move === 'dog'
     const d = at(i)
     const level = Math.min(lap, 9)
     const threshold = pair
@@ -181,9 +249,12 @@ export function plan(lap, fish) {
       : -(0.038 + 0.0025 * level + (fish === 5 ? 0.021 : 0) + (person === 3 ? 0.017 : 0))
     const warning =
       (!lap ? (i <= 6 ? 1.47 : 1.38) : Math.max(1.04, 1.29 - level * 0.028)) +
-      (pair ? 0.08 : ['feint', 'choice', 'family'].includes(move) ? 0.15 : 0)
+      (pair ? 0.08 : ['feint', 'choice', 'family', 'cat', 'dog'].includes(move) ? 0.15 : 0)
+    const alternative = move === 'choice' ? (seed ? 0.158 : 0.235) : 0
     events.push({
       d,
+      offset,
+      alternative,
       seat,
       side,
       person,
@@ -192,37 +263,70 @@ export function plan(lap, fish) {
       retry,
       threshold,
       warning,
-      contact: d - (retry ? 0.098 : 0),
+      contact: d + offset - (retry ? 0.098 : 0),
       signal: move === 'family' ? seatAt(i - 1, side) : null,
       // A greedy customer follows the moving lip farther towards the other
       // rail. The entire sweep is announced, and reversing is never required.
       follow: move === 'chase' ? Math.max(-0.108, threshold - 0.038) : threshold,
     })
-    if (move === 'choice') plate(d + 0.235, side * 0.165, 0.064, (fish + 3) % 6, false, true)
+    // The decoy needs to pass before a fast, opposite-side response reaches
+    // its rail. Keep a full plate diameter of longitudinal separation.
+    if (alternative)
+      plate(d + offset + alternative, side * (seed ? 0.17 : 0.165), 0.064, (fish + 3) % 6, false, true)
   }
+  let priorSeat = -2,
+    offset = 0
   function set(i, side, move) {
-    attack(i, side, move)
-    if (move === 'pair') attack(i, -side, move)
+    // Shift the reach along the moving rim, never the seat. A one-seat
+    // combination and simultaneous hands share a shift, preserving the gap.
+    if (seed && i > priorSeat + 1)
+      offset = (2 * random() - 1) * (lap ? 0.075 : move === 'pair' ? 0.12 : 0.135)
+    priorSeat = i
+    attack(i, side, move, offset)
+    if (move === 'pair') attack(i, -side, move, offset)
   }
   if (!lap) {
-    for (const slot of opening) set(...slot)
-    // Side dishes keep a centred route clear through the tutorial. The first
-    // large platter is on the same side as the hand which follows it.
-    for (const [d, x, kind] of [
-      [0.73, -0.166, 4],
-      [1.71, 0.166, 2],
-      [2.035, 0.166, 1],
-      [3.37, 0.166, 1],
-      [3.94, 0.166, 4],
-      [at(13), -0.166, 1],
-    ])
-      plate(d, x, 0.062, kind)
-    plate(at(18) - 0.395, -0.12, R, 4)
-    plate(at(20) - 0.395, 0.119, 0.112, 0, true, true)
-    plate(at(22) - 0.395, -0.122, R, 3)
-    plate(at(24) - 0.415, 0.165, 0.064, 5)
+    for (const slot of seed ? firstLap(seed, random) : opening) set(...slot)
+    if (seed) {
+      const one = events[0],
+        two = events[1]
+      plate(0.73, -one.side * 0.166, 0.062, 4)
+      plate(1.71, one.side * 0.166, 0.062, 2)
+      plate(2.035, one.side * 0.166, 0.062, 1)
+      // Put each dish on the warned side, after the lane-change window.
+      plate(two.contact - 0.68, two.side * 0.166, 0.062, 1)
+      plate(two.contact - 0.4, two.side * 0.166, 0.062, 4)
+      for (const [seat, x, r, kind] of [
+        [14, 0.166, 0.062, 1],
+        [18, 0.12, R, 4],
+        [20, 0.119, 0.112, 0],
+        [22, 0.122, R, 3],
+        [24, 0.165, 0.064, 5],
+      ]) {
+        const e = events.find((a) => a.seat?.index % 30 === seat)
+        plate(e.contact - 0.395, x * e.side, r, kind, seat === 20, seat === 20)
+      }
+    } else {
+      // Side dishes keep a centred route clear through the tutorial. The first
+      // large platter is on the same side as the hand which follows it.
+      for (const [d, x, kind] of [
+        [0.73, -0.166, 4],
+        [1.71, 0.166, 2],
+        [2.035, 0.166, 1],
+        [3.37, 0.166, 1],
+        [3.94, 0.166, 4],
+        [at(13), -0.166, 1],
+      ])
+        plate(d, x, 0.062, kind)
+      plate(at(18) - 0.395, -0.12, R, 4)
+      plate(at(20) - 0.395, 0.119, 0.112, 0, true, true)
+      plate(at(22) - 0.395, -0.122, R, 3)
+      plate(at(24) - 0.415, 0.165, 0.064, 5)
+    }
   } else {
+    const slots = []
     for (let block = 0; block < 3; block++) {
+      const mirror = seed && random() < 0.5 ? -1 : 1
       const group =
         lap < 9
           ? courses[lap - 1][block]
@@ -234,10 +338,22 @@ export function plan(lap, fish) {
         let move = group[j].replace('+', '')
         if (move === 'hand' && (i + lap) % 6 === fish) move = 'fan'
         const side = (lap + n + Math.floor((lap * 3 + n) / 4)) % 2 ? -1 : 1
-        set(i, side, move)
-        if (extra) set(i + 1, -side, lap < 2 ? 'quick' : 'steal')
+        slots.push([i, mirror * side, move])
+        if (extra) slots.push([i + 1, -mirror * side, lap < 2 ? 'quick' : 'steal'])
       }
     }
+    if (seed) {
+      const free = slots.filter(
+        ([i, , move], j) =>
+          i >= 5 &&
+          i <= 25 &&
+          ['hand', 'kid', 'fan', 'quick', 'gang', 'student'].includes(move) &&
+          slots[j - 1][0] <= i - 2 &&
+          slots[j + 1][0] >= i + 2,
+      )
+      if (free.length) pick(random, free)[2] = random() < 0.5 ? 'cat' : 'dog'
+    }
+    for (const slot of slots) set(...slot)
     // One free column between hands. Leave an exit from every jump. Only
     // singles get a full-size obstruction and it never blocks the safe rail.
     for (let i = 2; i < 30; i += 2) {
@@ -271,8 +387,9 @@ export function plan(lap, fish) {
 }
 
 export class Run {
-  constructor(fish = 0, emit = () => {}) {
+  constructor(fish = 0, emit = () => {}, seed = 0) {
     this.fish = fish
+    this.seed = seed
     this.emit = emit
     this.distance =
       this.ticks =
@@ -303,7 +420,7 @@ export class Run {
     this.perfectSide = 1
     this.accel = 1 - Math.exp((-(fish === 2 ? 32 : 21) * STEP * 0.21) / dishes[fish][5])
     this.v = speed(0, fish)
-    this.events = plan(0, fish).concat(plan(1, fish))
+    this.events = plan(0, fish, seed).concat(plan(1, fish, seed))
     this.caught = null
   }
   // Use the normal belt speed throughout a wind-up. A plate bump can
@@ -359,7 +476,9 @@ export class Run {
       this.lapStart = this.ticks
       this.points += 500
       this.cursor = 0
-      this.events = this.events.filter((e) => e.d > this.distance - 1).concat(plan(this.laps + 1, fish))
+      this.events = this.events
+        .filter((e) => e.d > this.distance - 1)
+        .concat(plan(this.laps + 1, fish, this.seed))
       this.emit('lap', this.laps)
     }
     while (this.events[this.cursor]?.done) this.cursor++
@@ -405,7 +524,7 @@ export class Run {
       }
       if (e.retry && !e.missed) {
         e.missed = true
-        e.contact = e.d + 0.098
+        e.contact = e.d + e.offset + 0.098
         continue
       }
       e.done = true

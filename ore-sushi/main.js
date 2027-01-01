@@ -1,7 +1,28 @@
-import { Run, LENGTH, STEP, JUMP_NOW, dishes, guestName, epithet, mod, clamp } from './rules.js'
+import {
+  Run,
+  LENGTH,
+  STEP,
+  JUMP_NOW,
+  dishes,
+  guestName,
+  epithet,
+  mod,
+  clamp,
+  nextSeed,
+  isPet,
+} from './rules.js'
 import { makeScene } from './scene.js'
 import { sound } from './audio.js'
-import { Highlights, bonusCue, handCues, dodgeDirection, prompt, crowdCue } from './highlights.js'
+import {
+  Highlights,
+  bonusCue,
+  handCues,
+  dodgeDirection,
+  prompt,
+  crowdCue,
+  soundCue,
+  captureLine,
+} from './highlights.js'
 import { read, write, begin, finish, board, profile, enabled, sharedRecords } from './records.js'
 
 const $ = (s) => document.querySelector(s),
@@ -45,6 +66,7 @@ let time = 0,
   initial = 0,
   fish = run.fish
 const highlights = new Highlights()
+let previousSeed = read(key + '-last-route', 0)
 let snapshot = null,
   rankRequest = 0
 let measuredTime = 0,
@@ -132,7 +154,7 @@ function pop(text, selector = '#message') {
 const bonus = bonusCue()
 function onEvent(name, value) {
   if (name === 'warning' && value.pair && value.side === -1) return
-  audio.play(name, name === 'lap' ? value : run.combo)
+  audio.play(soundCue(name, value), name === 'lap' ? value : run.combo)
   if (name === 'lap') pop(value + ' 周突破！ +500')
   if (name === 'bump') pop('皿に接触！ 減速')
   if (['close', 'avoid', 'pair', 'perfect'].includes(name)) {
@@ -196,13 +218,15 @@ function play() {
   audio.quietCrowd()
   for (const el of all('dialog[open]')) el.close()
   show('game')
-  run = new Run(fish, onEvent)
+  previousSeed = nextSeed(previousSeed)
+  write(key + '-last-route', previousSeed)
+  run = new Run(fish, onEvent, previousSeed)
   end = prev = 0
   history = []
   snapshot = null
   initial = Math.max(...best)
   record = false
-  session = begin(fish)
+  session = begin(fish, run.seed)
   for (const el of all('#message,#bonus')) {
     el.textContent = ''
     for (const a of el.getAnimations()) a.cancel()
@@ -320,7 +344,14 @@ function caught() {
   write(key + '-titles', [...titles])
   $('#dish').textContent = dishes[fish][0] + (record ? '　自己ベスト更新！' : '　／　獲得称号')
   $('#epithet').textContent = epithet(run)
-  $('#last').textContent = '最後は' + guestName(run.caught) + 'においしくいただかれました。'
+  $('#last').textContent =
+    '最後は' +
+    guestName(run.caught) +
+    (run.caught.move === 'cat'
+      ? 'の肉球に捕まりました。'
+      : run.caught.move === 'dog'
+        ? 'の「お手」に捕まりました。'
+        : 'においしくいただかれました。')
   const stats = $('#stats')
   stats.replaceChildren()
   for (const [field, value] of [
@@ -344,10 +375,11 @@ function caught() {
     if ($('#ranking').open && rank.endsWith('位')) loadRanks()
   })
   show('cinema')
-  $('#cinema b').textContent = '一皿、いただきます！'
+  $('#cinema b').textContent = captureLine(run.caught, 0)
 }
 function results() {
   if (state !== 'cinema') return
+  if (isPet(run.caught)) audio.quietCrowd()
   show('result')
   $('#result').showModal()
   audio.play('end')
@@ -365,6 +397,7 @@ $('#skip').onclick = results
 $('#share').onclick = () => {
   const text = [
     '回転寿司になって人間から逃げた結果……',
+    ...(isPet(run.caught) ? [$('#last').textContent] : []),
     dishes[fish][0] + 'で' + run.laps + '周生き残った！',
     'スコア ' + number(run.score) + '点',
     ...(run.perfects ? ['超ギリギリ回避 ' + run.perfects + '回！'] : []),
@@ -385,6 +418,7 @@ $('#save').onclick = () => {
   c.width = 1080
   c.height = 1350
   const g = c.getContext('2d')
+  const animal = isPet(run.caught)
   g.fillStyle = '#28110c'
   g.fillRect(0, 0, 1080, 1350)
   function photograph(image) {
@@ -392,7 +426,7 @@ $('#save').onclick = () => {
     g.drawImage(
       image,
       (1080 - scale * image.width) / 2,
-      Math.min(0, 621 - scale * image.height * 0.69),
+      Math.min(0, animal ? 548 - scale * image.height * 0.5 : 621 - scale * image.height * 0.69),
       scale * image.width,
       scale * image.height,
     )
@@ -405,7 +439,7 @@ $('#save').onclick = () => {
   else {
     try {
       view.exportFrame('poster')
-      view.draw(run, run.ticks * STEP, 0.75)
+      view.draw(run, run.ticks * STEP, 0.75, false, animal ? 1.78 : 0)
       photograph(gl.isContextLost() ? snapshot : canvas)
     } catch {
       photograph(snapshot)
@@ -414,13 +448,30 @@ $('#save').onclick = () => {
       if (!gl.isContextLost()) view.draw(run, time, 0.75, false, end)
     }
   }
-  const fade = g.createLinearGradient(0, 741, 0, 916)
+  const fade = g.createLinearGradient(0, animal ? 801 : 741, 0, 916)
   fade.addColorStop(0, '#28110c00')
   fade.addColorStop(1, '#28110c')
   g.fillStyle = fade
   g.fillRect(0, 741, 1080, 609)
-  g.drawImage($('h1 img'), 65, 24, 950, 302)
   g.textAlign = 'center'
+  if (animal) {
+    const top = g.createLinearGradient(0, 0, 0, 204)
+    top.addColorStop(0, '#271207df')
+    top.addColorStop(1, '#27120700')
+    g.fillStyle = top
+    g.fillRect(0, 0, 1080, 204)
+    g.drawImage($('h1 img'), 33, 6, 522, 166)
+    g.beginPath()
+    g.roundRect(597, 42, 438, 93, 45)
+    g.fillStyle = '#9c2410'
+    g.fill()
+    g.strokeStyle = '#ffd68d'
+    g.lineWidth = 3
+    g.stroke()
+    g.fillStyle = '#fff4db'
+    g.font = '900 40px sans-serif'
+    g.fillText(guestName(run.caught) + 'の' + captureLine(run.caught, 0), 816, 103, 400)
+  } else g.drawImage($('h1 img'), 65, 24, 950, 302)
   g.shadowColor = '#180500'
   g.shadowBlur = 12
   for (const [text, y, size, color] of [
@@ -560,7 +611,7 @@ function frame(now) {
     // WebGL can finish compiling the first gameplay shaders after a start.
     // Ignore excess wall time only on the lead-in, before any hand warning.
     // Thereafter, pause on a long interruption instead of skipping an attack.
-    const starting = run.ticks < 144
+    const starting = run.ticks < 90
     if (dt > 0.65 && !starting) {
       pause()
       return
@@ -587,7 +638,7 @@ function frame(now) {
     const before = end
     end += dt
     if (before < 1.22 && end >= 1.22) audio.play('table')
-    if (end > 2.92) $('#cinema b').textContent = 'ごちそうさまでした。'
+    if (before <= 2.92 && end > 2.92) $('#cinema b').textContent = captureLine(run.caught, end)
     if (end > 3.87) {
       results()
       return

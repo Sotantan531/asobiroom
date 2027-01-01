@@ -46,7 +46,7 @@ export function sound(settings, offline) {
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
       bed('march.mp3', 1, music)
       bed('dining.mp3', 0.36, fx)
-      // One short bank: two individual gasps, a laugh and a crowd cheering.
+      // One short bank for the crowd and both animal voices.
       // Reuse it in the saved replay without a second network request.
       bed('reactions.mp3')
       const motor = ctx.createOscillator(),
@@ -114,6 +114,10 @@ export function sound(settings, offline) {
       // A short porcelain ping on the same step as the jump instruction.
       tone(1380, 1420, 0.15, 0.18)
       tone(2660, 2820, 0.11, 0.092)
+    } else if (name === 'cat' || name === 'dog') {
+      // Keep the first warning tone audible before the bank is decoded.
+      tone(480, 360, 0.14, 0.12)
+      crowd((name === 'cat' ? 5.8 : 7.2) + (n % 2) * 0.7, 0.69, 0.76, 1, 0.025)
     } else if (name === 'warning') {
       swish()
       tone(480, 360, 0.14, 0.12)
@@ -127,10 +131,11 @@ export function sound(settings, offline) {
         [3840, 0.03],
       ])
         tone(f * s, f * s, 0.235, v * s, 0.013)
-    } else if (name === 'caught') {
+    } else if (name === 'caught' || name === 'dogCatch' || name === 'catCatch') {
       tone(490, 83, 0.85, 0.22, 0, 'triangle')
       tone(368, 62, 0.85, 0.13, 0.08)
       swish()
+      if (name !== 'caught') crowd((name === 'catCatch' ? 6.5 : 7.9) - (n % 2) * 0.7, 0.69, 0.69, 1.065, 1.48)
     } else if (name === 'perfect') {
       crowd(n % 2 ? 0 : 0.6, 0.57, 0.94, 1, 0.035)
       tone(212, 65, 0.33, 0.23)

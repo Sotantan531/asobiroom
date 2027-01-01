@@ -1,7 +1,11 @@
 export function read(key, fallback) {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (value === null || typeof value !== typeof fallback || Array.isArray(value) !== Array.isArray(fallback))
+    if (
+      value === null ||
+      typeof value !== typeof fallback ||
+      Array.isArray(value) !== Array.isArray(fallback)
+    )
       return fallback
     return value
   } catch {
@@ -68,12 +72,12 @@ async function api(path, body) {
     clearTimeout(timer)
   }
 }
-export function begin(fish) {
+export function begin(fish, seed) {
   if (!enabled()) return null
   const { player } = profile()
   return {
     player,
-    ticket: api('/start', { fish, player }).then(
+    ticket: api('/start', { fish, player, seed }).then(
       (a) => a.ticket,
       () => null,
     ),

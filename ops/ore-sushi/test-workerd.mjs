@@ -154,6 +154,33 @@ try {
   })
   assert.equal(fast.results[0].rank, 17201)
   assert(fast.meta.rows_read < baseline.meta.rows_read)
+  for (const seed of [0, '13', -1, 3.5, null, 2 ** 32]) {
+    assert.equal((await dispatch('ranks/start', { player, fish, seed })).status, 400)
+  }
+  const seeded = await dispatch('ranks/start', { player, fish, seed: 13 })
+  const { ticket } = await seeded.json()
+  assert.match(ticket, /\.0000000d$/)
+  const cat = new Run(fish, undefined, 13)
+  while (!cat.caught) cat.step(0)
+  assert.equal(cat.caught.move, 'cat')
+  await db.prepare('UPDATE sushi_dev_runs SET started=started-5000 WHERE ticket=?').bind(ticket).run()
+  const fresh = { ...a, ticket, score: cat.score, ticks: cat.ticks }
+  for (const invalid of [
+    { ...a, ticket },
+    { ...fresh, seed: 13 },
+    { ...fresh, ticket: ticket.slice(0, -1) + 'e' },
+    { ...fresh, ticket: ticket.slice(0, 36) },
+    { ...fresh, score: fresh.score + 1 },
+  ])
+    assert.equal((await dispatch('ranks', invalid)).status, 400)
+  assert.equal((await dispatch('ranks', fresh)).status, 200)
+  assert.equal((await dispatch('ranks', fresh)).status, 400)
+  const updated = await db
+    .prepare('SELECT score FROM sushi_dev_best WHERE period=0 AND board=-1 AND player=?')
+    .bind(player)
+    .first()
+  assert.equal(updated.score, cat.score)
+  console.log('local D1: route fixed by issued ticket, altered seed and stale replay rejected, PB updated')
   console.log('workerd / D1 PASS')
 } finally {
   await mf.dispose()

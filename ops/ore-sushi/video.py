@@ -1,5 +1,7 @@
 """Create and decode an actual local highlight, with real clocks and Web Audio.
-Usage: python ops/ore-sushi/video.py /tmp/ore-video [mute|expert|fallback]
+Usage: python ops/ore-sushi/video.py /tmp/ore-video [mute|expert|fallback|dog]
+The regular route starts with a cat. In dog mode the test deliberately
+reverses after the first paw and gets caught on the second tap.
 The expert exercise advances inputs through 12 laps at the fixed timestep.
 It does not submit the controlled run or change its score.
 The fallback case disables VideoEncoder and stubs Web Share. It never posts.
@@ -10,16 +12,18 @@ import subprocess
 import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from fixtures import route_draws
 
 out = Path(sys.argv[1])
 out.mkdir(exist_ok=True, parents=True)
 mode = sys.argv[2] if len(sys.argv) > 2 else "normal"
-assert mode in ("mute", "normal", "expert", "fallback")
+assert mode in ("mute", "normal", "expert", "fallback", "dog")
 mute = mode == "mute"
 expert = mode == "expert"
 fallback = mode == "fallback"
-score_text = "36,881 点" if expert else "28 点"
-frames = 321 if expert else 195
+dog = mode == "dog"
+score_text = "36,926 点" if expert else "105 点" if dog else "29 点"
+frames = 321 if expert else 256 if dog else 198
 url = "http://127.0.0.1:4319/dev/ore-sushi/"
 args = [
     "--use-gl=angle",
@@ -37,9 +41,10 @@ with sync_playwright() as p:
         device_scale_factor=1,
         is_mobile=True,
     )
-    page.set_default_timeout(480000 if expert else 240000)
+    page.set_default_timeout(480000 if expert or dog else 240000)
+    page.add_init_script(route_draws([1 if dog else 13]))
     settings = {
-        "quality": "high" if expert else "low",
+        "quality": "high" if (expert or dog) else "low",
         "fish": 4 if expert else 0,
         "mute": mute,
     }
@@ -64,7 +69,7 @@ with sync_playwright() as p:
         if not r.request.url.startswith(url) or "/ranks" in r.request.url:
             errors.append(r.request.url)
             r.abort()
-        elif expert and r.request.url.endswith("/main.js"):
+        elif (expert or dog) and r.request.url.endswith("/main.js"):
             res = r.fetch()
             # Only set controls and step the same tick function. The game itself
             # decides the outcome and the replay uses its normal circular buffer.
@@ -72,13 +77,22 @@ with sync_playwright() as p:
                 response=res,
                 body=res.text()
                 + """
-window.expert = ()=>{
+window.expert = dog=>{
   document.querySelector('#start').click()
   settings.mute=true
   while(!run.caught&&run.ticks<40000) {
     const next=run.events.find(e=>!e.plate&&!e.done)
     const eta=(next.contact-run.distance)/run.v
-    if(run.laps<12) {
+    if(dog){
+      const {current:e}=handCues(run)
+      pressed=0
+      if(e){
+        const away=e.side>0?1:2
+        if(e.move!=='dog')pressed=away
+        else if(e.missed)pressed=3-away
+        else if(e.side*run.x>e.threshold-.024)pressed=away
+      }
+    } else if(run.laps<12) {
       pressed=next.pair?0:next.side>0?1:2
       jump=eta<.22&&eta>.17&&!run.y
     }
@@ -86,6 +100,7 @@ window.expert = ()=>{
   }
   settings.mute=false
   if(!run.caught)throw Error('Lost attack sequence')
+  if(dog && (run.caught.move!=='dog'||!run.caught.missed))throw Error('Missed second tap')
   frame(last+9)
   document.querySelector('#skip').click()
   return [run.laps,run.avoids,run.score,run.ticks]
@@ -109,15 +124,15 @@ window.expert = ()=>{
             """['video/mp4','video/webm','video/mp4;codecs=avc1.42E01F,mp4a.40.2'].map(t=>[t,MediaRecorder.isTypeSupported(t)])"""
         ),
     )
-    if expert:
+    if expert or dog:
         page.tap("[data-open=guide]")
         page.tap("#guide [data-close]")
         page.wait_for_function(
             "performance.getEntriesByType('resource').filter(r=>r.name.endsWith('.mp3')).length===3"
         )
-        summary = page.evaluate("expert()")
+        summary = page.evaluate("dog=>expert(dog)", dog)
         print("controlled", summary)
-        assert summary == [12, 255, 36881, 28916]
+        assert summary == ([0, 1, 105, 636] if dog else [12, 255, 36926, 28898])
     else:
         page.tap("#start")
         # Long frames during software rendering can pause play. Only resume
@@ -138,11 +153,19 @@ window.expert = ()=>{
     page.wait_for_function(
         "t=>document.querySelector('#total').textContent===t", arg=score_text
     )
+    if not expert:
+        who = "柴犬" if dog else "茶トラ猫"
+        assert who in page.inner_text("#last")
+        page.tap("#share")
+        assert who in page.evaluate("decodeURIComponent(window.intent)")
+        with page.expect_download() as image:
+            page.tap("#save")
+        image.value.save_as(out / "animal.png")
     if expert:
         page.tap("#share")
         intent = page.evaluate("decodeURIComponent(window.intent)")
         assert all(
-            s in intent for s in ("いくら", "12周", "36,881", "回転寿司界の生きる伝説")
+            s in intent for s in ("いくら", "12周", "36,926", "回転寿司界の生きる伝説")
         )
         # Rotate into landscape while the results are open. The poster
         # should retain the full oval plate and be a 4:5 PNG in either case.

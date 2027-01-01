@@ -25,8 +25,8 @@ test('show only announced directions, group simultaneous hands and retain studen
 // next direction during a warning, but do not switch until it becomes the
 // active cue. Jump only after the "now" prompt. No inspection of future
 // events, no access to velocity or obstacles and no changes to run state.
-function drive(fish, rate, delay, laps) {
-  const run = new Run(fish)
+function drive(fish, rate, delay, laps, seed) {
+  const run = new Run(fish, undefined, seed)
   const interval = Math.round(1 / (rate * STEP))
   const reaction = Math.ceil(delay / 1000 / STEP)
   const seen = new WeakMap(),
@@ -75,10 +75,11 @@ function drive(fish, rate, delay, laps) {
   assert.equal(run.hits, 0, JSON.stringify({ fish, rate, delay, bumps: run.hits }))
   assert.ok(previews > 10)
   assert.ok(shortest * STEP >= 0.98)
-  const saved = verify(fish, run.ticks, inputs, run.score)
+  const saved = verify(fish, run.ticks, inputs, run.score, seed)
   assert.equal(saved?.avoids, run.avoids)
   assert.equal(saved?.laps, run.laps)
   return {
+    seed,
     fish: dishes[fish][0],
     rate,
     delay,
@@ -97,7 +98,10 @@ test('follow only the HUD with 200 and 400 ms delays at three display cadences, 
   const results = []
   for (const delay of [200, 400])
     for (const rate of [30, 60, 120])
-      for (let fish = 0; fish < dishes.length; fish++) results.push(drive(fish, rate, delay, 50))
+      for (let fish = 0; fish < dishes.length; fish++) {
+        const seed = Math.imul(results.length + 1, 0x9e3779b9) >>> 0
+        results.push(drive(fish, rate, delay, 50, seed))
+      }
   const description =
     'Simulated cue refresh in Hz and input delay in ms. Fixed 120 Hz physics without real-time rendering.'
   if (process.argv.includes('--report')) console.log(JSON.stringify({ description, results }))
@@ -112,7 +116,8 @@ test('follow only the HUD with 200 and 400 ms delays at three display cadences, 
 // delay includes the time until the game processes the jump, not just the
 // instant the player starts touching the screen.
 function firstJump(fish, interval, phase, delay) {
-  const run = new Run(fish)
+  const seed = Math.imul(1 + interval * 36 + phase * 6 + fish, 0x9e3779b9) >>> 0
+  const run = new Run(fish, undefined, seed)
   let ready,
     prepared,
     held = 0

@@ -69,14 +69,31 @@ with sync_playwright() as pw:
             page.tap("#resume")
             wait("#cinema")
 
+    routes = []
+    scores = []
+
     def check_result(label):
         wait("#result[open]")
+        # Reconstruct the expected idle result from this run's stored
+        # draw. Never change the route or trust a hard-coded opening.
+        seed, score, distance, who = page.evaluate("""async()=>{
+          const {Run,guestName}=await import('./rules.js')
+          const seed=JSON.parse(localStorage.getItem('ore-sushi-v1-last-route'))
+          const expected=new Run(0,undefined,seed)
+          while(!expected.caught)expected.step(0)
+          return [seed,expected.score,expected.distance.toFixed(1),guestName(expected.caught)]
+        }""")
+        assert seed and (not routes or routes[-1] % 8 != seed % 8)
+        routes.append(seed)
+        scores.append(score)
+        assert 27 <= score <= 30 and who in page.inner_text("#last")
         page.wait_for_function(
-            "document.querySelector('#total').textContent==='28 点' && !document.querySelector('#stats').textContent.includes('集計中')"
+            "n=>document.querySelector('#total').textContent===n+' 点' && !document.querySelector('#stats').textContent.includes('集計中')",
+            arg=score,
         )
         info = page.inner_text("#stats")
         assert label in info, info
-        assert "0 周" in info and "2.9 m" in info and "0 回" in info
+        assert "0 周" in info and distance + " m" in info and "0 回" in info
         print(info.replace("\n", " "), flush=True)
 
     t = time.perf_counter()
@@ -89,6 +106,7 @@ with sync_playwright() as pw:
         "food-normal.webp",
         "dining.webp",
         "guests.webp",
+        "coats.webp",
         "indirect.webp",
         "reflection.png",
     ]
@@ -144,7 +162,7 @@ with sync_playwright() as pw:
     page.tap("#result [data-home]")
     wait("#start")
     assert (
-        page.evaluate("JSON.parse(localStorage.getItem('ore-sushi-v1-best'))[0]") == 28
+        page.evaluate("JSON.parse(localStorage.getItem('ore-sushi-v1-best'))[0]") == max(scores)
     )
     assert page.evaluate(
         "JSON.parse(localStorage.getItem('ore-sushi-v1-titles')).includes('即完売')"
@@ -152,7 +170,7 @@ with sync_playwright() as pw:
     page.reload()
     wait("#start")
     page.tap("#title [data-open=ranking]")
-    page.wait_for_function("document.querySelector('#pb').textContent.includes('28')")
+    page.wait_for_function("n=>document.querySelector('#pb').textContent.includes(n)",arg=str(max(scores)))
     wait("#ranking li")
     page.tap("#ranking summary")
     assert "即完売" in page.inner_text("#titles")

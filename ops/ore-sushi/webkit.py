@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 import gi
+from fixtures import route_draws
 
 gi.require_version("WebKit2", "4.1")
 gi.require_version("Gtk", "3.0")
@@ -38,6 +39,7 @@ window.add(web)
 window.show_all()
 web.get_user_content_manager().add_script(
     WK.UserScript.new(
+        route_draws([13,2]) + ";\n" +
         """
 if (location.hostname==='127.0.0.1'){
   localStorage.setItem('asobiroom-community-publish-v1','off')
@@ -140,11 +142,11 @@ def inspect(view, result, unused):
             shot("run")
             stage = "capture"
         elif stage == "capture" and current == "cinema":
-            assert score == 28
+            assert score == 29
             later(lambda: shot("cinema"), 1300)
             stage = "result"
-        elif stage == "result" and modal == "result" and item["total"] == "28 点":
-            assert "非公開" in item["stats"] and "2.9 m" in item["stats"]
+        elif stage == "result" and modal == "result" and item["total"] == "29 点":
+            assert "非公開" in item["stats"] and "3.0 m" in item["stats"]
 
             def retry():
                 global stage

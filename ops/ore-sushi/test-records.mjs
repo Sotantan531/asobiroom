@@ -77,3 +77,17 @@ test('one GET for the same board, invalidation after a PB, and no sticky errors'
   assert.deepEqual(await board('all', 3), { rows: [] })
   assert(requests.every(([name]) => name.startsWith('./ranks')))
 })
+test('a shuffled run sends its seed at start only, with no additional network traffic', async () => {
+  const before = requests.length
+  const attempt = begin(0, 0x9d22836a)
+  assert.equal(await finish(attempt, run, [13, 144]), '4位')
+  const pair = requests.slice(before)
+  assert.deepEqual(
+    pair.map((r) => r[0]),
+    ['./ranks/start', './ranks'],
+  )
+  assert.equal(JSON.parse(pair[0][1].body).seed, 0x9d22836a)
+  const finishBody = JSON.parse(pair[1][1].body)
+  assert(!('seed' in finishBody))
+  assert.equal(finishBody.ticket, await attempt.ticket)
+})

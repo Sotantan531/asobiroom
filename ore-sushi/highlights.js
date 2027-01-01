@@ -1,4 +1,4 @@
-import { STEP, JUMP_NOW, LENGTH, clamp } from './rules.js'
+import { STEP, JUMP_NOW, LENGTH, clamp, isPet } from './rules.js'
 
 // The next guest can start reaching before the current guest has missed.
 // Show that direction as soon as its own wind-up starts. Simultaneous
@@ -21,9 +21,30 @@ export function dodgeDirection(hand) {
 
 export function prompt(run, hand) {
   if (hand.pair) return run.eta(hand) < JUMP_NOW ? '今だ！ ジャンプ' : '両側！ ジャンプ準備'
-  const from = hand.side > 0 ? '右から' : '左から'
-  const action = hand.missed ? 'もう一度！' : from + (hand.retry ? '2回！' : '手！')
+  const side = hand.side > 0 ? '右' : '左'
+  const action = hand.missed
+    ? 'もう一度！'
+    : hand.move === 'cat'
+      ? side + 'から猫！'
+      : hand.move === 'dog'
+        ? side + 'の犬が2回！'
+        : side + 'から' + (hand.retry ? '2回！' : '手！')
   return action + ' ' + dodgeDirection(hand)
+}
+
+export function soundCue(name, e) {
+  if (isPet(e)) {
+    if (name === 'warning') return e.move
+    if (name === 'caught') return e.move + 'Catch'
+  }
+  return name
+}
+
+export function captureLine(e, end) {
+  const finish = end > 2.92
+  if (e.move === 'cat') return finish ? 'これは渡さニャい。' : '肉球で確保！'
+  if (e.move === 'dog') return finish ? 'おかわりだワン！' : 'お手で確保！'
+  return finish ? 'ごちそうさまでした。' : '一皿、いただきます！'
 }
 
 // The game, local highlights and input tests all read the same cues. Guests
@@ -57,6 +78,10 @@ export function crowdCue(run, current) {
     alpha: clamp(Math.min((t + 0.04) * 13, (life - t) * 6)),
   })
   if (age < 0.73) return say('あっ！', run.perfectSide, age, 0.73, true)
+  if (isPet(current) && !current.missed) {
+    const t = current.warning - run.eta(current)
+    if (t < 1.02) return say(current.move === 'cat' ? 'ニャッ！' : 'ワン、ワン！', current.side, t, 1.02)
+  }
   const lap = run.laps
   if (lap > 0 && since < 1.55)
     return say(lap < 9 ? chatter[lap] : uproar[(lap - 9) % uproar.length], lap % 2 ? 1 : -1, since, 1.55)

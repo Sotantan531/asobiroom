@@ -1,7 +1,7 @@
 // Loaded on demand, after the result. Only the game and its Web Audio mix
 // enter the file. No screen recording, profile fields or remote requests.
 import { encode, formats } from './encode.js'
-import { bonusCue, handCues, dodgeDirection, prompt, crowdCue } from './highlights.js'
+import { bonusCue, handCues, dodgeDirection, prompt, crowdCue, soundCue, captureLine } from './highlights.js'
 import { dishes, epithet, STEP, clamp } from './rules.js'
 
 const $ = (s) => document.querySelector(s)
@@ -63,11 +63,7 @@ function decorate(g, run, logo, cinema, bonus) {
     box(g, 442, 30, 254, 92, 26)
     caption(g, 569, 92, 44, run.laps + 1 + ' 周目', '#ffcf8a', 222)
     const { current: hand, next } = handCues(run)
-    const msg = run.caught
-      ? cinema > 2.92
-        ? 'ごちそうさまでした。'
-        : '一皿、いただきます！'
-      : hand && prompt(run, hand)
+    const msg = run.caught ? captureLine(run.caught, cinema) : hand && prompt(run, hand)
     if (msg) {
       const middle = next && !run.caught ? 252 : 360
       box(g, middle - 225, 171, 450, 75, 24, '#b6210bec')
@@ -212,7 +208,11 @@ export async function createClip({ last, highlights, audio, view, canvas, logo, 
     const cue = bonusCue()
     const replay = highlights.replay(last, (name, value) => {
       if (name === 'warning' && value.pair && value.side === -1) return
-      soundAt((replay.run.ticks - startTick) * STEP, name, name === 'lap' ? value : replay.run.combo)
+      soundAt(
+        (replay.run.ticks - startTick) * STEP,
+        soundCue(name, value),
+        name === 'lap' ? value : replay.run.combo,
+      )
       if (['pair', 'perfect', 'close', 'avoid', 'lap'].includes(name)) {
         bonus = name === 'lap' ? value + '周突破！ +500' : cue(replay.run, name, value)
         expires = replay.run.ticks + 102

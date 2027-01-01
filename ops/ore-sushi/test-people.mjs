@@ -75,30 +75,46 @@ test('the thumb and index pads meet the rim and clear the belt', () => {
     thumb = 0,
     clearance = 1
   for (const { k, mesh, animate } of diners()) {
+    const targets = []
     for (const x of [0.085, 0.19, 0.04, 0, -0.001, -0.023, 0.235, 0.485, 0.295]) {
       for (const z of [0, 0.098, -0.098]) {
         // A second pinch is possible for both the student and greedy diners.
         if (z !== 0 && (![0, 1, 2, 4, 7].includes(k) || x > 0.235)) continue
-        const y = x === 0.485 ? -0.013 : x === 0.295 ? 0.136 : 0.017
-        animate({ target: new T.Vector3(x, y, z), reach: 1, grip: 1, look: 1 })
-        const { skinIndex, position } = mesh.geometry.attributes
-        let a = 1,
-          b = 1
-        for (let j = 0; j < position.count; j++) {
-          const i = skinIndex.getX(j),
-            h = skinIndex.getY(j)
-          const bone = i >= 7 && i < 20 && i % 3 === 1 ? i : h < 20 && h >= 7 && h % 3 === 1 ? h : 0
-          if (!bone) continue
-          mesh.localToWorld(mesh.getVertexPosition(j, v))
-          const d = Math.hypot(Math.hypot(v.x - x + 0.085, v.z - z) - 0.085, v.y - y)
-          if (bone === 7) a = Math.min(a, d)
-          if (bone === 19) b = Math.min(b, d)
-          if (y === 0.017) clearance = Math.min(clearance, v.y)
-        }
-        index = Math.max(a, index)
-        thumb = Math.max(b, thumb)
-        cases++
+        targets.push([x, z, 2])
       }
+    }
+    // Outer limits of a shuffled reach in the seat's frame, including
+    // curvature. Children only reach once. Only the student can be 23 cm
+    // off-centre, and only adult diners perform a full cross-lane chase.
+    const extremes = [
+      [0, 0.076],
+      [0.02, 0.136],
+    ]
+    if ([0, 1, 2, 4, 7].includes(k)) extremes.push([-0.031, 0.076], [-0.031, 0.175])
+    if (k === 0) extremes.push([0.006, 0.235])
+    for (const [x, z] of extremes) {
+      for (const time of [0, 1.5, 2, 3, 4, 5, 7, 8, 10]) targets.push([x, z, time], [x, -z, time])
+    }
+    for (const [x, z, time] of targets) {
+      const y = x === 0.485 ? -0.013 : x === 0.295 ? 0.136 : 0.017
+      animate({ time, target: new T.Vector3(x, y, z), reach: 1, grip: 1, look: 1 })
+      const { skinIndex, position } = mesh.geometry.attributes
+      let a = 1,
+        b = 1
+      for (let j = 0; j < position.count; j++) {
+        const i = skinIndex.getX(j),
+          h = skinIndex.getY(j)
+        const bone = i >= 7 && i < 20 && i % 3 === 1 ? i : h < 20 && h >= 7 && h % 3 === 1 ? h : 0
+        if (!bone) continue
+        mesh.localToWorld(mesh.getVertexPosition(j, v))
+        const d = Math.hypot(Math.hypot(v.x - x + 0.085, v.z - z) - 0.085, v.y - y)
+        if (bone === 7) a = Math.min(a, d)
+        if (bone === 19) b = Math.min(b, d)
+        if (y === 0.017) clearance = Math.min(clearance, v.y)
+      }
+      index = Math.max(a, index)
+      thumb = Math.max(b, thumb)
+      cases++
     }
   }
   console.log({ cases, index, thumb, clearance })
