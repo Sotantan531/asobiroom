@@ -9,6 +9,7 @@ import { statSync } from 'node:fs'
 import {
   choose,
   bridgeStart,
+  buzzer,
   crest,
   chute,
   startCue,
@@ -419,7 +420,7 @@ test('the board holds for a full 1.5 seconds of reading before the choices and t
   }
 })
 
-test('both final containers open before five complete 1.5 second beats and a strict deadline', () => {
+test('both final containers open before five complete 1.5 second beats and three buzzes', () => {
   assert.deepEqual(finalCue, { land: 4.16, open: 4.47, reveal: 4.79, ready: 5.6 })
   for (const ice of [false, true]) {
     const game = new Journey(undefined, () => ({ right: 1 }))
@@ -438,7 +439,14 @@ test('both final containers open before five complete 1.5 second beats and a str
         assert.equal(countAt(f.remaining), 5 - i)
       }
     }
-    game.tick(13900)
+    for (const ms of [13900, 14275, 14650, 14949]) {
+      game.tick(ms)
+      const f = game.frame(ms)
+      assert.equal(f.phase, 'ANSWERING')
+      assert.equal(countAt(f.remaining), 0)
+      near(f.buzzerAge, (ms - 13900) / 1000)
+    }
+    game.tick(14950)
     assert.equal(game.phase, 'ANSWER_LOCKED')
     assert(!game.round.ok)
     assert.equal(game.round.side, 0)
@@ -531,13 +539,15 @@ for (const [mode, practice, duration] of [
   ['normal', false, 7500],
   ['practice', true, 7500],
 ]) {
-  const end = start + duration
+  const countEnd = start + duration
+  const end = countEnd + 1050
   function fresh(right = 1) {
     const ride = new Journey(undefined, (stage) => choose(bank[stage], [], () => (right === 1 ? 0.75 : 0.25)))
     ride.start(start - firstPromptMs, 0, practice)
     assert(!ride.select(-right, start - firstPromptMs))
     ride.tick(start)
     assert.equal(ride.phase, 'ANSWERING')
+    assert.equal(ride.round.countEnd, countEnd)
     assert.equal(ride.round.end, end)
     assert.equal(ride.q.right, right)
     return ride
@@ -545,7 +555,7 @@ for (const [mode, practice, duration] of [
 
   test(`${mode}: first valid input locks immediately and subsequent inputs cannot change it`, () => {
     for (const side of [-1, 1]) {
-      for (const time of [start, start + 240, start + 3500, end - 0.001]) {
+      for (const time of [start, start + 240, start + 3500, countEnd - 1, countEnd, end - 0.001]) {
         const ride = fresh(side)
         const before = ride.frame(time)
         assert.equal(before.side, 0)
@@ -603,7 +613,34 @@ for (const [mode, practice, duration] of [
     assert.equal(ride.round.points, 2000)
   })
 
-  test(`${mode}: timeout after five beats holds the straight for just 1.05 s with no invented turn`, () => {
+  test(`${mode}: all three warning sounds allow either answer without a time bonus`, () => {
+    assert.deepEqual(buzzer.starts, [0, 0.375, 0.75])
+    near(buzzer.starts.at(-1) + buzzer.length, 1.05)
+    for (const ms of [0, 374, 375, 749, 750, 1049]) {
+      for (const side of [-1, 1]) {
+        const ride = fresh(1)
+        const time = countEnd + ms
+        assert.equal(ride.frame(countEnd - 1).buzzerAge, -1)
+        ride.tick(time)
+        const f = ride.frame(time)
+        assert.equal(f.phase, 'ANSWERING')
+        assert.equal(f.remaining, 0)
+        assert.equal(f.speed, pace)
+        near(f.buzzerAge, ms / 1000)
+        assert(!ride.round.lock(time, 0))
+        assert(ride.select(side, time))
+        assert.equal(ride.round.points, side === 1 ? 1000 : 0)
+        assert.equal(ride.frame(time).buzzerAge, -1)
+        assert.equal(ride.frame(time).lockedRemain, 0)
+        assert(!ride.select(-side, time))
+        ride.tick(time + 10000)
+        assert.equal(ride.history[0].side, side)
+        assert.equal(ride.score, side === 1 ? 1000 : 0)
+      }
+    }
+  })
+
+  test(`${mode}: timeout after all three buzzes holds the straight for just 1.05 s with no invented turn`, () => {
     for (const lag of [0, 0.001, 60000]) {
       const ride = fresh()
       ride.tick(end - 0.001)
@@ -647,7 +684,7 @@ for (const [mode, practice, duration] of [
       for (const correct of [true, false]) {
         const ride = fresh(-1)
         const side = correct ? -1 : 1
-        const time = end - remaining
+        const time = countEnd - remaining
         assert(ride.select(side, time))
         assert(!ride.select(-side, time + 0.001))
         const points = correct ? 1000 + Math.floor((1000 * remaining) / duration) : 0
@@ -671,12 +708,12 @@ for (const [mode, practice, duration] of [
 
   test(`${mode}: rail distance advances continuously for the full answering duration`, () => {
     for (const [stage, leg] of legs.entries()) {
-      const seconds = duration / 1000
+      const seconds = (duration + 1050) / 1000
       let previous = pose(stage, 'ANSWERING', 0, seconds)
       near(previous.d, leg.ask)
       for (let i = 1; i <= 100; i++) {
         const current = pose(stage, 'ANSWERING', (seconds * i) / 100, seconds)
-        assert(current.speed > 0 && current.d > previous.d)
+        assert(current.speed === pace && current.d > previous.d)
         near(current.d - previous.d, (current.speed * seconds) / 100)
         previous = current
       }
@@ -949,7 +986,7 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
       expected = stage !== miss
       assert.equal(j.frame(since).skippedDistance, 0)
       if (expected || !empty) {
-        const time = since + duration / 2
+        const time = since + round.duration / 2
         const before = j.frame(time)
         assert(j.select(j.q.right * (expected ? 1 : -1), time))
         const locked = j.frame(time)
@@ -962,7 +999,7 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
       assert(round.locked)
       assert.equal(round.ok, expected)
       assert(!j.select(round.side === 1 ? -1 : 1, since + 1))
-      near(j.frame(since).skippedDistance, round.side ? 3.75 * pace : 2.95 * pace)
+      near(j.frame(since).skippedDistance, round.side ? (3.75 + tuning.grace) * pace : 2.95 * pace)
       if (phase === 'ANSWER_LOCKED') assert.equal(duration, round.side ? 4000 : 1050)
       assert.equal(j.score, score)
       assert.equal(j.history.length, answers - 1)
@@ -1199,7 +1236,7 @@ for (const side of [-1, 1]) {
         let t = 1,
           peak = 0
         for (const [phase, span] of [
-          ['ANSWERING', 7.5],
+          ['ANSWERING', 8.55],
           ['ANSWER_LOCKED', 4],
           ['SUSPENSE', l.hold],
           ['PLUNGE', tuning.plunge],
@@ -1254,7 +1291,7 @@ function checkStraight(first, last) {
 test('all five rides maintain 22.5 m/s from the countdown through the turn and the Q4 cliff', () => {
   for (const [stage, leg] of legs.entries()) {
     const phases = [
-      ['ANSWERING', 7.5],
+      ['ANSWERING', 8.55],
       ['ANSWER_LOCKED', 4],
       ['SUSPENSE', 6],
     ]
@@ -1297,7 +1334,7 @@ test('all four transfers hold the same speed and field of view through the next 
     const intervals = [
       ['RUNNING', 0.8],
       ['QUESTION_INTRO', boardTime(stage)],
-      ['ANSWERING', 7.5],
+      ['ANSWERING', 8.55],
       ['ANSWER_LOCKED', 4],
       ['SUSPENSE', 6],
     ]
@@ -1713,7 +1750,7 @@ test('the 19 m headlight never gives away a verdict, and the submerged curve get
       ['INTRO', tuning.intro],
       ['RUNNING', tuning.run],
       ['QUESTION_INTRO', boardTime(stage)],
-      ['ANSWERING', tuning.answer],
+      ['ANSWERING', tuning.answer + tuning.grace],
       ['ANSWER_LOCKED', tuning.lock],
       ['SUSPENSE', legs[stage].hold],
       ['PLUNGE', tuning.plunge],
@@ -2320,19 +2357,19 @@ test('wheel pairs deflect the camera on joints without changing speed, pitch lim
 })
 
 test('locking the answer preserves wheel phase at any time, including timeouts', () => {
-  for (const wait of [0, 1023, 2800, 4999, 7499, 7500]) {
+  for (const wait of [0, 1023, 2800, 4999, 7499, 7500, 7875, 8250, 8549, 8550]) {
     const j = new Journey(undefined, () => ({ right: 1 }))
     j.start(0, 1, true)
     j.tick(promptMs)
     const time = promptMs + wait
     const prev = j.frame(time)
-    if (wait === 7500) j.tick(time)
+    if (wait === 8550) j.tick(time)
     else assert(j.select(1, time))
     const locked = j.frame(time)
     assert.equal(locked.phase, 'ANSWER_LOCKED')
     near(prev.d - prev.cut, locked.d - locked.cut)
     near(suspension(prev, 0).pitch, suspension(locked, 0).pitch)
-    const end = time + 1000 * (wait === 7500 ? tuning.timeout : tuning.lock)
+    const end = time + 1000 * (wait === 8550 ? tuning.timeout : tuning.lock)
     j.tick(end)
     const after = j.frame(end)
     near(after.d - after.cut, prev.d + (pace * (end - time)) / 1000)
@@ -2458,7 +2495,7 @@ test('a cave miss runs out of supported track before free flight, then floats be
       ride.tick(4000)
       assert.equal(ride.phase, 'ANSWERING')
       if (side) assert(ride.select(side, 4000))
-      else ride.tick(11150)
+      else ride.tick(ride.round.end)
       ride.tick(ride.since + ride.limit() * 1000)
       assert.equal(ride.phase, 'SUSPENSE')
       const verdict = ride.since + 6000

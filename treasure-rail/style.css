@@ -478,10 +478,12 @@ nav svg,
   container-type: size;
   --tiles: clamp(20px, min(6.35dvh, 5.5vw), 70px);
   --pause-size: min(12.8cqh, clamp(38px, min(7.4dvh, 8.2vw), 96px));
-  --board: min(81%, 151cqh);
+  --board: min(84%, 96% - 2 * var(--pause-size), 151cqh);
   --row-top: 19.35%;
-  --panel: min(32cqw, 55cqh);
-  --gap: min(14.8cqw, 25.4cqh);
+  /* Keep the photos prominent on a 4:3 display without crowding the
+     pause button or the row of five marks on wider screens. */
+  --panel: min(38cqw, max(32cqw, 51cqh), 55cqh);
+  --gap: min(16.6cqw, 25.4cqh);
   --separation: calc((var(--panel) + var(--gap)) / 2);
 }
 #pause {
@@ -771,14 +773,7 @@ nav svg,
   pointer-events: none;
 }
 #controls button[aria-pressed='true'] {
-  box-shadow:
-    0 0 0 0.33dvh #fff3aa,
-    0 0 0.9dvh 0.52dvh #ffc300,
-    0 0 3.1dvh 0.85dvh #ff9405e6;
   z-index: 1;
-}
-#controls button[aria-pressed='true']::after {
-  filter: sepia(0.81) saturate(2.4) brightness(1.48);
 }
 @media (hover: hover) {
   #controls button:enabled:hover {
@@ -887,16 +882,19 @@ nav svg,
   height: 70%;
   object-fit: contain;
 }
-#timer {
+.count-digit {
   position: absolute;
   top: calc(var(--row-top) + var(--panel) / 2);
   left: 50%;
   translate: -50% -50%;
+  pointer-events: none;
   display: grid;
   place-items: center;
   width: calc(var(--gap) * 0.94);
   height: calc(var(--gap) * 1.06);
-  pointer-events: none;
+  /* The sprite already has a navy shadow. Composite it once instead of
+     blurring the whole digit again at every scale. */
+  will-change: transform, opacity;
   font:
     900 min(6vw, 11dvh) / 1 Arial,
     sans-serif;
@@ -908,12 +906,11 @@ nav svg,
   -webkit-text-stroke: 0.056em #29150d;
   paint-order: stroke fill;
 }
-#timer.enamel-digit {
+.count-digit.enamel-digit {
   color: transparent;
   text-shadow: none;
   background: url(./ui/count.svg) center / 100% 500%;
   -webkit-text-stroke: 0;
-  filter: drop-shadow(0.3dvh 0.61dvh 0.51dvh #090403ba);
 }
 #reveal {
   position: absolute;
@@ -1061,13 +1058,7 @@ nav svg,
 #stamp .flash:last-child {
   scale: var(--right-glint);
 }
-@media (max-aspect-ratio: 4/3) {
-  #game {
-    --board: 80%;
-    --panel: 35cqw;
-    --gap: 16.6cqw;
-    --row-top: 21%;
-  }
+@media (max-aspect-ratio: 11/10), (max-aspect-ratio: 4/3) and (max-width: 460px) {
   #question.wrap {
     flex-direction: column;
     font-size: min(33cqh, calc(78cqw / var(--longer)));
@@ -1101,17 +1092,8 @@ nav svg,
   #question {
     font-size: min(55cqh, calc(78cqw / var(--length)));
   }
-  #timer {
+  .count-digit {
     font-size: min(13vw, 7.6dvh);
-  }
-  #timer.enamel-digit {
-    filter: drop-shadow(1px 3px 3px #080401);
-  }
-  #controls button[aria-pressed='true'] {
-    box-shadow:
-      0 0 0 2px #fff3aa,
-      0 0 4px 3px #ffba00,
-      0 0 20px 5px #fc7405b3;
   }
 }
 dialog {

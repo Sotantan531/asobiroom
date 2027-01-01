@@ -1,6 +1,7 @@
 import { prepareScore, scorePlayer } from './score.js'
 import {
   jointSpeed,
+  makeCountdown,
   makeEffects,
   makeImpacts,
   makeLoss,
@@ -13,7 +14,7 @@ import {
   clamp,
   crest,
   cues,
-  countAt,
+  buzzer,
   finalCue,
   legs,
   mix,
@@ -225,6 +226,7 @@ export function createAudio() {
   const tracks = new Map()
   const layers = new Map()
   const shots = new Set()
+  const countdown = []
   const controller = new AbortController()
   const { signal } = controller
   let ctx, decoder, music, score, effects, synth, echo, echoSend, dryEffects
@@ -307,6 +309,7 @@ export function createAudio() {
     if (!tracks.has('titleStrike')) tracks.set('titleStrike', makeTitle(ctx))
     for (const [key, clip] of Object.entries({
       ...makeSigns(ctx),
+      ...makeCountdown(ctx),
       ...makeImpacts(ctx),
       ...makeBridge(ctx),
       ...makeTreasury(ctx),
@@ -428,6 +431,7 @@ export function createAudio() {
       source.disconnect()
     }
     source.start(when, offset, duration)
+    return shot
   }
 
   function play(key, side = 0, elapsed = 0) {
@@ -470,7 +474,31 @@ export function createAudio() {
       gain.gain.linearRampToValueAtTime(volume, now + 0.006)
     } else gain.gain.value = volume
     source.connect(gain).connect(bus)
-    startShot(source, gain, now + Math.max(0, -elapsed), start + offset, length - offset)
+    return startShot(source, gain, now + Math.max(0, -elapsed), start + offset, length - offset)
+  }
+
+  // Schedule on the pausable audio clock, not by polling the digit. If
+  // audio wakes up late, foley skips cues that have already finished.
+  function scheduleCountdown({ remaining, buzzerAge = -1 }) {
+    const now = ctx.currentTime
+    const until = buzzerAge >= 0 ? -buzzerAge : remaining
+    function queue(name, elapsed) {
+      const shot = foley(name, elapsed, 1, 1, dryEffects, now)
+      if (shot) countdown.push(shot)
+    }
+    for (let n = 5; n > 0; n--) queue('chime', n * tuning.beat - until)
+    for (const start of buzzer.starts) queue('buzz', -until - start)
+  }
+
+  function stopCountdown() {
+    const now = ctx.currentTime
+    for (const shot of countdown) {
+      if (!shots.delete(shot)) continue
+      shot.gain.gain.cancelScheduledValues(now)
+      if (shot.when >= now) shot.source.stop(now)
+      else endLayer(shot, 0.002)
+    }
+    countdown.length = 0
   }
 
   // Use the one-second approach to schedule the turn on the pausable audio
@@ -517,7 +545,7 @@ export function createAudio() {
   }
 
   function events(frame) {
-    const { phase, age, stage, remaining, d, side } = frame
+    const { phase, age, stage, d, side } = frame
     const edge = launchTime(stage)
     const enter = phase !== last?.phase || last?.stage !== stage || age < last.age
     const crossed = (t) => age >= t && (enter || last.age < t)
@@ -532,6 +560,7 @@ export function createAudio() {
       foley('game-over', age - gameOverAt(stage), 1, 1.22, music, verdictTime)
     }
     if (enter) {
+      stopCountdown()
       if (
         phase === 'HOME' ||
         phase === 'INTRO' ||
@@ -565,7 +594,8 @@ export function createAudio() {
           foley('choices', age - finalCue.reveal, 1, 0.9)
         }
       }
-      if (phase === 'ANSWER_LOCKED') play(side ? 'lock' : 'timeout', side)
+      if (phase === 'ANSWERING') scheduleCountdown(frame)
+      if (phase === 'ANSWER_LOCKED' && side) play('lock', side)
       // Schedule takeoff and touchdown together. Both outcomes of question
       // four already fell in PLUNGE, so its WRONG phase is only resurfacing.
       const dropping = phase === 'PLUNGE' || (phase === 'WRONG' && stage !== 3)
@@ -649,8 +679,6 @@ export function createAudio() {
       if (passing(valley)) play('splice', 1)
       if (passing(valley + 18)) play('rush')
     }
-    if (phase === 'ANSWERING' && remaining > 0 && (enter || countAt(remaining) !== countAt(last.remaining)))
-      play('tick')
     if (phase === 'SUSPENSE') {
       // Trigger on the actual switch, not a guessed delay from the panel animation.
       // Only the chosen side affects this sound. Both outcomes travel the same route.
@@ -791,6 +819,7 @@ export function createAudio() {
   function dispose() {
     controller.abort()
     shots.clear()
+    countdown.length = 0
     layers.clear()
     tracks.clear()
     if (ctx && ctx.state !== 'closed') ctx.close().catch(() => {})

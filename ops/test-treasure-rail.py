@@ -192,7 +192,7 @@ with sync_playwright() as p:
         assert state()['phase']=='QUESTION_INTRO' and state()['side']==0
         s = step(1,'ANSWERING')
         assert s['stage']==stage and s['practice']==practice, s
-        assert s['until']==7500 and s['skippedDistance']==0,s
+        assert s['until']==8550 and s['skippedDistance']==0,s
         assert pg.locator('#timer').is_visible() and pg.locator('#timer').inner_text()=='5'
         check_straight(s)
         return s
@@ -222,6 +222,7 @@ with sync_playwright() as p:
         assert locked['score']==before['score'] and locked['until']==0,locked
         assert abs(locked['skippedDistance']-before['until']*.001*PACE)<1e-6,locked
         assert panel.get_attribute('aria-pressed')=='true' and pg.locator('#timer').is_hidden()
+        assert pg.locator('#countExit').get_attribute('aria-hidden')=='true'
         assert pg.locator('#left').is_disabled() and pg.locator('#right').is_disabled()
         assert pg.locator('#reveal').is_hidden() and pg.locator('#stamp').is_hidden()
         press(-side)
@@ -239,16 +240,25 @@ with sync_playwright() as p:
         if selected:
             locked = s
         else:
-            assert s['phase']=='ANSWERING' and s['until']==7500,s
+            assert s['phase']=='ANSWERING' and s['until']==8550,s
             check_straight(step(7499,'ANSWERING'))
             assert pg.locator('#timer').inner_text()=='1'
+            for delta in (1,374,1,374,1,299):
+                current=step(delta,'ANSWERING')
+                check_straight(current)
+                assert current['remaining']==0 and current['side']==0
+                assert pg.locator('#timer').is_hidden() and pg.locator('#reveal').is_hidden()
+                assert pg.locator('#countExit').is_hidden()
+                assert abs(current['buzzerAge']-(1050-current['until'])/1000)<1e-6
+                assert pg.locator('#left').is_enabled() and pg.locator('#right').is_enabled()
+            assert current['until']==1
             locked = step(1,'ANSWER_LOCKED')
             assert locked['side']==0 and locked['age']==0 and pg.locator('#timer').is_hidden()
             # No input keeps the short timeout animation. Skip the remaining
             # 2.95 seconds of straight track to meet the same junction.
             assert abs(locked['skippedDistance']-2.95*PACE)<1e-6,locked
-            assert abs(locked['d']-s['d']-(7.5+2.95)*PACE)<1e-6,locked
-            print('No choice at 7499 ms, timeout at 7500 ms',flush=True)
+            assert abs(locked['d']-s['d']-(8.55+2.95)*PACE)<1e-6,locked
+            print('No choice at 8549 ms, timeout after three buzzes at 8550 ms',flush=True)
         assert locked['phase']=='ANSWER_LOCKED' and locked['age']==0,locked
         assert locked['routes'][stage]==selected and locked['score']==s['score'],locked
         # Attempts to switch during the lock cannot affect score or UI.
@@ -601,6 +611,8 @@ with sync_playwright() as p:
                 check_straight(step(1500,'ANSWERING'))
                 assert pg.locator('#timer').inner_text()==digit
             check_straight(step(state()['until']-1,'ANSWERING'))
+            assert pg.locator('#timer').is_hidden() and pg.locator('#reveal').is_hidden()
+            assert state()['until']==1
             pg.keyboard.press('Enter')
             assert state()['phase']=='ANSWERING'
         choose(start['right'],['arrow','tap','swipe','screen','click'][i])

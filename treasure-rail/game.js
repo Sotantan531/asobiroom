@@ -149,11 +149,11 @@ function tick(force = false) {
       vibrate([82, 26, 39])
   }
   ui.draw(f)
+  if (!waiting) audio.update(f)
   if (f.phase !== 'RESULT') {
     view.draw(f, force)
     lastFrame = f
   }
-  if (!waiting) audio.update(f)
 }
 function state() {
   const f = current()
@@ -161,7 +161,7 @@ function state() {
     ...f,
     right: journey.q?.right,
     paused: clock.paused,
-    until: Math.round(f.remain * 1000),
+    until: f.phase === 'ANSWERING' ? Math.max(0, Math.round(journey.round.end - now())) : 0,
     stats: view.stats(),
     question: journey.q?.q,
   }

@@ -175,9 +175,10 @@ function drawChoice(phase, stage, ice, side, age, reduced) {
     const sign = i * 2 - 1
     button.style.setProperty('--shift', sign * amount * (last ? 1 : 1 - depth * 0.825))
     button.style.opacity = arrive * (1 - (picked ? fade : depart))
-    // Drop the selected image a little as it grows to clear the lower chain.
-    const zoom = 1 - 0.86 * depth + (picked ? 0.027 + depart * 0.11 : 0) - fade * 0.18
-    const drop = depth * (last ? (ice ? 5 : 18) : 14) + (picked ? depart * 8 : 0)
+    // A committed card travels horizontally. Keep the same frame, height
+    // and scale until both it and the question leave for the switch.
+    const zoom = 1 - 0.86 * depth - fade * 0.18
+    const drop = depth * (last ? (ice ? 5 : 18) : 14)
     button.style.transform = reduced
       ? ''
       : `translateY(${drop}%) perspective(120cqh) scale(${zoom}) rotateY(${sign * depth * (last ? 9 : 36)}deg) rotateX(${last && !ice ? -depth * 42 : 0}deg)`
@@ -342,19 +343,20 @@ function createClear() {
   }
 }
 
-function drawTime(remain, reduced) {
-  const value = Math.max(1, countAt(remain))
-  const clock = $('timer')
+function drawTime(clock, remain, reduced, leave = 0) {
+  const value = countAt(remain)
   if (clock.textContent !== String(value)) {
     clock.textContent = value
     clock.style.backgroundPositionY = (value - 1) * 25 + '%'
   }
-  // Stretch on the beat, keeping the width inside the gap even at the peak.
-  const tick = reduced ? 1 : unit((value * tuning.beat - remain) / 0.27)
-  const hit = 1 - smooth(tick * 2)
-  const pop = Math.sin(tick * Math.PI)
-  const scale = tick === 1 ? '' : `scale(${1 - 0.2 * hit + 0.03 * pop}, ${1 + 0.17 * hit - 0.06 * pop})`
-  if (clock.style.transform !== scale) clock.style.transform = scale
+  // Drift forward on the beat. Let the face fade before it reaches the cards.
+  const age = value * tuning.beat - remain
+  const arrive = 1 - (1 - unit(age / 0.37)) ** 3
+  const fly = unit(1 - (tuning.beat - age) / 0.36)
+  const scale = 0.16 + 0.81 * arrive + 0.03 * smooth(age / 1.14) + 0.82 * fly ** 2 + 0.68 * leave
+  const opacity = smooth(age / 0.21) * (1 - smooth(fly)) ** 1.2 * (1 - smooth(leave))
+  clock.style.transform = reduced ? '' : 'scale(' + scale + ')'
+  clock.style.opacity = reduced ? 1 : opacity
 }
 
 export function createHud(zones) {
@@ -363,7 +365,10 @@ export function createHud(zones) {
   const dialog = $('overlay')
   // Keep real text until the embossed five-frame sprite has loaded.
   const digits = new Image()
-  digits.onload = () => $('timer').classList.add('enamel-digit')
+  digits.onload = () => {
+    $('timer').classList.add('enamel-digit')
+    $('countExit').classList.add('enamel-digit')
+  }
   digits.src = './ui/count.svg'
   // Practice explicitly selects the scenery. Both middle courses share
   // the same two question pools, scoring rules and progress lamps.
@@ -469,6 +474,7 @@ export function createHud(zones) {
     practice,
     age,
     remain,
+    lockedRemain = 0,
     side,
     q,
     best,
@@ -491,7 +497,6 @@ export function createHud(zones) {
       show('game', playing)
       show('prompt', panels)
       if (!panels) show('controls', false)
-      show('timer', phase === 'ANSWERING')
       const secured = correct || phase === 'TRANSITION' || phase === 'FINISH'
       show('hud', playing && (panels || phase === 'RUNNING' || secured))
       show('goal', !practice)
@@ -540,7 +545,12 @@ export function createHud(zones) {
     const parcels = phase === 'QUESTION_INTRO' && stage === 4 && age >= cues.choices
     show('parcels', parcels)
     if (panels && (phase !== 'ANSWERING' || changed)) drawChoice(phase, stage, ice, side, age, reduced)
-    if (phase === 'ANSWERING') drawTime(remain, reduced)
+    const counting = phase === 'ANSWERING' && remain > 0
+    const exiting = phase === 'ANSWER_LOCKED' && lockedRemain > 0 && !reduced && age < 0.18
+    show('timer', counting)
+    show('countExit', exiting)
+    if (counting) drawTime($('timer'), remain, reduced)
+    if (exiting) drawTime($('countExit'), lockedRemain, false, age / 0.18)
     if (
       correct ||
       phase === 'FINISH' ||

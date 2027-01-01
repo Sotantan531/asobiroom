@@ -185,7 +185,7 @@
           <img src="./ui/logo.webp" width="2172" height="724" alt="2択ラッシュ" />
         </h1>
         <div id="menu">
-          <p>５カウントで選べ！　１問7.5秒</p>
+          <p>５カウント＋ブザー３回で選べ！</p>
           <button id="start" class="gold">
             スタート<svg><use href="#chevron" /></svg>
           </button>
@@ -232,7 +232,8 @@
             <span class="face"><b></b><img alt="" /></span>
           </button>
         </div>
-        <div id="timer" role="timer" aria-label="残りカウント" hidden></div>
+        <div id="timer" class="count-digit" role="timer" aria-label="残りカウント" hidden></div>
+        <div id="countExit" class="count-digit" aria-hidden="true" hidden></div>
         <div id="reveal" aria-live="polite" hidden>
           <div id="stamp" hidden>
             <img src="./ui/correct.webp" alt="正解" />
@@ -256,7 +257,10 @@
     <dialog id="overlay">
       <section id="guide" hidden>
         <h2>遊び方</h2>
-        <p><b>１カウント1.5秒、全５カウントで7.5秒</b>。左右のパネルをクリック、タップ、または左右にスワイプして答えを選びます。</p>
+        <p>左右のパネルをクリック、タップ、または左右にスワイプして答えを選びます。</p>
+        <p>
+          <b>１カウント1.5秒、全５カウントで7.5秒</b>。そのあともブザーが３回鳴り終わるまでは選べます。選ばないままだと時間切れです。
+        </p>
         <p>
           <b>最初に選んだ答えで確定</b
           >します。選び直しはできません。選んだパネルが中央に移動し、トロッコはその方向へ曲がります。
@@ -265,7 +269,7 @@
           第３・４問は密林か氷山のどちらか。第４問では崖から落下！　正解すれば密林では水中のレールで神殿へ、氷山では氷を割って氷の城へ進みます。
         </p>
         <p><b>５問連続正解</b>で黄金の宝物庫に到着。誤答や未選択で冒険終了です。</p>
-        <p>正解で1,000点。答えた時点の残り時間に応じて、さらに最大1,000点を獲得します。</p>
+        <p>正解で1,000点。カウント中に選べば、残り時間に応じて最大1,000点を加算します。</p>
         <p>
           <kbd>←</kbd> <kbd>→</kbd> または <kbd>A</kbd> <kbd>D</kbd> で選択<br /><kbd>Esc</kbd>
           で一時停止・再開
@@ -274,7 +278,7 @@
       </section>
       <section id="training" hidden>
         <h2>練習</h2>
-        <p>好きな場所で１問ずつ挑戦できます。<br />５カウント（7.5秒）で即決。記録には残りません。</p>
+        <p>好きな場所で１問ずつ挑戦できます。<br />５カウントのあと、ブザー３回が鳴り終わるまでに選びましょう。記録には残りません。</p>
         <div id="stages"></div>
         <button data-close>戻る</button>
       </section>

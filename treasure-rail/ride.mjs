@@ -10,6 +10,8 @@ export const cues = { chain: 0, board: 0.42, slam: 0.64, text: 0.82, choices: 2.
 // must clear the lettering before any of the five beats is spent.
 export const finalCue = { land: 4.16, open: 4.47, reveal: 4.79, ready: 5.6 }
 const beat = 1.5
+// The five beats earn the speed bonus. Input stays open through the last buzz.
+export const buzzer = { starts: [0, 0.375, 0.75], length: 0.3 }
 export const countAt = (remaining) => Math.min(5, Math.max(0, Math.ceil(remaining / beat)))
 const seconds = (s) => Math.round(s * 1000) / 1000
 const rollIn = 1,
@@ -62,6 +64,7 @@ export const tuning = {
   run: 0.8,
   board: 2.85,
   beat,
+  grace: seconds(buzzer.starts.at(-1) + buzzer.length),
   answer: 5 * beat,
   practice: 5 * beat,
   lock: 4,
@@ -134,7 +137,8 @@ export class Round {
     this.zone = zone
     this.start = start
     this.duration = 1000 * (practice ? tuning.practice : question.seconds || tuning.answer)
-    this.end = start + this.duration
+    this.countEnd = start + this.duration
+    this.end = this.countEnd + 1000 * tuning.grace
     this.side = 0
     this.locked = false
   }
@@ -147,7 +151,8 @@ export class Round {
     this.side = side
     this.at = side ? time : this.end
     this.ok = side !== 0 && side === this.question.right
-    this.points = this.ok ? 1000 + Math.floor((1000 * (this.end - this.at)) / this.duration) : 0
+    const left = Math.max(0, this.countEnd - this.at)
+    this.points = this.ok ? 1000 + Math.floor((1000 * left) / this.duration) : 0
     return true
   }
 }
@@ -167,6 +172,7 @@ function travel(keys, time) {
   return { distance, speed }
 }
 const t = tuning
+const answerWindow = t.answer + t.grace
 // Spend part of Q4's existing transfer on the submerged track. Even a
 // fast answer reaches Q5 on the same beat as before.
 export const transitionTime = (stage) =>
@@ -238,7 +244,7 @@ for (let i = 0; i < 5; i++) {
   const hold = t.suspense
   const turnStart = t.lock + t.rollIn
   // One speed for the countdown, the switch and the straight beyond it.
-  const lock = ask + t.answer * pace,
+  const lock = ask + answerWindow * pace,
     fork = lock + pace * turnStart,
     straight = fork + t.turn,
     verdict = lock + pace * (t.lock + hold)
@@ -291,7 +297,7 @@ export const waterDepth = (d) => 1 - smooth((d - riverRail.hit) / 9)
 // On the ice there is no run-on through the water. Brake horizontally
 // in the first 70 ms of contact while the ice takes the load.
 export const lakeCenter = legs[3].verdict + (t.riverContact + 0.035) * t.rolling
-export function pose(stage, phase, age, duration = t.answer) {
+export function pose(stage, phase, age, duration = answerWindow) {
   const l = legs[stage],
     m = (from, keys, dt) => {
       const v = travel(keys, dt)
@@ -308,7 +314,7 @@ export function pose(stage, phase, age, duration = t.answer) {
     case 'QUESTION_INTRO':
       return m(l.opening, l.entry, age + (phase === 'RUNNING' ? 0 : t.run))
     case 'ANSWERING':
-      return { d: mix(l.ask, l.lock, clamp(age / duration)), speed: (l.pace * t.answer) / duration }
+      return { d: mix(l.ask, l.lock, clamp(age / duration)), speed: l.pace * (answerWindow / duration) }
     case 'ANSWER_LOCKED':
     case 'SUSPENSE':
       return { d: l.lock + l.pace * (age + (phase === 'SUSPENSE' ? t.lock : 0)), speed: l.pace }
@@ -440,7 +446,7 @@ export class Journey {
       case 'QUESTION_INTRO':
         return boardTime(this.stage)
       case 'ANSWERING':
-        return this.round.duration / 1000
+        return this.round.duration / 1000 + t.grace
       case 'ANSWER_LOCKED':
         return panelTime(this.round.side)
       case 'SUSPENSE':
@@ -477,12 +483,12 @@ export class Journey {
   frame(time) {
     const { phase, stage, round } = this,
       age = Math.max(0, time - this.since) * 0.001
-    const duration = round?.duration / 1000 || t.answer
+    const duration = (round?.duration / 1000 || t.answer) + t.grace
     // No selected panel on timeout. Skip the unused part of the approach
     // with the same scenery alignment as an early selection.
     const advance = round?.locked && !round.side ? t.lock - t.timeout : 0
     const rideAge = phase === 'ANSWER_LOCKED' ? age + advance : age
-    const remaining = phase === 'ANSWERING' ? Math.max(0, (round.end - time) * 0.001) : 0
+    const remaining = phase === 'ANSWERING' ? Math.max(0, (round.countEnd - time) * 0.001) : 0
     return {
       cliff: phase === 'WRONG' || phase === 'PLUNGE',
       breakIce: !!(this.ice && phase === 'PLUNGE' && age >= t.riverContact && round?.ok),
@@ -499,6 +505,8 @@ export class Journey {
       time: time * 0.001,
       remaining,
       remain: remaining,
+      buzzerAge: phase === 'ANSWERING' && time >= round.countEnd ? (time - round.countEnd) * 0.001 : -1,
+      lockedRemain: phase === 'ANSWER_LOCKED' && round.side ? Math.max(0, (round.countEnd - round.at) * 0.001) : 0,
       side: round?.side || 0,
       practice: this.practice,
       score: this.score,

@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 
 URL = 'http://127.0.0.1:3022/treasure-rail/'
 SIZES = [(1920,1080), (1366,768), (1280,800), (844,390), (390,844), (667,375), (375,667),
-         (768,1024), (1024,768), (820,820), (480,270), (320,568)]
+         (768,1024), (1024,768), (820,820), (480,270), (320,568), (480,360), (420,315), (914,640)]
 
 # The real DOM, stylesheet, HUD, bank and image paths. Avoid GPU load
 # so that every possible prompt can be checked in every viewport.
@@ -138,16 +138,31 @@ async () => {
     if (!practice) check(early.width<late.width*.5 && early.left>late.left, 'perspective expansion')
     check(left.disabled && left.style.opacity==='1' && timer.hidden, 'settled before countdown')
     for (let i=0; i<5; i++) {
-      for (const fraction of [0,.135,.999]) {
+      for (const fraction of [0,.07,.25,.5,.75,.87,.95,.999]) {
         display({phase:'ANSWERING',age:(i+fraction)*1.5,remain:(5-i-fraction)*1.5})
         check(!timer.hidden && timer.textContent===String(5-i), 'timer '+i)
         check(timer.style.backgroundPositionY===(4-i)*25+'%', 'digit '+i)
         const digit = bounds('#timer')
-        check(bounds('#left').right <= digit.left && digit.right <= bounds('#right').left,
-              'countdown clear of both photos')
-        const stretch = digit.height / timer.offsetHeight
-        if (!fraction) check(s.reduced ? Math.abs(stretch-1)<.02 : stretch>1.1, 'tick pulse')
+        const scale = digit.height / timer.offsetHeight
+        const opacity = Number(timer.style.opacity)
+        if (s.reduced || (fraction>=.25 && fraction<=.75)) {
+          check(bounds('#left').right <= digit.left && digit.right <= bounds('#right').left,
+                'readable digit clear of both photos')
+          check(Math.abs(scale-1)<.055 && opacity===1,'settled digit')
+        } else if (!fraction) check(scale<.22 && opacity===0, 'enters from the distance')
+        else if (fraction===.07) check(scale>.5 && scale<.8 && opacity>.45 && opacity<.55,'soft approach')
+        else if (fraction===.87) check(scale>1.12 && opacity>.38 && opacity<.65,'forward drift')
+        else if (fraction===.95) check(scale>1.42 && opacity<.15,'expanding fade')
+        else if (fraction===.999) check(scale>1.75 && opacity<.001,'no flash at the boundary')
       }
+    }
+    const visible = () => [...document.querySelectorAll('#game > :not([hidden])')].map(e=>e.id)
+    const withoutDigit = visible().filter(id=>id!=='timer')
+    for (const elapsed of [0,.374,.375,.749,.75,1.049]) {
+      display({age:7.5+elapsed,remain:0})
+      check(timer.hidden && !controls.hidden && !left.disabled && !document.querySelector('#right').disabled,
+            'answering during the buzzer')
+      check(visible().join()===withoutDigit.join(), 'audio only, no extra marks')
     }
   }
   display({phase:'ANSWERING', practice:false, reduced:false, age:.4, remain:7.1, side:0})
@@ -186,6 +201,10 @@ async () => {
     for (const el of elements) {
       check(el.scrollWidth <= el.clientWidth+1 && el.scrollHeight <= el.clientHeight+1, [q.id,el.className])
     }
+    if(innerWidth>=461 && innerWidth/innerHeight>1.1) {
+      const lines=elements[0].querySelectorAll('span')
+      if (lines.length===2) check(lines[0].offsetTop===lines[1].offsetTop,q.id+' landscape question')
+    }
     check(imgs.every(img=>img.hidden===!q.images), q.id + ' images')
     check(buttons.every((el,i)=>el.getAttribute('aria-label')===q.options[i] &&
           el.querySelector('b').textContent===q.options[i]), q.id+' option text')
@@ -202,18 +221,33 @@ async () => {
   display({q:all.find(q=>q.id==='deck')})
   await Promise.all(imgs.map(img=>img.decode()))
   check(imgs.every(img=>!img.hidden && img.naturalWidth>0), 'pictures restored on next question')
-  for(const [side,age] of [[-1,0],[1,7.499]]) {
+  for(const [side,age] of [[-1,0],[1,7.499],[-1,.45]]) {
     display({phase:'ANSWERING', stage:3, age, remain:7.5-age, side:0})
     const chosen = document.querySelector(side===1?'#right':'#left')
     const other = document.querySelector(side===1?'#left':'#right')
     check([chosen,other].every(b=>b.getAttribute('aria-pressed')==='false' && !b.disabled), 'available')
-    display({phase:'ANSWER_LOCKED', age:0, remain:0, side})
+    const initial = chosen.getBoundingClientRect()
+    display({phase:'ANSWER_LOCKED', age:0, remain:0, side, lockedRemain:7.5-age})
     check(chosen.getAttribute('aria-pressed')==='true' && other.getAttribute('aria-pressed')==='false',
           'first input')
     check(timer.hidden && chosen.disabled && other.disabled, 'instant lock')
     check(document.querySelector('#reveal').hidden, 'result at lock')
+    if (age===.45) {
+      const exit = document.querySelector('#countExit')
+      check(!exit.hidden && exit.textContent==='5', 'exit keeps the chosen instant')
+      display({age:.09})
+      check(Number(exit.style.opacity)===.5 && bounds('#countExit').height>exit.offsetHeight*1.2, 'fade on choice')
+      display({age:.18})
+      check(exit.hidden,'exit removed')
+    }
     const controls = document.querySelector('#controls')
     const prompt = document.querySelector('#prompt')
+    for (const t of [0,.085,.17,.255,.34,3.8]) {
+      display({age:t})
+      const card=chosen.getBoundingClientRect()
+      check(Math.abs(card.top-initial.top)<1 && Math.abs(card.width-initial.width)<1,'level slide at '+t)
+      check(getComputedStyle(chosen,'::after').filter==='none','neutral frame before the verdict')
+    }
     for (const t of [.34, 3.8, 3.83]) {
       display({age:t})
       const selected = bounds(side===1?'#right':'#left')
@@ -229,7 +263,7 @@ async () => {
     check(document.querySelector('#reveal').hidden,'early reveal')
   }
   display({phase:'ANSWERING',age:7.499,remain:.001,side:0})
-  display({phase:'ANSWER_LOCKED',age:.52,remain:0})
+  display({phase:'ANSWER_LOCKED',age:.52,remain:0,lockedRemain:0})
   check(timer.hidden && document.querySelector('#reveal').innerText.includes('時間切れ'), 'timeout')
   check(['#left','#right'].every(id=>{
     const button=document.querySelector(id)

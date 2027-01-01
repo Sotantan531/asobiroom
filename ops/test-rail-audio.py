@@ -60,6 +60,12 @@ start = '''async () => {
       this.addEventListener('ended',()=>openingLoops.delete(offset))
     }
     if(window.eventsPlayed) eventsPlayed.push({when,offset,speed:this.playbackRate.value,loop:this.loop,duration:this.buffer?.duration})
+    if(this.buffer?.numberOfChannels===1 && this.buffer.sampleRate===24000 &&
+       [12480,7200].includes(this.buffer.length)) {
+      const shot={when,offset,duration,kind:this.buffer.length===12480?'chime':'buzz'}
+      countShots.push(shot)
+      shots.set(this,shot)
+    }
     if(Math.abs(this.buffer?.duration-6.8)<.05) {
       const shot={when,offset,duration,speed:this.playbackRate.value}
       drops.push(shot)
@@ -95,6 +101,7 @@ start = '''async () => {
     return stop.apply(this,arguments)
   }
   window.endingShots=[]
+  window.countShots=[]
   window.drops=[]
   window.jingles=[]
   window.wheelShots=[]
@@ -157,6 +164,24 @@ lifecycle = '''async () => {
   await wait('suspended')
   AsobiRoom.resume()
   await wait('running')
+  // A late unlock in the warning window joins the first pulse mid-wave.
+  // Neither a pause nor repeated UI redraws should schedule it twice.
+  const grace={phase:'ANSWERING',stage:0,age:7.55,remaining:0,buzzerAge:.05,
+               speed:22.5,d:game.legs[0].ask+7.55*22.5}
+  sound.update(grace)
+  if(countShots.length!==3 || countShots.some(c=>c.kind!=='buzz') ||
+     Math.abs(countShots[0].offset-.05)>.0001) throw Error('Late buzzer replayed the countdown')
+  AsobiRoom.pause()
+  await wait('suspended')
+  const atBuzz=engine.currentTime
+  await new Promise(resolve=>setTimeout(resolve,50))
+  if(engine.currentTime!==atBuzz) throw Error('Buzzer advanced during pause')
+  AsobiRoom.resume()
+  await wait('running')
+  sound.update(grace)
+  sound.update({phase:'HOME',stage:0,age:0,remaining:0,speed:0})
+  if(countShots.length!==3 || countShots.some(c=>!(c.end<=engine.currentTime+.013)))
+    throw Error('Warning duplicated or survived returning to the title')
   sound.dispose()
   await wait('closed')
   return {changes,clips}
@@ -173,6 +198,7 @@ prepare = '''async ({mode,duration}) => {
   window.drops=[]
   window.wheelBuffer=null
   window.endingShots=[]
+  window.countShots=[]
   window.jingles=[]
   window.wheelShots=[]
   window.openingLoops=mode==='opening'?new Map():null
@@ -223,7 +249,7 @@ mix = '''async ({mode,route}) => {
     // Exercise all five countdown tones in both full routes, but answer on
     // the very first frame in rapid mode. Like game.js, drive the sound from
     // the new phase, without an extra "switch" event on the input itself.
-    const wait=mode==='score'?[.35,7.44,2.7,1,3.6][journey.stage]:
+    const wait=mode==='score'?[.35,7.44,7.6,7.98,8.4][journey.stage]:
       mode==='clear'||losing?6.2:mode==='rapid'?0:.3
     if (journey.phase==='ANSWERING' && !['timeout','bridge-timeout','opening','skip'].includes(mode) && time*1000-journey.since>=wait*1000) {
       const answer=(losing?-1:1)*choice(journey.stage)
@@ -286,6 +312,25 @@ mix = '''async ({mode,route}) => {
   sound.dispose()
   // Inspect the actual scheduled source nodes including silent holds,
   // last-second answers, timeouts and immediate restarts on the stamp.
+  // The first frame can be late. Compare source time minus offset against
+  // the exact digit boundary and check that locking cancels future tones.
+  const prompts=timeline.filter(x=>x.phase==='ANSWERING')
+  if(countShots.length!==prompts.length*8) throw Error('Extra or missing countdown sound '+countShots.length)
+  for (const [i,request] of prompts.entries()) {
+    const lock=timeline.find(x=>x.phase==='ANSWER_LOCKED' && x.time>request.time)
+    for(const [n,at] of [0,1.5,3,4.5,6,7.5,7.875,8.25].entries()) {
+      const cue=countShots[8*i+n]
+      const expected=request.onset+at
+      if(cue.kind!==(n<5?'chime':'buzz') || Math.abs(cue.when-cue.offset-expected)>1/rate ||
+          Math.abs(cue.duration+cue.offset-(n<5 ? .52 : .3))>1/rate)
+        throw Error('Off-beat cue '+JSON.stringify({cue,expected,mode}))
+      if(lock && cue.when>=lock.time && cue.end!==lock.time)
+        throw Error('Cue not canceled at lock '+JSON.stringify({cue,lock,mode}))
+      if(lock && cue.when<lock.time && cue.when+cue.duration>lock.time+.013 &&
+          !(cue.end>=lock.time && cue.end<=lock.time+.013))
+        throw Error('Cue ringing past lock '+JSON.stringify({cue,lock,mode}))
+    }
+  }
   const entrances=[48,0,12,24,36]
   const requests=timeline.filter((p,i)=>p.phase==='INTRO' ||
     (p.phase==='RUNNING' && !['TRANSITION','INTRO'].includes(timeline[i-1]?.phase)) ||
@@ -654,7 +699,7 @@ with sync_playwright() as pw:
     for mode, seconds in [('win', 37), ('lose', 30), ('bridge-timeout', 35),
                           ('opening', 14), ('skip', 7), ('underwater', 23), ('drop', 23), ('lava', 21),
                           ('effects-only', 21), ('music-only', 21), ('late-loss', 21), ('mute-loss', 21),
-                          ('score', 140), ('clear', 161), ('loss', 165), ('ice-loss', 165), ('timeout', 37), ('rapid', 27),
+                          ('score', 158), ('clear', 161), ('loss', 165), ('ice-loss', 165), ('timeout', 37), ('rapid', 27),
                           ('sparse', 27), ('late', 27), ('mute', 27), ('zero', 27)]:
         page.evaluate(prepare, dict(mode=mode, duration=seconds))
         page.wait_for_function('clips.length===8')
@@ -716,7 +761,7 @@ with sync_playwright() as pw:
                 assert before < after * .35, result
         if mode == 'timeout':
             timeline = {t['phase']: t['onset'] for t in result['timeline']}
-            assert abs(timeline['ANSWER_LOCKED'] - timeline['ANSWERING'] - 7.5) < 1e-6
+            assert abs(timeline['ANSWER_LOCKED'] - timeline['ANSWERING'] - 8.55) < 1e-6
             assert result['ticks'] == 5 and result['turns'][0]['side'] == 0 and 'WRONG' in result['phases'], result
         if mode == 'rapid':
             assert result['ticks'] == 0 and result['repeats'] > 100, result

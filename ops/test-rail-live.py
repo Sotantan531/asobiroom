@@ -34,6 +34,21 @@ with sync_playwright() as p:
     # Use the same window as the previous DEV measurement. Only count submitted
     # frames. A rAF skipped by the GL fence is not a draw.
     pg.evaluate("""()=>{
+      // Watch what the player actually sees, independent of the game's
+      // manual clock. Once the last digit has gone, both inputs stay live.
+      const app=document.getElementById('app'), timer=document.getElementById('timer')
+      const left=document.getElementById('left'), right=document.getElementById('right')
+      window.counts=[]
+      const observer=new MutationObserver(()=>{
+        const phase=app.dataset.scene
+        if(phase!=='ANSWERING' && phase!=='ANSWER_LOCKED')return
+        const key=phase==='ANSWER_LOCKED' ? 'timeout' : timer.hidden ? 'buzz' : timer.textContent
+        if(counts.at(-1)?.key===key)return
+        counts.push({key,at:performance.now(),open:!left.disabled && !right.disabled})
+        if(key==='timeout')observer.disconnect()
+      })
+      observer.observe(timer,{childList:true,attributes:true,attributeFilter:['hidden']})
+      observer.observe(app,{attributes:true,attributeFilter:['data-scene']})
       window.sample = new Promise(resolve=>{
         function begin() {
           if(document.getElementById('app').dataset.scene!=='ANSWERING')return requestAnimationFrame(begin)
@@ -70,15 +85,19 @@ with sync_playwright() as p:
     print(json.dumps(sample),flush=True)
     pg.wait_for_selector('#retry:visible',timeout=60000)
     assert pg.locator('#result h2').inner_text()=='時間切れ'
+    counts=pg.evaluate('window.counts')
+    assert [row['key'] for row in counts]==['5','4','3','2','1','buzz','timeout'],counts
+    assert all(row['open'] for row in counts[:-1]) and not counts[-1]['open'],counts
+    print('Count transitions (ms)',{r['key']:round(r['at']-counts[0]['at']) for r in counts},flush=True)
     # On a busy software renderer a Playwright round trip can consume
-    # several seconds. Dispatch both inputs as soon as the real HUD enables
-    # the choices, and inspect the resulting DOM in the same browser task.
-    pg.evaluate("""()=>{
+    # several seconds. Try the first available frame on desktop, and the
+    # first frame of the buzzer on mobile. Attempt to switch immediately.
+    pg.evaluate("""duringBuzz=>{
         const app=document.getElementById('app')
         const left=document.getElementById('left'), right=document.getElementById('right')
         const timer=document.getElementById('timer')
         const observer=new MutationObserver(()=>{
-          if(app.dataset.scene!=='ANSWERING'||left.disabled||right.disabled)return
+          if(app.dataset.scene!=='ANSWERING'||left.disabled||right.disabled||timer.hidden!==duringBuzz)return
           observer.disconnect()
           window.keyResults=['ArrowLeft','ArrowRight'].map(code=>{
             window.dispatchEvent(new KeyboardEvent('keydown',{key:code,code,bubbles:true,cancelable:true}))
@@ -87,7 +106,8 @@ with sync_playwright() as p:
           })
         })
         observer.observe(app,{attributes:true,attributeFilter:['data-scene']})
-    }""")
+        observer.observe(timer,{attributes:true,attributeFilter:['hidden']})
+    }""",width==390)
     pg.locator('#retry').press('Enter')
     pg.wait_for_function('!!window.keyResults',timeout=30000)
     left,right=pg.evaluate('window.keyResults')

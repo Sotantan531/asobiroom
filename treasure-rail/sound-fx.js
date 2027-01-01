@@ -1,7 +1,34 @@
-import { titleCue, tuning } from './ride.mjs'
+import { buzzer, smooth, titleCue, tuning } from './ride.mjs'
 
 const rate = 24000
 const rand = () => Math.random() * 2 - 1
+
+// Short dry cues, with soft edges so even the low buzzer cuts cleanly
+// between pulses. Keep enough midrange for a small phone speaker.
+export function makeCountdown(ctx) {
+  const chime = ctx.createBuffer(1, Math.round(rate * 0.52), rate)
+  const buzz = ctx.createBuffer(1, Math.round(rate * buzzer.length), rate)
+  const { sin, exp, PI } = Math
+  const tau = 2 * PI
+  const bell = chime.getChannelData(0)
+  for (const [delay, pitch, decay] of [[0, 1318, 0.085], [0.145, 988, 0.115]]) {
+    for (let i = Math.round(delay * rate); i < bell.length; i++) {
+      const t = i / rate - delay
+      const p = tau * pitch * t
+      const env = smooth(t / 0.004) * exp(-t / decay) * smooth((chime.duration - i / rate) / 0.055)
+      bell[i] += 0.22 * env * (sin(p) + 0.14 * sin(2.004 * p) + 0.08 * sin(3.01 * p) * exp(-t * 28))
+    }
+  }
+  const horn = buzz.getChannelData(0)
+  for (let i = 0; i < horn.length; i++) {
+    const t = i / rate
+    const p = tau * 184 * t
+    const env = smooth(t / 0.006) * smooth((buzzer.length - t) / 0.027)
+    const reed = sin(p) + 0.46 * sin(3 * p) + 0.24 * sin(5 * p) + 0.14 * sin(7 * p)
+    horn[i] = 0.109 * env * (reed + 0.53 * sin(tau * 193 * t) + 0.25 * sin(2 * p))
+  }
+  return { chime, buzz }
+}
 
 // Four different materials. A low thump couples to the chassis, followed
 // by short, high, direction-dependent reflections from the fractured ice,
@@ -485,10 +512,6 @@ export function makeEffects(ctx, noise, effects) {
         voice(0.17, 0.34, 125, 52, 0.18)
         latch(0.18, 0)
         break
-      case 'timeout':
-        voice(0, 0.51, 795, 168, 0.135)
-        for (const p of [-1, 1]) voice(0, 0.55, 1290, 273, 0.25, 0, p, 1, 0.16)
-        break
       case 'splice':
         latch(0, side * 0.4)
         voice(0, 0.33, 182, 54, 0.17, side * 0.4, 0)
@@ -506,11 +529,6 @@ export function makeEffects(ctx, noise, effects) {
       case 'heart':
         voice(0, 0.32, 118, 46, 0.18, -0.05, 0, 0, 0.026)
         voice(0.14, 0.25, 109, 42, 0.13, 0.05, 0, 0, 0.031)
-        break
-      case 'tick':
-        voice(0, 0.105, 1516, 1371, 0.12)
-        voice(0, 0.24, 228, 85, 0.13)
-        voice(0.006, 0.059, 5840, 2931, 0.082, 0, 0, 1.4)
         break
       case 'start':
         latch(0, -0.22)
