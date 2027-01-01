@@ -1,8 +1,8 @@
 import { STEP, JUMP_NOW, LENGTH, clamp, isPet } from './rules.js'
 
 // The next guest can start reaching before the current guest has missed.
-// Show that direction as soon as its own wind-up starts. Simultaneous
-// hands share one jump prompt, and a student's retry stays in slot one.
+// Simultaneous hands share one warning. A second grab by the same guest
+// stays in slot one until both attempts are over.
 export function handCues(run) {
   let current
   for (let i = run.cursor; i < run.events.length; i++) {
@@ -19,8 +19,15 @@ export function dodgeDirection(hand) {
   return hand.pair ? 'ジャンプ' : hand.side > 0 ? '◀ 左へ' : '右へ ▶'
 }
 
+// A second-lap guest can start moving before the lap counter changes.
+// Decide per seat, including the queued one, so their answer never flashes.
+function guided(run, hand) {
+  return hand && !run.laps && hand.d < LENGTH
+}
+
 export function prompt(run, hand) {
-  if (hand.pair) return run.eta(hand) < JUMP_NOW ? '今だ！ ジャンプ' : '両側！ ジャンプ準備'
+  if (!guided(run, hand)) return ''
+  if (hand.pair) return run.eta(hand) < JUMP_NOW ? '今だ！ ジャンプ' : '準備！ 二重でジャンプ'
   const side = hand.side > 0 ? '右' : '左'
   if (hand.move === 'alien') return side + 'に宇宙人！ ' + dodgeDirection(hand)
   const action = hand.missed
@@ -31,6 +38,28 @@ export function prompt(run, hand) {
         ? side + 'の犬が2回！'
         : side + 'から' + (hand.retry ? '2回！' : '手！')
   return action + ' ' + dodgeDirection(hand)
+}
+
+function source(hand) {
+  return !hand ? '' : hand.pair ? '両側' : hand.side > 0 ? '右' : '左'
+}
+
+// The rim shows danger, never the safe side. Staggered attacks use a
+// separate wind-up by the rail. Only a pair lights both sides of the rim.
+export function signals(run) {
+  const { current, next } = run.caught ? {} : handCues(run)
+  // Keep holding for consecutive grabs from the same rail. Sparks
+  // matter when the side changes or another jump must be timed.
+  const preview = next && (next.pair || current.pair || next.side !== current.side)
+  return {
+    current,
+    next,
+    red: source(current),
+    closing: !!current && run.eta(current) < JUMP_NOW,
+    glint: preview ? source(next) : '',
+    banner: prompt(run, current),
+    following: guided(run, next) ? dodgeDirection(next) : '',
+  }
 }
 
 export function soundCue(name, e) {

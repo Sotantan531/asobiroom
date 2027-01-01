@@ -72,14 +72,16 @@ window.qa={
     view.draw(run,run.ticks/120,.18)
     return [run.avoids,run.points,document.querySelector('#bonus').textContent]
   },
-  preview(){
-    const limit=run.laps+5
+  preview(lap=0){
+    run=new Run(0,onEvent,13)
+    const limit=lap+1
     while(!run.caught&&run.laps<limit){
-      const {current,next}=handCues(run)
-      if(next&&current.side!==next.side&&!current.pair&&!next.pair&&run.eta(current)<.29){
+      const {current,next,banner,following,red,glint}=signals(run)
+      if(run.laps===lap&&next&&current.side!==next.side&&!current.pair&&!next.pair&&run.eta(current)<.29){
         time=run.ticks/120
         hud()
-        return [dodgeDirection(current),dodgeDirection(next),run.laps+1,run.eta(current),run.eta(next)]
+        view.draw(run,time,.48)
+        return [banner,following,run.laps+1,run.eta(current),run.eta(next),red,glint]
       }
       this.drive()
     }
@@ -402,6 +404,14 @@ with sync_playwright() as p:
     size(390, 844)
     # In draw 14 the visitor precedes the cat. Catch the child on lap 2
     # while that family is still in the restaurant.
+    def unguided():
+        assert not page.locator("#alert").is_visible()
+        assert not page.locator("#hand-next").is_visible()
+        assert page.locator("#hand-now").text_content() == ""
+        assert page.locator("#hand-next b").text_content() == ""
+        assert not page.locator("#game.leap, #controls .escape, #alert.urgent, #alert.prepare").count()
+        return page.locator("#stage").get_attribute("aria-label")
+
     for kind in [9, 7, 1, 8, 0, 5, 3, 2, 6, 4]:
         who, lap, tick, side, eta, pair, avoids, points = page.evaluate(
             "p=>qa.approach(p)", kind
@@ -409,11 +419,14 @@ with sync_playwright() as p:
         warning = page.inner_text("#alert")
         print(who, lap + 1, tick, round(eta, 4), warning, flush=True)
         assert 0.21 < eta < 0.234
-        assert ("ジャンプ" if pair else "左へ" if side > 0 else "右へ") in warning
-        if kind in (7, 8):
-            assert ("猫" if kind == 7 else "犬が2回") in warning
-        if kind == 9:
-            assert "宇宙人" in warning
+        if lap:
+            assert ("両側" if pair else "右" if side > 0 else "左") + "に赤い波、接近" in unguided()
+        else:
+            assert ("ジャンプ" if pair else "左へ" if side > 0 else "右へ") in warning
+            if kind in (7, 8):
+                assert ("猫" if kind == 7 else "犬が2回") in warning
+            if kind == 9:
+                assert "宇宙人" in warning
         page.screenshot(path=out / f"reach-{kind}.png")
         after, pts, bonus = page.evaluate("qa.dodge()")
         assert after - avoids == (2 if pair else 1)
@@ -421,9 +434,9 @@ with sync_playwright() as p:
         if pair:
             assert "ダブル" in bonus
             page.screenshot(path=out / "double.png")
-    now, following, lap, eta, future = page.evaluate("qa.preview()")
+    now, following, lap, eta, future, red, glint = page.evaluate("qa.preview()")
     print("cue order", lap, now, following, round(eta, 3), round(future, 3))
-    assert now in page.inner_text("#hand-now") and now != following
+    assert now and now in page.inner_text("#hand-now") and following and red != glint
     assert following == page.inner_text("#hand-next b")
     assert future > eta > 0
     for width, height in [(320, 568), (390, 844), (568, 320), (844, 390), (1280, 720)]:
@@ -437,6 +450,16 @@ with sync_playwright() as p:
     page.evaluate("qa.dodge()")
     assert following in page.inner_text("#hand-now")
     page.screenshot(path=out / "preview-after.png")
+    now, following, lap, eta, future, red, glint = page.evaluate("qa.preview(1)")
+    assert lap == 2 and not now and not following and red != glint
+    assert red + "に赤い波" in unguided() and "奥の" + glint + "に予兆" in unguided()
+    for width, height in [(320, 568), (390, 844), (844, 390), (1280, 720)]:
+        size(width, height)
+        render("wave-" + str(width))
+    size(390, 844)
+    page.evaluate("qa.dodge()")
+    assert glint + "に赤い波" in unguided()
+    render("wave-after")
     for move, lap, seconds, label in [
         ("alien", 0, 1.02, "宇宙人"),
         ("feint", 1, 0.91, "フェイント客"),
@@ -454,9 +477,10 @@ with sync_playwright() as p:
         assert label == who and seconds - 0.01 < eta <= seconds
         assert page.locator("#reaction").is_visible() and dialogue
         print("gesture", move, lap + 1, round(eta, 3), dialogue, flush=True)
+        if lap:
+            assert "赤い波" in unguided()
         if move == "pair":
-            assert "全員" in dialogue and "今だ" in page.inner_text("#hand-now")
-            assert page.locator("#game.leap").count()
+            assert "全員" in dialogue and "両側に赤い波、接近" in unguided()
         if move == "family":
             assert "取って" in dialogue
         page.screenshot(path=out / f"gesture-{move}-{lap + 1}.png")

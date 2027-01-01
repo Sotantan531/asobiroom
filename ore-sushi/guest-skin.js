@@ -115,17 +115,20 @@ export const shoulderX = 169,
   pivotY = -62
 export const fingers = [
   // MCP position, proximal, middle and distal lengths, pad radius.
-  [28, -1, 80, 37, 23, 18, 9.6],
-  [8, 1, 83, 40, 25, 19, 9.7],
-  [-12, 0, 79, 38, 23, 18, 9.3],
-  [-31, -3, 72, 31, 18, 16, 8.3],
-  [20, -7, 34, 41, 34, 30, 12.7], // thumb CMC, MCP, IP
+  [38, -1.4, 79.4, 24, 15, 16, 13.8],
+  [10, 1.2, 82, 25, 16, 15.5, 14],
+  [-18, 0, 79, 24, 15, 16, 13.5],
+  [-44, -2, 73, 20, 13, 14, 12.6],
+  [32, 1.3, 48.7, 42, 31, 25, 16.5], // thumb CMC, MCP, IP
 ]
 // The thumb stands out from the palm even at rest. Bind it in opposition
 // so normals across the web are evaluated on an unfolded surface.
 export function thumbRest(side) {
   return new T.Quaternion().setFromEuler(new T.Euler(0.2, -side * 0.76, side * 0.68, 'YXZ'))
 }
+// make-skin.py packs a 32 px plain strip beside 320 px of woven cotton.
+const plain = 16 / 352
+const clothU = (u) => (32 + 320 * u) / 352
 const wrist = upper + fore
 const bell = (x) => Math.exp(-x * x)
 // Stitch successive contours by index. The webs between fingers, saddle of
@@ -137,164 +140,78 @@ function join(m, from, to, gap) {
     m.indices.push(from[j], to[j], from[k], from[k], to[j], to[k])
   }
 }
+// The five digits have the same soft finish as the faces. Round each pad
+// with a single dome, blending its colour gradually along the whole finger.
 function digit(m, side, joint, i, skin, detail, base, angle) {
   const [x, y, z, l, b, c, r] = fingers[i],
-    end = l + b + c,
     d = l + b,
-    thumb = i === 4
-  const rows = detail
-    ? [
-        [10, 1.04, 0.96],
-        [0.45 * l, 1.03, 1],
-        [0.72 * l, 1, 0.99],
-        [l - 5, 1, 0.99],
-        [l - 2, 1.02, 0.88],
-        [l, 1.04, 0.98],
-        [l + 1.4, 1.03, 0.79],
-        [l + 2.6, 1.01, 0.92],
-        [l + 5, 0.97, 1],
-        [l + 0.51 * b, 0.91, 0.98],
-        [d - 4, 0.89, 0.97],
-        [d - 1, 0.89, 0.82],
-        [d, 0.91, 0.94],
-        [d + 1.3, 0.9, 0.86],
-        [d + 2.6, 0.88, 0.94],
-        [d + 0.43 * c, 0.86, 1],
-        [d + 0.62 * c, 0.82, 0.98],
-        [d + 0.76 * c, 0.75, 0.94],
-        [d + 0.88 * c, 0.63, 0.92],
-        [end - 1, 0.43, 0.85],
-        [end, 0.14, 0.77],
-      ]
-    : [
-        [13, 1.05, 0.96],
-        [0.7 * l, 1, 1],
-        [l, 1, 0.88],
-        [l + 0.46 * b, 0.9, 1],
-        [d, 0.89, 0.88],
-        [d + 0.55 * c, 0.8, 1],
-        [end - 2, 0.62, 0.93],
-        [end, 0.11, 0.83],
-      ]
-  if (thumb) rows.splice(0, detail ? 2 : 1, [23, 1.29, 0.99])
-  if (m.distant) {
-    rows.splice(3, 1)
-    rows.splice(1, 1)
-  }
-  const baseX = side * (shoulderX - x),
+    end = d + c,
+    thumb = i === 4,
+    baseX = side * (shoulderX - x),
     baseY = shoulderY + y,
-    baseZ = wrist + z
+    baseZ = wrist + z,
+    n = base.length
   let prev = base
-  for (const [t, w, h] of rows) {
-    const ring = [],
-      n = base.length
-    const j = t < l * 0.55 ? 0 : t < l + b * 0.53 ? 1 : 2
-    const weight = smooth(-9, 10, t - [0, l, d][j])
-    const crease =
-      t < l ? 0.54 + (0.159 * t) / l : t < d ? 0.699 + (0.141 * (t - l)) / b : 0.84 + (0.135 * (t - d)) / c
-    for (let k = 0; k < n; k++) {
-      const a = angle + (2 * PI * k) / n,
-        top = cos(a),
-        r1 = r * w
-      const pulp = 1 + 0.18 * bell((t - d - 0.48 * c) / (c * 0.46)) * Math.max(-top, 0)
-      const flat = top > 0 ? smooth(d, d + c * 0.36, t) * top ** 3 * 0.12 : 0
-      const hue = 1 - 0.61 * (1 - h) * Math.min(1, 0.35 + abs(top))
-      const knuckle = bell((t - l) / 5) + bell((t - d) / 4)
-      ring.push(m.p.length / 3)
-      const pad = thumb ? 1 - smooth(22, 36, t) : 0
+  function ring(t, radius) {
+    const j = t < l * 0.5 ? 0 : t < l + b * 0.5 ? 1 : 2
+    const weight = smooth(-10, 10, t - [0, l, d][j])
+    const flush = smooth(l * 0.55, end, t) * (skin === cast[visitorStyle][2] ? 0 : 0.18)
+    const row = []
+    const count = radius ? n : 1
+    for (let k = 0; k < count; k++) {
+      const a = angle + (2 * PI * k) / n
+      row.push(m.p.length / 3)
       m.vertex(
-        baseX + sin(a) * r1,
-        baseY + r1 * (top * pulp - flat) + 6 * pad,
-        baseZ + t + 1.8 * pad,
+        baseX + sin(a) * radius,
+        baseY + cos(a) * radius,
+        baseZ + t,
         skin,
-        hue * (0.648 + 0.166 * top) * (1 - 0.054 * knuckle),
-        0.015 + (0.42 * k) / n,
-        crease,
+        0.77 + 0.08 * cos(a) * (radius / r),
+        plain,
+        0.5,
         j ? joint + j - 1 : joint - 1 - i * 3,
         joint + j,
         weight,
       )
-      const flush = 0.092 * knuckle + 0.15 * smooth(l, end, t)
       m.colors[m.colors.length - 3] *= 1 + flush
-      m.colors[m.colors.length - 2] *= 1 - 0.42 * flush
-      m.colors[m.colors.length - 1] *= 1 - 0.25 * flush
+      m.colors[m.colors.length - 2] *= 1 - 0.4 * flush
+      m.colors[m.colors.length - 1] *= 1 - 0.28 * flush
     }
-    join(m, prev, ring)
-    prev = ring
+    if (radius) join(m, prev, row)
+    else {
+      for (let k = 0; k < n; k++) m.indices.push(row[0], prev[(k + 1) % n], prev[k])
+    }
+    prev = row
   }
-  for (let j = 1; j < prev.length - 1; j++) m.indices.push(prev[0], prev[j + 1], prev[j])
-  if (!detail) return
-  // Bellied nail plate with a recessed cuticle and a short white free edge.
-  const nail = [
-    [0.157, 0.38, 0.88],
-    [0.18, 0.65, 0.94],
-    [0.26, 0.91, 0.99],
-    [0.41, 0.99, 1],
-    [0.62, 1, 1],
-    [0.746, 0.98, 1],
-    [0.785, 0.94, 1],
-    [0.835, 0.8, 0.94],
-    [0.869, 0.49, 0.92],
-  ]
-  m.grid(
-    nail.length,
-    11,
-    false,
-    (k, a, u) => {
-      const [position, w, h] = nail[k],
-        s = (2 * u - 1) * w,
-        t = position + 0.038 * s * s * (1 - 3 * position)
-      const dx = (thumb ? 0.58 : 0.56) * s
-      const target = d + t * c
-      const step = rows.findIndex((row) => row[0] >= target)
-      const [a0, w0] = rows[step - 1],
-        [a1, w1] = rows[step]
-      const radius = T.MathUtils.lerp(w0, w1, (target - a0) / (a1 - a0))
-      const dy =
-        Math.sqrt(radius * radius - dx * dx) *
-          (1 - 0.12 * smooth(0.0, 0.36, t) * (1 - (dx * dx) / (radius * radius))) +
-        0.053
-      const color =
-        skin === cast[visitorStyle][2]
-          ? k >= 6
-            ? 0xd9fff3
-            : 0x88f6de
-          : k >= 6
-            ? 0xe8c8b4
-            : k < 2
-              ? 0xd4927e
-              : [0xce8b79, 0xc98476, 0xcb897b, 0xce8778, 0xcf8d7a][i]
-      m.vertex(
-        baseX + r * dx,
-        baseY + r * dy,
-        baseZ + d + t * c,
-        color,
-        h * (1 - 0.12 * s * s),
-        0.464 + 0.03 * u,
-        t * 0.2,
-        joint + 2,
-      )
-    },
-    true,
-  )
+  ring(thumb ? 26 : 10, r * (thumb ? 1.14 : 1))
+  if (detail) ring(l - 8, r)
+  ring(l, r)
+  if (!m.distant) ring(l + b * 0.5, r)
+  if (detail) ring(d, r)
+  const arcs = detail ? 5 : m.distant ? 2 : 3
+  for (let k = 0; k < arcs; k++) {
+    const a = (PI * k) / (2 * arcs)
+    ring(end - r + r * sin(a), r * cos(a))
+  }
+  ring(end, 0)
 }
 
 function hand(m, side, palm, skin, detail, base) {
   const rows = [
-    [-22, 26, 20, 0, 0, 0.94],
-    [-15, 27, 20, 0, 0, 0.97],
-    [-7, 28, 20, 0, 0, 0.98],
-    [1, 29, 20, 0, 0, 0.97],
-    [10, 32, 21, 1, -1, 0.98],
-    [21, 36, 22, 2, -1, 1],
-    [32, 39, 22, 2, -1, 0.99],
-    [42, 41, 20, 1, 0, 0.98],
-    [52, 42, 18, 1, 1, 0.96],
-    [60, 42, 16, 0, 1, 0.94],
-    [66, 42, 15, 0, 1, 0.96],
-    [71, 41, 14, 0, 0, 0.99],
-    [76, 40, 12, 0, 0, 1],
-    [81, 39, 10, 0, 0, 0.98],
+    [-22, 26, 23],
+    [-15, 27, 23],
+    [-7, 29, 24],
+    [1, 34, 26],
+    [10, 43, 30],
+    [21, 51, 33],
+    [32, 57, 35],
+    [42, 60, 36],
+    [52, 61, 35],
+    [60, 61, 33],
+    [66, 60, 31],
+    [71, 59, 30],
+    [76, 58, 27],
+    [81, 57, 23],
   ]
   const half = detail ? 6 : m.distant ? 2 : 3,
     n = 8 * half,
@@ -308,10 +225,16 @@ function hand(m, side, palm, skin, detail, base) {
   const rings = []
   let prev = base
   for (let i = 0; i < rows.length; i++) {
-    const [z, w, h, c, y, shade] = rows[i],
-      transition = smooth(40, 81, z)
+    const [z, w, h] = rows[i],
+      transition = smooth(54, 81, z)
     const ring = []
     for (let j = 0; j < n; j++) {
+      // Only the border of this opening joins the thumb. Keep its column
+      // numbers intact while omitting the interior vertices.
+      if (i > 5 && i < 9 && gap.has(j) && gap.has(index(j - 1))) {
+        ring.push(null)
+        continue
+      }
       const a = (j / n - 0.25) * 2 * PI,
         dx = sin(a),
         dy = cos(a)
@@ -321,40 +244,29 @@ function hand(m, side, palm, skin, detail, base) {
       const finger = left ? ray : 3 - ray
       const [cx, cy, cz, , , , r] = fingers[finger]
       const theta = (b / half - ray) * PI
-      const x0 = w * Math.sign(dx) * abs(dx) ** 0.83 - side * c
-      const x1 = -side * cx - 10 * cos(theta)
+      const x0 = w * Math.sign(dx) * abs(dx) ** 0.83
+      const x1 = -side * cx - 14 * cos(theta)
       const x = T.MathUtils.lerp(x0, x1, transition)
-      let rise = 0
-      if (detail)
-        for (let k = 0; k < 4; k++) {
-          const axis = -side * fingers[k][0] * (0.68 + z * 0.004)
-          rise += bell((x - axis) / (2 + z * 0.04)) * (2.15 + 2.7 * bell((z - 67) / 10))
-        }
-      const muscle =
-        dy < 0
-          ? dy * (6 * bell((x + side * 22) / 13) + 4 * bell((x - side * 26) / 12)) * bell((z - 37) / 21)
-          : 0
-      const adductor = bell((x + side * 33) / 12) * bell((z - 54) / 20)
-      const offset = y + dy * h + Math.max(0, dy) * rise + muscle - 3.4 * adductor
-      const y1 = cy + dorsal * r * 1.13 * sin(theta)
+      const y1 = cy + dorsal * r * 1.12 * sin(theta)
       const web = b > 0 && b < 4 * half && b % half === 0
       if (i === rows.length - 1 && web && j > 4 * half) {
         ring.push(ring[b])
         continue
       }
       ring.push(m.p.length / 3)
-      const z1 = cz + 1 - (web ? 3 : 0)
+      const z1 = cz - (web ? 3 : 0)
+      const baseJoint = z > 60
       m.vertex(
         side * shoulderX + x,
-        shoulderY + T.MathUtils.lerp(offset, y1, transition),
+        shoulderY + T.MathUtils.lerp(dy * h, y1, transition),
         wrist + z + (z1 - 81) * transition,
         skin,
-        shade * (0.86 + 0.14 * dy) * (1 - 0.2 * Number(web) * transition),
-        0.015 + (0.42 * j) / n,
-        (z + 29) / 224,
-        palm - 1,
-        palm,
-        smooth(-28, 18, z),
+        (0.8 + 0.07 * dy) * (1 - 0.19 * Number(web) * transition),
+        plain,
+        0.5,
+        baseJoint ? palm : palm - 1,
+        baseJoint ? palm + 1 + 3 * finger : palm,
+        baseJoint ? 0.44 * smooth(60, 81, z) * sin(theta) : smooth(-28, 18, z),
       )
     }
     join(m, prev, ring, i > 5 && i <= 9 ? gap : null)
@@ -367,8 +279,7 @@ function hand(m, side, palm, skin, detail, base) {
     const finger = left ? j : 3 - j
     digit(m, side, palm + 1 + 3 * finger, finger, skin, detail, ring, -PI / 2)
   }
-  // Perimeter of the opening for the opponens muscle, winding round the
-  // thenar eminence. The two hands use mirrored saddle orientations.
+  // Walk the thumb opening with mirrored winding on the left hand.
   const saddle = []
   for (let j = from; j < to; j++) saddle.push(rings[5][column(j)])
   for (let i = 5; i < 9; i++) saddle.push(rings[i][column(to)])
@@ -384,14 +295,14 @@ function hand(m, side, palm, skin, detail, base) {
   for (let j = start; j < m.p.length; j += 3) {
     v.fromArray(m.p, j).sub(origin).applyQuaternion(q).add(origin).toArray(m.p, j)
   }
-  // Relax the crease between the abductor and the index web in bind pose.
+  // Round the thumb web into the palm before posing.
   const seam = saddle.concat(saddle.map((_, j) => start / 3 + j))
   const edges = new Map(seam.map((j) => [j, []]))
   for (let k = m.indices.length - 3; k >= 0; k -= 3) {
     if (m.indices[k] < base[0]) break
     for (let j = 0; j < 3; j++) edges.get(m.indices[k + j])?.push(m.indices[k + ((j + 1) % 3)])
   }
-  for (let pass = 0; pass < 2; pass++) {
+  for (let pass = 0; pass < 4; pass++) {
     const positions = seam.map((j) => {
       const avg = new T.Vector3()
       const neighbors = edges.get(j)
@@ -492,8 +403,7 @@ function sleeve(m, side, joint, style, detail) {
           : sin(a * 7 + z * 0.026) * 2 +
             sin(a * 3 - z * 0.014) * 3.2 +
             nearElbow * 4.1 * sin(5 * a + 0.16 * z)
-        const bulge = exposed ? 0.5 * Math.cos(a * 3 + 0.013 * z) : 0
-        const size = r * (1 + (girth - 1) * 0.7) * (exposed ? 1.08 : 1) + fold + bulge
+        const size = r * (1 + (girth - 1) * 0.7) * (exposed ? 1.08 : 1) + fold
         const dye = exposed
           ? skin
           : (suit && z > 471) ||
@@ -509,8 +419,8 @@ function sleeve(m, side, joint, style, detail) {
           z + (exposed ? 0 : dy * nearElbow * 11),
           dye,
           (0.83 + 0.13 * dy) * h * (1 - 0.23 * bell((z - 7) / 80)),
-          (exposed ? 0.01 : 0.52) + 0.46 * u,
-          exposed ? (z - 98) / 818 : z / 129,
+          exposed ? plain : clothU(0.04 + 0.92 * u),
+          exposed ? 0.5 : z / 129,
           cap ? 1 : joint,
           cap ? joint : joint + 1,
           cap ? 0.62 + 0.38 * smooth(-50, 78, z) : smooth(upper - 54, upper + 54, z),
@@ -619,7 +529,7 @@ function clothes(m, style, detail) {
       z + cz * (h * girth + fold) + 17 * curve - waist * Math.max(cz, 0),
       dye,
       shade * shadow,
-      0.51 + 0.48 * u,
+      clothU(0.02 + 0.96 * u),
       y / 158,
       deltoid ? 1 : 0,
       deltoid ? (cx < 0 ? 2 : 20) : 1,
@@ -665,7 +575,7 @@ function clothes(m, style, detail) {
         cos(a) * h * girth + z,
         rows === neck ? skin : trim,
         shade * shadeBack,
-        (rows === neck ? 0.01 : 0.51) + 0.48 * u,
+        rows === neck ? plain : clothU(0.02 + 0.96 * u),
         y / 90,
         1,
       )
@@ -729,7 +639,7 @@ function clothes(m, style, detail) {
             (z + 4 + 7 * sin(u * PI) - u * 9) * girth,
             lapel,
             0.77 + 0.23 * sin(u * PI),
-            0.51 + 0.48 * u,
+            clothU(0.02 + 0.96 * u),
             y / 132,
             1,
           )
@@ -748,7 +658,7 @@ function clothes(m, style, detail) {
             (z + 1 - u * 3) * girth,
             trim,
             0.78 + 0.17 * cos(4 * u),
-            0.51 + 0.48 * u,
+            clothU(0.02 + 0.96 * u),
             y / 130,
             1,
           )
@@ -778,7 +688,7 @@ function clothes(m, style, detail) {
               (z0 + (z1 - z0) * u + 3 * sin(PI * u)) * girth,
               trim,
               0.68 + 0.25 * sin(0.4 + PI * u * 0.89),
-              0.51 + 0.45 * u,
+              clothU(0.02 + 0.9 * u),
               k * 0.05,
               1,
             )
@@ -822,7 +732,7 @@ function clothes(m, style, detail) {
           z + sin(PI * u),
           trim,
           0.77 + 0.12 * sin(PI * u),
-          0.55 + 0.09 * u,
+          clothU(0.1 + 0.18 * u),
           y / 115,
           1,
         )
@@ -897,26 +807,17 @@ export function bodyModel(style, detail, distant = false) {
 let fabric
 export function bodyMaterial() {
   if (fabric) return fabric
-  // Pre-baked in make-skin.py. The UV bands distinguish the skin,
-  // nails and fabric while keeping a single draw call per body.
+  // The smooth skin and woven fabric share an atlas and one draw call.
   const map = new T.TextureLoader().load(new URL('./fabric.webp', import.meta.url).href)
   map.flipY = false
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  // Keep isotropic mip filtering on the folded UVs near the joint seams.
+  map.wrapT = T.RepeatWrapping
   fabric = new T.MeshStandardMaterial({
     vertexColors: true,
     map,
     bumpMap: map,
     bumpScale: 0.73,
-    roughness: 0.54,
-    envMapIntensity: 0.76,
+    roughness: 0.72,
+    envMapIntensity: 0.62,
   })
-  fabric.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <roughnessmap_fragment>',
-      `#include <roughnessmap_fragment>
-       roughnessFactor = vMapUv.x < 0.451 ? 0.396 : (vMapUv.x < 0.5 ? 0.24 : 0.76);`,
-    )
-  }
   return fabric
 }

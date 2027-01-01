@@ -3,6 +3,7 @@
 import * as T from '../../billiards/vendor/three.module.min.js'
 import { createPerson, secondServing } from '../../ore-sushi/people.js'
 import { faceModel } from '../../ore-sushi/guest-faces.js'
+import { bodyModel } from '../../ore-sushi/guest-skin.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 const kinds = [
@@ -78,6 +79,48 @@ test('eight diners and the visitor close their mouths after the bite and return 
     assert.equal(head.morphTargetInfluences[2], 0)
   }
 })
+test('five articulated pads share a continuous skin with the palm at every level of detail', () => {
+  for (let style = 0; style < kinds.length; style++) {
+    for (const [close, far] of [
+      [true, false],
+      [false, false],
+      [false, true],
+    ]) {
+      const g = bodyModel(style, close, far)
+      const { skinIndex, skinWeight, normal, position } = g.attributes
+      const indices = g.index.array
+      for (const wrist of [4, 22]) {
+        // Hand vertices are bound to adjacent joints, from the wrist outwards.
+        const joints = new Set()
+        const edges = new Map()
+        for (let i = 0; i < indices.length; i++) {
+          const a = indices[i]
+          const joint = skinIndex.getY(a)
+          if (joint < wrist || joint > wrist + 15) continue
+          const parent = skinIndex.getX(a)
+          if (parent >= wrist && skinWeight.getX(a) > 0) joints.add(parent)
+          if (skinWeight.getY(a) > 0) joints.add(joint)
+          // For each vertex of a closed surface, a neighbour must occur
+          // exactly once in each direction. Check across the cuff too.
+          const tri = i - (i % 3)
+          for (const offset of [1, 2]) {
+            const b = indices[tri + ((i + offset) % 3)]
+            const key = a * position.count + b
+            const mask = edges.get(key) ?? 0
+            assert.equal(mask & offset, 0)
+            edges.set(key, mask | offset)
+          }
+        }
+        assert.equal(joints.size, 16)
+        for (const mask of edges.values()) assert.equal(mask, 3)
+        for (let i = 0; i < position.count; i++) {
+          const joint = skinIndex.getY(i)
+          if (joint >= wrist && joint <= wrist + 15) assert(v.fromBufferAttribute(normal, i).length() > 0.99)
+        }
+      }
+    }
+  }
+})
 test('the thumb and index pads meet the rim and clear the belt', () => {
   let cases = 0,
     index = 0,
@@ -119,7 +162,12 @@ test('the thumb and index pads meet the rim and clear the belt', () => {
         const bone = i >= 7 && i < 20 && i % 3 === 1 ? i : h < 20 && h >= 7 && h % 3 === 1 ? h : 0
         if (!bone) continue
         mesh.localToWorld(mesh.getVertexPosition(j, v))
-        const d = Math.hypot(Math.hypot(v.x - x + 0.085, v.z - z) - 0.085, v.y - y)
+        const radial = Math.hypot(v.x - x + 0.085, v.z - z) - 0.085
+        const d = Math.hypot(radial, v.y - y)
+        // A fat fingertip can touch the rim while also passing through it.
+        // The thumb rests on top and the other pads wrap around the outside.
+        if (bone === 19) assert(v.y >= y - 0.001)
+        else if (v.y <= y) assert(radial >= -0.001)
         if (bone === 7) a = Math.min(a, d)
         if (bone === 19) b = Math.min(b, d)
         if (y === 0.017) clearance = Math.min(clearance, v.y)

@@ -82,10 +82,10 @@ function tailor(style) {
 // sagittal plane. Ring and little fingers follow the index with a slight delay.
 const folds = [
   [1.0, 1.39, 1.73],
-  [0.86, 1.32, 1.63],
+  [0.94, 1.37, 1.69],
   [0.97, 1.29, 1.66],
   [1.12, 1.46, 1.73],
-  [0.49, 0.65, 0.91],
+  [0.31, 0.45, 0.87],
 ]
 const gripSticks = [
   [1.27, 1.89, 2.57],
@@ -94,7 +94,7 @@ const gripSticks = [
   [1.34, 2.26, 2.83],
   [0.57, 1.45, 2.38],
 ]
-const thumbYaw = [0.56, 0.31, -0.18]
+const thumbYaw = [0.78, 0.49, 0.04]
 const wristScale = 1.15
 const eatingGrip = new T.Quaternion().setFromEuler(new T.Euler(0.35, 0.41, -0.085, 'YXZ'))
 const shaft = vec(-0.92, 0.18, -0.32).normalize().applyQuaternion(eatingGrip)
@@ -113,7 +113,7 @@ const attitudes = [
 ]
 
 function guardAngle(x, y) {
-  return 0.64 * smooth(0.17, 0.235, x) * (1 - smooth(0.24, 0.41, x)) * (1 - smooth(0.02, 0.12, y))
+  return 1.08 * smooth(0.17, 0.235, x) * (1 - smooth(0.24, 0.41, x)) * (1 - smooth(0.02, 0.12, y))
 }
 
 function armController(bones, side) {
@@ -229,14 +229,14 @@ function armController(bones, side) {
     if (pointing) {
       p.lerp(goal.set(-0.071, 0.186 + 0.011 * cos(8 * time), 0.435), pointing)
       // Lift off the lap before extending the index over the tabletop.
-      p.y += 0.25 * pointing * (1 - pointing)
+      p.y += 0.39 * pointing * (1 - pointing)
     }
     if (rally)
       p.lerp(goal.set(side * (0.226 + 0.027 * sin(10 * time)), 0.44 + 0.022 * cos(12 * time), 0.206), rally)
     goal.copy(rim)
-    goal.x += side * (0.045 + 0.018 * open) * wristScale
-    goal.y += (0.0825 + 0.012 * open) * wristScale
-    goal.z -= (0.103 - 0.022 * open) * wristScale
+    goal.x += side * (0.054 + 0.012 * open) * wristScale
+    goal.y += (0.061 + 0.024 * open) * wristScale
+    goal.z -= (0.1035 - 0.022 * open) * wristScale
     // At the raised steel guard, approach around the circumference instead
     // of sinking the fingertips into the guard under the rim.
     const angle = -side * edge * reach
@@ -278,7 +278,7 @@ function armController(bones, side) {
         if (pointing) x = lerp(x, thumb ? 0.62 : i === 0 ? 0.34 + 0.025 * j : 1.04 + 0.62 * j, pointing)
         if (rally) x = lerp(x, -1.34 + (thumb ? 0.32 : 0.074 * j), rally)
         const spread = thumb
-          ? lerp(thumbYaw[j] + opening * 0.46, [0.66, 0.42, 0.16][j], hold)
+          ? lerp(thumbYaw[j] + opening * 0.24, [0.66, 0.42, 0.16][j], hold)
           : (1.35 - i) * (0.045 + 0.2 * opening) - 0.34 * opening
         const y = yaw - side * (spread + (thumb ? 0 : 0.11 * (1.35 - i) * rally))
         const z = thumb ? side * (0.69 + j * 0.23) : roll + 0.05 * side * (i - 1)

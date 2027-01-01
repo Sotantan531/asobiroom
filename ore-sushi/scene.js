@@ -6,7 +6,7 @@ import { lens } from './lens.js'
 import { createPerson, secondServing } from './people.js'
 import { createRoom } from './room.js'
 import { createDish } from './food.js'
-import { handCues } from './highlights.js'
+import { signals } from './highlights.js'
 import { LENGTH, STEP, R, seats, track, mod, types, isPet, smooth, clamp } from './rules.js'
 
 const lerp = T.MathUtils.lerp
@@ -16,33 +16,78 @@ function place(o, d, x, y = 0) {
   o.rotation.set(0, p.yaw, 0, 'YXZ')
 }
 function ripple() {
-  const group = new T.Group()
-  for (let j = 0; j < 2; j++) {
-    const r = 0.094 + j * 0.014
-    const g = new T.RingGeometry(r - 0.01, r + 0.013, 32, 1, -0.78, 1.56)
-    const m = new T.ShaderMaterial({
-      uniforms: { radius: { value: r }, pulse: { value: 1 } },
-      transparent: true,
-      side: T.DoubleSide,
-      toneMapped: false,
-      depthWrite: false,
-      vertexShader:
-        'varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 v;uniform float radius,pulse;
+  // The second stroke appears exactly when the reach closes. This shape
+  // change survives muted sound, reduced motion and low colour contrast.
+  const g = new T.RingGeometry(0.079, 0.132, 32, 1, -0.82, 1.64)
+  const m = new T.ShaderMaterial({
+    uniforms: { pulse: { value: 1 }, closing: { value: 0 } },
+    transparent: true,
+    side: T.DoubleSide,
+    toneMapped: false,
+    depthWrite: false,
+    depthTest: false,
+    vertexShader:
+      'varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec2 v;uniform float pulse,closing;
         void main(){
-          float d=abs(length(v)-radius);
-          float taper=1.-smoothstep(.032,.70*radius,abs(v.y));
-          float line=1.-smoothstep(.001,.0031,d);
-          float glow=1.-smoothstep(.001,.011,d);
-          gl_FragColor=vec4(1.,.055+line*.083,.009,(.48*glow+.52*line)*taper*pulse);
+          float r=length(v);
+          float d=min(abs(r-.112),abs(r-.094)+.032*(1.-closing));
+          float taper=1.-smoothstep(.036,.73*r,abs(v.y));
+          float line=1.-smoothstep(.0017,.0048,d);
+          float halo=1.-smoothstep(.004,.012,d);
+          float core=closing*(1.-smoothstep(.00085,.0029,d));
+          vec3 red=mix(vec3(.42,.006,.001),vec3(1.5,.04,.005),line);
+          gl_FragColor=vec4(mix(red,vec3(2.,.63,.085),core),(.48*halo+.52*line)*taper*pulse);
           #include <colorspace_fragment>
         }`,
-    })
-    const mesh = new T.Mesh(g, m)
-    mesh.rotation.x = -Math.PI / 2
-    group.add(mesh)
-  }
-  return group
+  })
+  const mesh = new T.Mesh(g, m)
+  mesh.renderOrder = 10
+  return mesh
+}
+
+// A small manga-style glint at the *next* guest's rail, visually distinct
+// from the red arcs at the plate. No indication of which button to press.
+function glint() {
+  const m = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    toneMapped: false,
+    vertexShader: `varying vec2 v;
+      void main(){
+        v=position.xy;
+        vec4 seat=projectionMatrix*modelViewMatrix*vec4(0.,0.,0.,1.);
+        float side=sign(modelMatrix[0][0]);
+        float aspect=projectionMatrix[1][1]/projectionMatrix[0][0];
+        vec2 unit=min(vec2(1.),vec2(1./aspect,aspect));
+        vec2 point=seat.xy/seat.w;
+        // A guest beyond a bend may still be offscreen. Keep the rays
+        // just inside the relevant rail, away from the foreground arcs.
+        point.x=side*clamp(side*point.x,.45*unit.x,.81);
+        point.y=clamp(point.y,.055,.235);
+        point+=v*unit*vec2(modelMatrix[0][0],modelMatrix[1][1]);
+        gl_Position=vec4(point,0.,1.);
+      }`,
+    fragmentShader: `varying vec2 v;
+      float ray(vec2 p,vec2 a,vec2 b){
+        float t=clamp(dot(p-a,b-a)/dot(b-a,b-a),0.,1.);
+        return length(p-mix(a,b,t))-.042-.051*t;
+      }
+      void main(){
+        float d=ray(v,vec2(-.47,-.22),vec2(-.47,.45));
+        d=min(d,ray(v,vec2(-.2,-.25),vec2(.26,.63)));
+        d=min(d,ray(v,vec2(.01,-.5),vec2(.61,-.18)));
+        float aa=max(fwidth(d)*.76,.015);
+        vec3 color=mix(vec3(1.8,.86,.115),vec3(.73,.068,.009),smoothstep(-aa,aa,d));
+        gl_FragColor=vec4(color,1.-smoothstep(.055-aa,.055+aa,d));
+        #include <colorspace_fragment>
+      }`,
+  })
+  const mark = new T.Mesh(new T.PlaneGeometry(2, 2), m)
+  mark.frustumCulled = false
+  mark.renderOrder = 9
+  return mark
 }
 export function makeScene(canvas, settings) {
   const renderer = new T.WebGLRenderer({
@@ -95,8 +140,9 @@ export function makeScene(canvas, settings) {
   }
   const heroes = [],
     obstacles = [],
-    waves = [ripple(), ripple()]
-  scene.add(...waves)
+    waves = [ripple(), ripple()],
+    sparks = [glint(), glint()]
+  scene.add(...waves, ...sparks)
   renderer.info.autoReset = false
   let hero,
     auto = 1.55,
@@ -226,13 +272,42 @@ export function makeScene(canvas, settings) {
   function economical() {
     return settings.quality === 'low' || (settings.quality === 'auto' && auto < 1.1)
   }
+  function telegraph(run, time, title, priming) {
+    const { current, next, red, glint, closing } = signals(run)
+    const beat = quiet.matches ? 0 : Math.sin(14 * time)
+    for (let i = 0; i < 2; i++) {
+      const side = i ? 1 : -1
+      const from = i ? '右' : '左'
+      const wave = waves[i]
+      wave.visible = !title && (red === from || red === '両側')
+      if (wave.visible) {
+        const ahead = clamp((current.d - run.distance) * 0.55, 0.046, 0.17)
+        place(wave, run.distance + ahead, run.x, 0.037 + plateHeight(run))
+        wave.rotation.x = 0.41 - Math.PI / 2
+        wave.scale.set(side * ((closing ? 1 : 1.09) + 0.025 * beat), closing ? 1.12 : 0.95, 1)
+        wave.material.uniforms.pulse.value = 0.95 + 0.05 * beat
+        wave.material.uniforms.closing.value = closing ? 1 : 0
+      }
+      const spark = sparks[i]
+      const incoming = !title && (glint === from || glint === '両側')
+      spark.visible = incoming || priming
+      if (spark.visible) {
+        const d = next?.d ?? run.distance + 1
+        const p = track(d, side * 0.241)
+        spark.position.set(p.x, 0.158, p.z)
+        // Compile on the first draw without placing any false signals
+        // on captures or the cover renderer's first frame.
+        const size = incoming ? 0.133 * (1 + 0.055 * beat) : 0
+        spark.scale.set(side * size, size, 1)
+      }
+    }
+  }
   function guests(run, time, title, carry, eat, end, priming) {
     for (const p of cast) p.root.visible = false
     pets.cat.root.visible = pets.dog.root.visible = false
-    for (const wave of waves) wave.visible = false
     let eater = null
     const dist = run.distance
-    const { current } = handCues(run)
+    telegraph(run, time, title, priming)
     const heat = title || run.caught ? 0 : Math.min(1, 0.16 * run.laps + 0.03 * Math.min(4, run.laps))
     const since = (run.ticks - run.lapStart) * STEP
     const gasp = (run.ticks - run.perfectAt) * STEP
@@ -247,18 +322,6 @@ export function makeScene(canvas, settings) {
       const side = seat.side
       const caught = e && run.caught === e
       const sec = e ? run.eta(e) : 0
-      if (e && !title) {
-        // Only the current hazard pulses red. Showing both rims for two
-        // staggered guests looks like a simultaneous jump to a new player.
-        if (!run.caught && sec > 0 && current?.d === e.d) {
-          const wave = waves[side > 0 ? 1 : 0]
-          wave.visible = true
-          place(wave, dist + clamp(ahead * 0.55, 0.046, 0.17), run.x, 0.037 + plateHeight(run))
-          wave.rotation.x = 0.41
-          wave.scale.set(side * (1 + 0.055 * Math.sin(17 * time)), 1, 1)
-          for (const a of wave.children) a.material.uniforms.pulse.value = 0.91 + 0.09 * Math.sin(17 * time)
-        }
-      }
       if (!title && isPet(e)) {
         const pet = pets[e.move]
         pet.root.visible = true

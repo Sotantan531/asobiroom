@@ -111,14 +111,23 @@
         <div id="alert" hidden>
           <span id="hand-now"></span><span id="hand-next" hidden>次 <b></b></span>
         </div>
+        <div id="lesson"></div>
         <div id="message"></div>
         <div id="bonus"></div>
         <div id="reaction" hidden></div>
         <div id="flash" hidden></div>
         <span id="meter" hidden></span>
         <div id="controls">
-          <button id="left" aria-label="左移動"></button><button id="right" aria-label="右移動"></button
-          ><button id="jump"><i></i>ジャンプ</button>
+          <button id="left" aria-label="左移動"><span>左</span></button>
+          <button id="right" aria-label="右移動"><span>右</span></button>
+          <button id="jump">
+            <i></i>
+            <svg viewBox="0 0 48 30" aria-hidden="true">
+              <path fill="currentColor" d="M3 8Q24 13 45 8Q41 19 24 19T3 8Z" />
+              <path d="M4 7Q24 0 44 7M13 21V25M24 23V29M35 21V25" />
+            </svg>
+            ジャンプ
+          </button>
         </div>
       </section>
       <section id="cinema" hidden><b></b><button id="skip">スキップ ▸▸</button></section>
@@ -126,14 +135,15 @@
         <h2 id="instructions">遊び方</h2>
         <p>あなたはレーンを流れる寿司。皿を取られたら、いただきます！</p>
         <dl class="escapes">
-          <dt>片側から来たら</dt>
-          <dd>光った矢印を長押し</dd>
-          <dt>両側から来たら</dt>
-          <dd>「今だ！」でジャンプ</dd>
+          <dt>赤い波が片側</dt>
+          <dd>反対側を長押し</dd>
+          <dt>赤い波が両側</dt>
+          <dd>二重になったらジャンプ</dd>
         </dl>
         <p>
-          片側の手は空中まで届くよ。跳んでしまったら、着地を待たずに横へ！「次」の合図が中央に来たら、指を滑らせて切り返そう。
+          1周目は矢印と光るボタンが案内。2周目からは手の動きと皿の赤い波を見よう。奥の小さな光は次の客。皿の横の波が切り替わってから動こう！
         </p>
+        <p>片側の手は空中まで届くよ。跳んでしまったら、着地を待たずに横へ！</p>
         <p>
           順番や間隔は毎回変わるよ。猫と宇宙人は1回、柴犬は同じ側から2回。ほかの皿に当たると減速してコンボが切れます。
         </p>
@@ -173,7 +183,7 @@
       </dialog>
       <dialog id="paused">
         <h2>一時停止</h2>
-        <small>片側は横へ、両側は「今だ！」でジャンプ</small>
+        <small>片側の赤い波は反対へ。両側の波は二重になったらジャンプ！</small>
         <button class="primary" id="resume">つづける</button>
         <button data-open="settings">設定</button><button data-home>タイトルへ</button>
       </dialog>

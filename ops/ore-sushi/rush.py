@@ -1,4 +1,5 @@
-"""Play the loopback build from visible warnings on an unmodified page.
+"""Play the loopback build from the accessible descriptions of the WebGL
+rim waves and pre-reach sparks on an unmodified page. Ignore button hints.
 Use native Chromium multitouch or keyboard events. No clock, state, modules
 or network responses are replaced. This checks playability, not human skill.
 """
@@ -56,19 +57,20 @@ with sync_playwright() as pw:
       const log=()=>{
         if(el('game').hidden && el('cinema').hidden && !el('result').open)return
         const phase=el('paused').open?'pause':el('result').open?'result':!el('cinema').hidden?'caught':'game'
-        const cue=el('alert').hidden?'':el('hand-now').textContent
-        const side=cue.includes('右へ')?'right':cue.includes('左へ')?'left':cue.startsWith('今だ')?'jump':''
+        const [,cue='',next='']=el('stage').getAttribute('aria-label').split('。')
+        const side=cue.startsWith('左')?'right':cue.startsWith('右')?'left':
+          cue.startsWith('両側')&&cue.includes('接近')?'jump':''
         const lap=+el('lap').querySelector('b').textContent
-        const next=el('hand-next').hidden?'':el('hand-next').textContent
+        const hints=!el('alert').hidden||!!document.querySelector('#game.leap, #controls .escape')
         const key=[phase,cue,lap,next].join('-')
         if(key===last)return
         last=key
         notices.push({phase,lap,cue,side,score:el('score').querySelector('strong').textContent,
           ms:performance.now(),fps:el('meter').textContent,bonus:el('bonus').textContent,
-          next})
+          hints,next})
         if(window.waiting)window.waiting()
       }
-      new MutationObserver(log).observe(document.body,{attributes:true,attributeFilter:['open','hidden'],childList:true,subtree:true})
+      new MutationObserver(log).observe(document.body,{attributes:true,attributeFilter:['open','hidden','aria-label'],childList:true,subtree:true})
       for(const type of ['pointerdown','pointermove','pointerup','keydown','keyup']){
         addEventListener(type,e=>{
           if (e.isTrusted) moves.push({input:e.code||e.target.closest('button')?.id,type,ms:performance.now()})
@@ -155,10 +157,9 @@ with sync_playwright() as pw:
             page.click("#resume")
             continue
         target = cue["side"] if last <= goal else ""
-        # The next arrow can be read before a reversal. Do not turn until
-        # that arrow is promoted to the main instruction.
-        prepared = (target == "left" and "左へ" in preview) or (
-            target == "right" and "右へ" in preview
+        # Read the next side in advance, then wait for the rim to change.
+        prepared = (target == "left" and "奥の右" in preview) or (
+            target == "right" and "奥の左" in preview
         )
         preview = cue["next"]
         if target and target != active and not prepared:
@@ -188,6 +189,10 @@ with sync_playwright() as pw:
     print(stats.replace("\n", " "), len(logs["moves"]), "input events", flush=True)
     assert not errors, errors
     assert last > goal and "非公開" in stats
+    assert any(x["hints"] for x in logs["notices"] if x["lap"] == 1)
+    assert not any(x["hints"] for x in logs["notices"] if x["lap"] > 1)
+    if goal >= 2:
+        assert any(x["lap"] == 2 and x["side"] == "jump" for x in logs["notices"])
     assert any(x["input"] in ("jump", "Space") for x in logs["moves"])
     assert any("ダブル" in x["bonus"] for x in logs["notices"])
     page.click("#retry")

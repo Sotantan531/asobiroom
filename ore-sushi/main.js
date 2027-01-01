@@ -1,28 +1,7 @@
-import {
-  Run,
-  LENGTH,
-  STEP,
-  JUMP_NOW,
-  dishes,
-  guestName,
-  epithet,
-  mod,
-  clamp,
-  nextSeed,
-  isPet,
-} from './rules.js'
+import { Run, LENGTH, STEP, dishes, guestName, epithet, mod, clamp, nextSeed, isPet } from './rules.js'
 import { makeScene } from './scene.js'
 import { sound } from './audio.js'
-import {
-  Highlights,
-  bonusCue,
-  handCues,
-  dodgeDirection,
-  prompt,
-  crowdCue,
-  soundCue,
-  captureLine,
-} from './highlights.js'
+import { Highlights, bonusCue, signals, crowdCue, soundCue, captureLine } from './highlights.js'
 import { read, write, begin, finish, board, profile, enabled, sharedRecords } from './records.js'
 
 const $ = (s) => document.querySelector(s),
@@ -110,6 +89,7 @@ function home() {
   run = new Run(fish)
   end = 0
   view.select(fish)
+  canvas.setAttribute('aria-label', '回転寿司のレーン')
   show('title')
   audio.quietCrowd()
 }
@@ -156,7 +136,10 @@ const bonus = bonusCue()
 function onEvent(name, value) {
   if (name === 'warning' && value.pair && value.side === -1) return
   audio.play(soundCue(name, value), name === 'lap' ? value : run.combo)
-  if (name === 'lap') pop(value + ' 周突破！ +500')
+  if (name === 'lap') {
+    if (value === 1) pop('1周突破！ +500　手と赤い波に注目！', '#lesson')
+    else pop(value + ' 周突破！ +500')
+  }
   if (name === 'bump') pop('皿に接触！ 減速')
   if (['close', 'avoid', 'pair', 'perfect'].includes(name)) {
     $('#bonus').classList.toggle('perfect', name === 'perfect')
@@ -170,6 +153,7 @@ function updateText(selector, value) {
 function hud() {
   const progress = run.distance / LENGTH - run.laps
   $('#game').classList.toggle('economical', view.economical())
+  $('#game').classList.toggle('unguided', run.laps > 0)
   updateText('#score strong', number(run.score))
   updateText('#best b', number(Math.max(initial, run.score)))
   updateText('#lap b', run.laps + 1)
@@ -179,7 +163,10 @@ function hud() {
   $('#chain').hidden = run.combo < 2
   if (run.combo >= 2) updateText('#chain', run.combo + ' コンボ')
   $('#top').classList.toggle('large', Math.max(initial, run.score) > 99999)
-  const { current: e, next } = handCues(run)
+  const { current: e, banner, following, red, closing, glint } = signals(run)
+  const danger = red ? '。' + red + 'に赤い波' + (closing ? '、接近して二重' : '') : ''
+  const label = '回転寿司のレーン' + danger + (glint ? '。奥の' + glint + 'に予兆' : '')
+  if (canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label)
   const voice = crowdCue(run, e),
     reaction = $('#reaction')
   reaction.hidden = !voice
@@ -192,21 +179,18 @@ function hud() {
   const flash = $('#flash')
   flash.hidden = !run.focus || reduced
   if (!flash.hidden) flash.style.opacity = Math.min(1, run.focus / 0.14)
-  $('#alert').hidden = !e
-  $('#hand-next').hidden = !next
-  if (next) updateText('#hand-next b', dodgeDirection(next))
-  $('#game').classList.toggle('leap', !!e?.pair && run.eta(e) < JUMP_NOW)
-  $('#left').classList.toggle('escape', !!e && !e.pair && e.side > 0)
-  $('#right').classList.toggle('escape', !!e && !e.pair && e.side < 0)
-  $('#alert').classList.toggle('alien', e?.move === 'alien')
-  if (e) {
-    const seconds = run.eta(e)
-    const ready = seconds < JUMP_NOW
-    $('#alert').style.setProperty('--until', clamp(seconds / e.warning))
-    $('#alert').classList.toggle('urgent', ready)
-    $('#alert').classList.toggle('prepare', e.pair && !ready)
-    updateText('#hand-now', prompt(run, e))
-  }
+  const alert = $('#alert')
+  alert.hidden = !banner
+  $('#hand-next').hidden = !following
+  updateText('#hand-now', banner)
+  updateText('#hand-next b', following)
+  $('#game').classList.toggle('leap', !!banner && e.pair && closing)
+  $('#left').classList.toggle('escape', !!banner && red === '右')
+  $('#right').classList.toggle('escape', !!banner && red === '左')
+  alert.classList.toggle('alien', !!banner && e.move === 'alien')
+  alert.classList.toggle('urgent', !!banner && closing)
+  alert.classList.toggle('prepare', !!banner && e.pair && !closing)
+  if (banner) alert.style.setProperty('--until', clamp(run.eta(e) / e.warning))
   if (run.score > initial && !record) {
     record = true
     if (initial > 0) {
@@ -232,7 +216,7 @@ function play() {
   initial = Math.max(...best)
   record = false
   session = begin(fish, run.seed)
-  for (const el of all('#message,#bonus')) {
+  for (const el of all('#message,#bonus,#lesson')) {
     el.textContent = ''
     for (const a of el.getAnimations()) a.cancel()
   }
@@ -362,13 +346,13 @@ function caught() {
         : run.caught.move === 'alien'
           ? 'の研究サンプルに。'
           : 'においしくいただかれました。')
-  const tip = run.caught.pair
-    ? '両側の手は「今だ！」でジャンプ！'
-    : run.y > 0
-      ? '片側の手は空中まで届くよ。' + (run.caught.side > 0 ? '左' : '右') + 'に逃げよう！'
-      : run.caught.missed
-        ? '2回目が終わるまで矢印の方向に長押し！'
-        : ''
+  let tip = ''
+  if (run.caught.pair)
+    tip = run.laps ? '両側の波が二重になったらジャンプ！' : '両側の手は「今だ！」でジャンプ！'
+  else if (run.y > 0)
+    tip = '片側の手は空中まで届くよ。' + (run.caught.side > 0 ? '左' : '右') + 'に逃げよう！'
+  else if (run.caught.missed) tip = '2回目の手が引くまで反対側を長押し！'
+  else if (run.laps) tip = '赤い波が出た側と反対へ逃げよう！'
   $('#tip').textContent = tip
   $('#tip').hidden = !tip
   const stats = $('#stats')

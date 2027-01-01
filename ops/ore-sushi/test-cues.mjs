@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
-import { Run, STEP, dishes, nextSeed } from '../../ore-sushi/rules.js'
-import { handCues, dodgeDirection, prompt } from '../../ore-sushi/highlights.js'
+import { Run, STEP, LENGTH, dishes, nextSeed } from '../../ore-sushi/rules.js'
+import { handCues, dodgeDirection, prompt, signals } from '../../ore-sushi/highlights.js'
 import { verify } from './ranks.mjs'
 
 test('show only announced directions, group simultaneous hands and retain student retries', () => {
@@ -21,48 +21,89 @@ test('show only announced directions, group simultaneous hands and retain studen
   assert.deepEqual(handCues(run), { current: undefined })
 })
 
-// Read the two visible cues once per simulated display refresh. Prepare the
-// next direction during a warning, but do not switch until it becomes the
-// active cue. Jump only after the "now" prompt. No inspection of future
-// events, no access to velocity or obstacles and no changes to run state.
+test('only lap-one guests light buttons, even across the seam, a retry and a replay', () => {
+  const last = { d: LENGTH - 0.4, side: 1, warned: true }
+  const first = { d: LENGTH + 0.4, side: -1, warned: true, retry: true }
+  const pair = { d: LENGTH + 2.4, pair: true, side: 1, warned: false }
+  const run = { cursor: 0, events: [last, first, pair], laps: 0, eta: () => 0.25 }
+  let s = signals(run)
+  assert(s.banner.includes('◀ 左へ'))
+  assert.equal(s.following, '')
+  assert.equal(s.glint, '左')
+  first.side = 1
+  assert.equal(signals(run).glint, '')
+  first.side = -1
+  last.done = true
+  for (const lap of [0, 1, 5, 99]) {
+    run.laps = lap
+    first.missed = !!lap
+    pair.warned = !!lap
+    s = signals(run)
+    assert.equal(s.red, '左')
+    assert.equal(s.glint, lap ? '両側' : '')
+    assert.equal(s.banner, '')
+    assert.equal(s.following, '')
+  }
+  first.done = true
+  s = signals(run)
+  assert.equal(s.red, '両側')
+  assert.equal(s.closing, true)
+  assert.equal(s.banner, '')
+  run.caught = pair
+  assert.equal(signals(run).red, '')
+  assert.equal(signals(run).glint, '')
+  const retry = new Run(0, undefined, 13)
+  while (!retry.caught && !signals(retry).red) retry.step(0)
+  assert(signals(retry).banner)
+})
+
+// Read only the side of the rim arcs, their contraction, and sparks by the
+// rail. No object identity, directional banner, timer, future events or
+// player position. Preparing a reversal doesn't trigger premature input.
 function drive(fish, rate, delay, laps, seed, readPreview = true) {
   const run = new Run(fish, undefined, seed)
   const interval = Math.round(1 / (rate * STEP))
   const reaction = Math.ceil(delay / 1000 / STEP)
-  const seen = new WeakMap(),
-    inputs = []
+  const inputs = []
   let previous = 0,
     input = 0,
-    last,
+    last = '',
+    bright = false,
+    seen,
+    prepared = '',
+    since,
     ready,
     jumped
   let shortest = Infinity,
     previews = 0
   while (!run.caught && (readPreview || run.laps < laps)) {
     if (run.ticks % interval === 0) {
-      const { current, next } = handCues(run)
-      if (readPreview && next && !seen.has(next)) {
-        previews++
-        seen.set(next, run.ticks)
-      }
-      if (current !== last) {
-        if (last) shortest = Math.min(shortest, run.ticks - seen.get(last))
-        if (current && !seen.has(current)) seen.set(current, run.ticks)
+      const { red, closing, glint } = signals(run)
+      // Two successive pairs keep both sides lit. Each new reach starts
+      // wide again before the bright arcs close in on the plate.
+      if (red !== last || (red === '両側' && bright && !closing)) {
+        if (last) shortest = Math.min(shortest, run.ticks - seen)
+        seen = prepared && prepared === red ? since : run.ticks
         ready = undefined
         jumped = false
-        last = current
+        last = red
+      }
+      bright = closing
+      if (readPreview && glint !== prepared) {
+        prepared = glint
+        since = run.ticks
+        if (prepared) previews++
       }
       input = 0
-      if (current && run.laps < laps) {
-        const direction = dodgeDirection(current)
-        if (direction === 'ジャンプ') {
-          if (ready === undefined && prompt(run, current).startsWith('今だ！')) ready = run.ticks
+      if (red && run.laps < laps) {
+        if (red === '両側') {
+          if (ready === undefined && closing) ready = run.ticks
           if (ready !== undefined && !jumped && run.ticks - ready >= reaction) {
             input = 4
             jumped = true
           }
-        } else if (run.ticks - seen.get(current) >= reaction) {
-          input = direction === '◀ 左へ' ? 1 : 2
+        } else if (run.ticks - seen >= reaction) {
+          input = red === '右' ? 1 : 2
         }
       }
     }
@@ -100,7 +141,7 @@ function drive(fish, rate, delay, laps, seed, readPreview = true) {
     replayed: true,
   }
 }
-test('follow only the HUD with 200 and 400 ms delays at three display cadences, then reproduce each result', () => {
+test('read only the visual warnings with 200 and 400 ms delays at three display cadences and replay', () => {
   const results = []
   for (const delay of [200, 400])
     for (const rate of [30, 60, 120])
@@ -118,7 +159,7 @@ test('follow only the HUD with 200 and 400 ms delays at three display cadences, 
   })
 })
 
-test('a first-time player can clear the opening using just the main banner, including the dog reversal', () => {
+test('a first-time player can clear the opening using only the rim waves, including the dog reversal', () => {
   // A tight hand-to-dog sequence used to put the second dish in the
   // player's path if they needed 400 ms to read the main arrow.
   const tight = 3633419242

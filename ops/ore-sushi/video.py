@@ -88,7 +88,7 @@ window.expert = mode=>{
     const next=run.events.find(e=>!e.plate&&!e.done)
     const eta=(next.contact-run.distance)/run.v
     if(alien) {
-      const {current:e}=handCues(run)
+      const {current:e}=signals(run)
       if(e){
         const eta=run.eta(e)
         if(e.pair)jump=eta<.3&&!run.y
@@ -99,7 +99,7 @@ window.expert = mode=>{
         }
       }
     }else if(dog){
-      const {current:e}=handCues(run)
+      const {current:e}=signals(run)
       pressed=0
       if(e){
         const away=e.side>0?1:2

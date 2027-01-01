@@ -55,10 +55,10 @@ with sync_playwright() as pw:
             "Emulation.setSafeAreaInsetsOverride",
             {"insets": m | {k + "Max": v for k, v in m.items()}},
         )
-        for variant in range(24):
-            side = variant % 12
+        for variant in range(26):
+            side = variant % 12 if variant < 24 else variant
             p.locator("#game").evaluate(
-                "(el, low) => el.classList.toggle('economical', low)", variant >= 12
+                "(el, low) => el.classList.toggle('economical', low)", 12 <= variant < 24 or variant == 25
             )
             box = p.evaluate(
                 """side=>{
@@ -68,16 +68,22 @@ with sync_playwright() as pw:
      for(const loc of ['#score strong','#best b'])document.querySelector(loc).textContent=['369,150','91,328','1,204,123'][n]
      document.querySelector('#chain').textContent=['819 コンボ','607 コンボ','7863 コンボ'][n]
      document.querySelector('#lap b').textContent=[39,23,386][n]
-     document.querySelector('#hand-now').textContent=['左から2回！ 右へ ▶','両側！ ジャンプ準備','今だ！ ジャンプ','右の犬が2回！ ◀ 左へ','左から猫！ 右へ ▶','右に宇宙人！ ◀ 左へ'][side>>1]
+     const lesson=side>=24
+     document.querySelector('#alert').hidden=lesson
+     document.querySelector('#game').classList.toggle('unguided',lesson)
+     document.querySelector('#lesson').textContent=lesson?'1周突破！ +500　手と赤い波に注目！':''
+     if(lesson)side-=24
+     document.querySelector('#hand-now').textContent=['左から2回！ 右へ ▶','準備！ 二重でジャンプ','今だ！ ジャンプ','右の犬が2回！ ◀ 左へ','左から猫！ 右へ ▶','右に宇宙人！ ◀ 左へ'][side>>1]
      document.querySelector('#alert').classList.toggle('alien',side>=10)
      document.querySelector('#alert').classList.toggle('prepare',(side>>1)===1)
      document.querySelector('#alert').classList.toggle('urgent',(side>>1)===2)
      document.querySelector('#game').classList.toggle('leap',(side>>1)===2)
      document.querySelector('#left').classList.toggle('escape',(side>>1)===3 || side>=10)
-     document.querySelector('#right').classList.toggle('escape',side<2 || (side>>1)===4)
+     document.querySelector('#right').classList.toggle('escape',!lesson&&(side<2 || (side>>1)===4))
      document.querySelector('#reaction').textContent=['えっ、今の寿司、逃げた？','えっ、今の寿司、逃げた？','えっ、今の寿司、逃げた？','ワン、ワン！','ニャッ！','地球ノ寿司、発見。'][side>>1]
      document.querySelector('#hand-next b').textContent=['ジャンプ','◀ 左へ','右へ ▶'][n]
-     return Object.fromEntries('score lap pause best gauge chain reaction hand-now hand-next bonus message left right jump'.split(' ').map(n=>{
+     const cues=lesson?'lesson':'hand-now hand-next'
+     return Object.fromEntries(('score lap pause best gauge chain reaction '+cues+' bonus message left right jump').split(' ').map(n=>{
        const b=document.getElementById(n).getBoundingClientRect()
        return [n,[b.left,b.top,b.right,b.bottom].map(Math.round)]
      }))
@@ -93,7 +99,7 @@ with sync_playwright() as pw:
                     dy = min(Y, y2) - max(y, y1)
                     if dx > 0 and dy > 0:
                         hits.append([a, nm, dx, dy])
-            name = f"{w}-{side}" + ("-low" if variant >= 12 else "")
+            name = f"{w}-{side}" + ("-low" if 12 <= variant < 24 or variant == 25 else "")
             checks[name] = [hits, box]
             if hits:
                 print(name, hits)
