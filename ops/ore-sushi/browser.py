@@ -164,6 +164,11 @@ with sync_playwright() as p:
         page.locator(selector).first.click()
 
     def advance(dt):
+        # Keep ordinary manual frames within the same cap used in play.
+        # The stall checks below call qa.advance directly for a single gap.
+        while 0.1 < dt <= 0.25:
+            page.evaluate("qa.advance(.1)")
+            dt -= .1
         page.evaluate("t=>qa.advance(t)", dt)
 
     def size(w, h):
@@ -238,8 +243,7 @@ with sync_playwright() as p:
     assert not page.locator("#controls .down").count()
     shot("landscape")
     page.keyboard.down("ArrowLeft")
-    # The earlier possible cat warning ends the startup grace before
-    # this turn. Keep each synthetic frame inside the 100 ms safety cap.
+    # Hold the turn across the possible first cat warning.
     for _ in range(5):
         advance(0.10)
     page.keyboard.up("ArrowLeft")
@@ -369,6 +373,21 @@ with sync_playwright() as p:
     advance(0.07)
     page.evaluate("qa.advance(2)")
     assert game()["state"] == "game" and 36 <= game()["ticks"] <= 39
+    # At 0.85 s the old fixed start window had expired. There is no
+    # warning yet, so a slow initial resize must not open a pause dialog.
+    page.evaluate("qa.ticks(102)")
+    assert not page.locator("#alert").is_visible()
+    page.evaluate("qa.advance(.8)")
+    assert game()["state"] == "game" and game()["ticks"] == 114
+    # On the very first visible cue a long stall must preserve every tick.
+    page.evaluate("""()=>{
+        for(let i=115; i<=240 && document.querySelector('#alert').hidden; i++) qa.ticks(i)
+    }""")
+    assert page.locator("#alert").is_visible()
+    warned = game()["ticks"]
+    page.evaluate("qa.advance(.8)")
+    assert game()["state"] == "paused" and game()["ticks"] == warned
+    click("#resume")
     page.evaluate("qa.ticks(240)")
     assert page.locator("#alert").is_visible()
     page.evaluate("qa.advance(2)")

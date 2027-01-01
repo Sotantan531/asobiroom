@@ -123,31 +123,29 @@ export function makeScene(canvas, settings) {
         : exportMode === 'movie'
           ? clamp(quality, 1.25, 2)
           : Math.min(devicePixelRatio, quality, Math.sqrt(2400000 / (w * h)))
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(w, h, false)
+    // setPixelRatio also resizes to the previous dimensions. Update both
+    // in one go, skipping reallocations while clamped at the device DPR.
+    if (
+      renderer.getPixelRatio() !== ratio ||
+      canvas.width !== Math.floor(w * ratio) ||
+      canvas.height !== Math.floor(h * ratio)
+    )
+      renderer.setDrawingBufferSize(w, h, ratio)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
   }
   resize()
   function adapt(dt) {
     if (settings.quality !== 'auto' || dt <= 0) return
-    total += dt
+    total += Math.min(dt, 0.4)
     frames++
     if (frames === 90 || (total > 1.2 && frames >= 4)) {
-      const next = clamp(
-        auto +
-          (total / frames > 0.065
-            ? -0.32
-            : total / frames > 0.035
-              ? -0.18
-              : total / frames < 0.018
-                ? 0.1
-                : 0),
-        // Step down further only after very slow frames on a large
-        // display. Keep the on-screen controls at native resolution.
-        Math.min(0.82, Math.max(0.56, Math.sqrt(270000 / (w * h)))),
-        1.9,
-      )
+      // At sustained frame times above 145 ms, avoid a series of costly
+      // intermediate buffer allocations. The HUD remains at native size.
+      const mean = total / frames
+      const floor = Math.min(0.82, Math.max(0.56, Math.sqrt(270000 / (w * h))))
+      const shift = mean > 0.065 ? -0.32 : mean > 0.035 ? -0.18 : mean < 0.018 ? 0.1 : 0
+      const next = mean > 0.145 ? floor : clamp(auto + shift, floor, 1.9)
       if (auto !== next) {
         auto = next
         resize()

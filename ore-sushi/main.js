@@ -635,11 +635,10 @@ function frame(now) {
   if ($('dialog[open]')) return
   time += Math.min(dt, 0.1)
   if (state === 'game') {
-    // WebGL can finish compiling the first gameplay shaders after a start.
-    // Ignore excess wall time only on the lead-in, before any hand warning.
-    // Thereafter, pause on a long interruption instead of skipping an attack.
-    const starting = run.ticks < 90
-    if (dt > 0.65 && !starting) {
+    // Some devices finish shader preparation after play starts. Use the
+    // actual opening cue, which shifts with the dish and route, as the
+    // boundary. Once shown, it stays protected even between later attacks.
+    if (dt > 0.65 && (run.laps || run.events.find((e) => !e.plate)?.warned)) {
       pause()
       return
     }
@@ -653,7 +652,7 @@ function frame(now) {
       }
     }
     // A stalled frame must not swallow the jump cue or a quick switch.
-    elapsed += Math.min(dt, starting ? 0.25 : 0.1)
+    elapsed += Math.min(dt, run.ticks < 15 ? 0.25 : 0.1)
     while (elapsed >= STEP && !run.caught) {
       tick()
       elapsed -= STEP
@@ -687,10 +686,11 @@ canvas.addEventListener('webglcontextlost', (e) => {
 canvas.addEventListener('webglcontextrestored', () => view.resize())
 export function ready() {
   home()
-  // Compile the coat, skinned paws and warning wave before the first input.
-  // This two-second pose uses a private simulation with no event handler,
-  // ticket or route draw. The title replaces it before the browser paints.
+  // The opening camera sees the near diners' facial morphs. The wider cat
+  // shot adds the coat, skinned paws and warning wave. Prime both before
+  // displaying the title, without a ticket, route draw or event handler.
   const preview = new Run(fish, undefined, 13)
+  view.draw(preview, 0, 0)
   for (let i = 0; i < 2 / STEP; i++) preview.step(0)
   view.draw(preview, 0, 0)
   view.draw(run, 0, 0, true)
