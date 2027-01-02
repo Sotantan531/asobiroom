@@ -30,12 +30,17 @@ export function slot(key, empty, valid, storage=()=>localStorage){
     }
   }
 }
-export function legacy(o){
-  return !!o && typeof o==='object' && !Array.isArray(o) &&
-    (!('v' in o)||o.v===1)&&(!('version' in o)||o.version===1)&&
-    (!('best' in o)||(Number.isInteger(o.best)&&o.best>=0&&o.best<=10000))&&
-    (!('clears' in o)||(Number.isSafeInteger(o.clears)&&o.clears>=0))&&
-    (!('reduced' in o)||typeof o.reduced==='boolean')&&
-    (!('quality' in o)||[0,1,1.5,2].includes(o.quality))&&
-    (!('recent' in o)||(Array.isArray(o.recent)&&o.recent.every(id=>typeof id==='string')))
+function validRecords(o) {
+  return !!o && typeof o === 'object' && !Array.isArray(o) &&
+    (!('best' in o) || (Number.isInteger(o.best) && o.best >= 0 && o.best <= 10000)) &&
+    (!('clears' in o) || (Number.isSafeInteger(o.clears) && o.clears >= 0)) &&
+    (!('recent' in o) || (Array.isArray(o.recent) && o.recent.every(id => typeof id === 'string')))
+}
+export function legacy(o) {
+  return validRecords(o) &&
+    (!('v' in o) || o.v === 1) && (!('version' in o) || o.version === 1) &&
+    (!('reduced' in o) || typeof o.reduced === 'boolean') &&
+    (!('quality' in o) || [0,1,1.5,2].includes(o.quality)) &&
+    (!('triple' in o) || typeof o.triple === 'boolean') &&
+    (!('three' in o) || validRecords(o.three))
 }

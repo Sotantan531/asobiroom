@@ -1,42 +1,87 @@
 import { questions } from './questions.mjs'
+import { triples } from './triples.mjs'
+import { lanes } from './choices.mjs'
 
-// Stage changes never invalidate the saved history. A pair of pictures is
-// stored in correct / wrong order and follows the labels when they swap.
-export const bank = Array.from({ length: 5 }, () => [])
+// The correct answer is first in the source. Indexing the art by name
+// lets us shuffle every card, including both distractors on a three-way fork.
 const byId = new Map()
 const photos = Object.create(null)
 const illustrations = Object.create(null)
-for (const [stage, id, category, image, q, correct, wrong, note] of questions) {
-  const row = { id, category, q, correct, wrong, note }
-  bank[stage - 1].push(row)
-  byId.set(id, row)
-  if (image) {
-    const [a, b] = image.split('/')
-    const art = a.endsWith('.svg') ? illustrations : photos
-    art[id] = b ? { [correct]: a, [wrong]: b } : a
+const labelsOf = (row) => (row.other ? [row.correct, row.wrong, row.other] : [row.correct, row.wrong])
+function buildBank(source) {
+  const pools = Array.from({ length: 5 }, () => [])
+  for (const [stage, id, category, image, q, ...answers] of source) {
+    const note = answers.pop()
+    const [correct, wrong, other] = answers
+    const row = { id, category, q, correct, wrong, note }
+    if (other) row.other = other
+    pools[stage - 1].push(row)
+    byId.set(id, row)
+    if (!image) continue
+    const files = image.split('/')
+    const art = files[0].endsWith('.svg') ? illustrations : photos
+    art[id] = files.length > 1 ? Object.fromEntries(answers.map((label, i) => [label, files[i]])) : image
   }
+  return pools
 }
+export const bank = buildBank(questions)
+export const tripleBank = buildBank(triples)
 
-// The second leg introduces one of four recent hits, including on older saves.
-// Once one has been reached, the others join the regular shuffle.
+// A first visit samples a familiar face, a playful fact and three closer
+// calls. Unseen alternatives rejoin the normal shuffle on subsequent visits.
 const featured = new Set([
-  'close-001',
-  'encore-iris', 'encore-otonoke', 'encore-love', 'encore-dry',
+  'day-popcorn',
+  'day-race',
+  'arms',
+  'pet-018',
+  'bio-048',
+  'desk-015',
+  'encore-dry',
+  'encore-usse',
+  'deck',
   'shop-001',
   'bio-016',
-  'then-001',
+  'close-001',
+  'tri-pouch',
+  'tri-princess',
+  'tri-wool',
+  'tri-rockpaper',
+  'tri-tail',
+  'tri-giveup',
+  'tri-ghost',
+  'tri-bean',
+  'tri-reversi',
+  'tri-dates',
+  'tri-glue',
+  'tri-towerball',
+  'tri-goldleaf',
+  'tri-pitch',
 ])
-const counts = new Set([
-  ...[...byId.keys()].filter((key) => key.startsWith('encore-')),
-  'song-001', 'song-002', 'song-003', 'song-004', 'song-005', 'song-015', 'refrain-001', 'refrain-002',
-])
-const isCount = (row) => counts.has(row.id)
-const ordinary = bank.map((pool) => pool.filter((row) => !isCount(row)))
-const classic = ['deck', 'noodles', 'teeth', 'expedition', 'lake-size']
+const isCount = (q) => /^(?:encore-|tri-encore-|song-0(?:03|05|15)$)/.test(q.id)
+function topics(pools) {
+  const rows = pools.flat()
+  return {
+    pools,
+    size: rows.length,
+    counts: new Set(rows.filter(isCount).map((q) => q.id)),
+    ordinary: pools.map((pool) => pool.filter((q) => !isCount(q))),
+  }
+}
+const modes = [topics(bank), topics(tripleBank)]
 const wide = new Set(['bio-016', 'wild-001'])
 const rose = new Set(['昔話', '童話', '本の記憶', 'ことば', 'ことばの勘違い', '名前の由来', 'お菓子'])
 const red = new Set(['食べ物', 'スポーツ', 'ヒット曲', '歌の記憶', 'テレビ', '音楽', '遊び', '漢字と読み'])
-const blue = new Set(['乗り物', '世界', '英語', '地理', '先に登場', 'からだ', '画面の記憶', '映画', 'どっちが上'])
+const blue = new Set([
+  '乗り物',
+  '世界',
+  '英語',
+  '地理',
+  '先に登場',
+  'からだ',
+  '画面の記憶',
+  '映画',
+  'どっちが上',
+])
 
 // Only break at natural Japanese phrase boundaries. The unbroken text is
 // still used in results, for matching pictures and by assistive technology.
@@ -71,6 +116,121 @@ const lines = new Map(
 export function answerLines(text) {
   return lines.get(text) || [text]
 }
+// On three smaller cards a word like エッフェル塔 is easier to read on one
+// line. Give longer phrases a stable break even on browsers without a
+// Japanese dictionary. Keep the legacy two-card captions untouched.
+const threeLines = new Map(
+  [
+    'バレー|ボール',
+    'スノー|ボード',
+    '時計の|文字盤',
+    '身長の|目盛り',
+    'くつの|サイズ',
+    'シート|ベルト',
+    '立って|おじぎ',
+    '岩に|かみつく',
+    '各駅に|停まる',
+    '各自で|止める',
+    'つけまつ毛|つき',
+    '持ち主の|指紋',
+    '並んだ|ポテト',
+    '社長の|まゆ毛',
+    'ひとりっ子|丼',
+    '空の|パイロット',
+    '自分の|チーム',
+    'ライン|ダンス',
+    '１０本に|１本',
+    '３０本に|１本',
+    'レッサー|パンダ',
+    '前後の|入れ替え',
+    'ゴール|キック',
+    'スカイ|ツリー',
+    '給油口の|位置',
+    '残量の|減る向き',
+    '炭酸ガスの|圧力',
+    '油断|できない',
+    '忘れ|られない',
+    'あとで|答える',
+    '字がよく|消える',
+    '平等院|鳳凰堂',
+    'コーヒー|ポット',
+    '箱を|開ける音',
+    '紙を|とじる音',
+    'くじで|決める',
+    'とがった|ほう',
+    '真ん中の|横腹',
+    '冬毛に|変わる',
+    'おなかの|皮膚',
+    '８の字|ダンス',
+    '足踏み|リレー',
+    '皮ごとの|レモン',
+    '茎の上に|のる',
+    '枝から|下がる',
+    'ヒレの|付け根',
+    '光を|反射する',
+    '得点|取り消し',
+    'バスケ|７号球',
+    'サッカー|５号球',
+    'バレー|５号球',
+    '古い|携帯電話',
+    '使用済み|切符',
+    'エベレスト|登頂',
+    'ストップ|ウォッチ',
+    'カセット|テープ',
+    '結論が|出そう',
+    'けんかに|なった',
+    '晩秋から|初冬',
+    '小説の|ヒロイン',
+    'お菓子|職人の姓',
+    'テニス|ボール',
+    'ゴルフ|ボール',
+    'カーリング|の石',
+    'ボウリング|の球',
+    '壊れた|足かせ',
+    '手をつなぐ|２人',
+    '楽器を|弾く人',
+    '線路の|真ん中',
+    '舞い上がり|防止',
+    '移動式の|風呂',
+    '湯を|届ける船',
+    '湯たんぽ|売り',
+    '約半分に|減少',
+    '約２倍に|増加',
+    'ほぼ|変化なし',
+    '巣の|屋根作り',
+    '手のひらの|筋肉',
+    '朝露の|冷たさ',
+    '羊肉の|スープ',
+    '羊乳の|プリン',
+    '羊の形の|パン',
+    'カップ|ヌードル',
+    '英語の|つかむ',
+    '木の|削りくず',
+    '投手板〜|本塁',
+    '反則線〜|１番ピン',
+    '６人制|バレーの縦',
+    '壁に|固定する',
+    '役が|軽すぎる',
+    '役が|重すぎる',
+    '配役が|足りない',
+    '本質を|見抜く',
+    '疑って|かかる',
+    '大げさに|見る',
+    '前例の|ないこと',
+    '型破りな|性格',
+    '荒っぽい|言動',
+    '一番の|聞かせ所',
+    '左の|手のひら',
+    '田んぼの|肥料',
+    '牛乳瓶の|ふた',
+    '決まって|いない',
+    '夏の|ロンドン',
+    '冬の|シャモニー',
+  ].map((text) => [text.replace('|', ''), text.split('|')]),
+)
+export function tripleLines(text) {
+  return threeLines.get(text) || answerLines(text)
+}
 function imageFor(picture, label) {
   const file = typeof picture === 'string' ? picture : picture[label]
   return './answers/' + file + (file.endsWith('.svg') ? '' : '.webp')
@@ -83,16 +243,14 @@ function historyIndex(recent) {
 function introductions(pool, recent) {
   const openers = pool.filter((q) => featured.has(q.id))
   if (openers.length && openers.every((q) => !recent.has(q.id))) return openers
-  const next = pool.find((q) => classic.includes(q.id))
-  if (next && !recent.has(next.id)) return [next]
 }
 
-// Only preload pairs about to be shown. Keep decoded images across retries.
+// Only preload the opening subject. Keep decoded images across retries.
 const pictures = new Map()
 export function warmAnswers(pool, recent = []) {
   const row = introductions(pool, historyIndex(recent))?.[0]
   if (!row || !(photos[row.id] || illustrations[row.id]) || typeof Image === 'undefined') return
-  for (const label of [row.correct, row.wrong]) {
+  for (const label of labelsOf(row)) {
     const src = imageFor(photos[row.id] || illustrations[row.id], label)
     if (pictures.has(src)) continue
     const img = new Image()
@@ -131,8 +289,13 @@ function inkFor(q, images) {
 
 function draw(candidates, random, withPhoto = true) {
   const q = candidates[Math.floor(random() * candidates.length)]
-  const right = random() < 0.5 ? -1 : 1
-  const options = right === 1 ? [q.wrong, q.correct] : [q.correct, q.wrong]
+  const options = labelsOf(q)
+  const index = Math.floor(random() * options.length)
+  const right = lanes(options.length === 3)[index]
+  // Choose a lane uniformly, then independently permute the incorrect cards.
+  options.shift()
+  if (options.length === 2 && random() < 0.5) options.reverse()
+  options.splice(index, 0, q.correct)
   const picture = (withPhoto && photos[q.id]) || illustrations[q.id]
   const images = picture && options.map((label) => imageFor(picture, label))
   return { ...q, right, options, images, art: artFor(q.id, images), tone: inkFor(q, images) }
@@ -161,7 +324,7 @@ const aliases = new Map([
   ['マック', 'マクドナルド'],
 ])
 for (const row of byId.values()) {
-  const tags = [row.q, row.correct, row.wrong].flatMap((s) => s.match(recurring) || [])
+  const tags = [row.q, ...labelsOf(row)].flatMap((s) => s.match(recurring) || [])
   const art = photos[row.id]
   if (art) tags.push(...(typeof art === 'string' ? [art] : Object.values(art)))
   subjects.set(row.id, [...new Set(tags.map((tag) => aliases.get(tag) || tag))])
@@ -183,9 +346,13 @@ export function choose(pool, recent = [], random = Math.random, debut = true) {
 
 const themeGroups = new Map()
 for (const [group, list] of [
-  ['ことば', ['漢字', '四字熟語', '外来語', '英語', 'ことばの勘違い', '漢字と読み', '名前の由来', 'あの名前']],
-  ['旅', ['地理', '世界', '探検', '日本の旅', '世界の旅', '建物']],
-  ['生き物', ['動物']],
+  [
+    'ことば',
+    ['漢字', '四字熟語', '外来語', '英語', 'ことばの勘違い', '漢字と読み', '名前の由来', 'あの名前'],
+  ],
+  ['旅', ['地理', '世界', '探検', '日本の旅', '世界の旅', '建物', 'お出かけ']],
+  ['生き物', ['動物', '海の生き物']],
+  ['季節', ['年中行事']],
   ['自然', ['自然のふしぎ', '植物']],
   ['遊び', ['おもちゃ', 'あのゲーム']],
   ['食べ物', ['お菓子', '飲み物']],
@@ -194,7 +361,7 @@ for (const [group, list] of [
   ['芸術', ['美術', '音楽', '歌の記憶', 'ヒット曲']],
   ['テレビ', ['映画']],
   ['スポーツ', ['五輪']],
-  ['暮らし', ['身近なもの', '身近なしくみ', '文房具', '学校', '誕生秘話', '見た目の記憶']],
+  ['暮らし', ['身近なもの', '身近な道具', '身近なしくみ', '文房具', '学校', '誕生秘話', '見た目の記憶']],
 ]) {
   for (const category of list) themeGroups.set(category, group)
 }
@@ -205,23 +372,25 @@ function theme(q) {
 // Reserve at most one slot for a song count. Spread them across the
 // first cycle, then pace repeats by the number of questions actually seen.
 // A returner may have exhausted every old card, leaving only songs unseen.
-function planTopics(recent, random) {
-  const choices = bank.map((pool, stage) => {
+function planTopics({ pools, counts, size, ordinary }, recent, random) {
+  const choices = pools.map((pool, stage) => {
     const intro = introductions(pool, recent)
     const rows = intro || available(pool, recent, false)
     return { stage, intro, rows, songs: rows.filter(isCount) }
   })
-  let pick = choices.find((leg) => leg.intro && leg.songs.length)
-  if (!pick) {
-    let since = 0, heard = 0
+  const debut = choices.find((leg) => leg.intro && leg.songs.length)
+  let pick = debut && random() < debut.songs.length / debut.rows.length ? debut : null
+  if (!debut && counts.size) {
+    let since = 0,
+      heard = 0
     for (const id of recent.keys()) {
       if (counts.has(id)) {
         heard++
         since = 0
       } else since++
     }
-    const due = recent.size * counts.size >= heard * byId.size
-    if (since >= 2 * bank.length && (due || since >= 4 * bank.length)) {
+    const due = recent.size * counts.size >= heard * size
+    if (since >= 2 * pools.length && (due || since >= 6 * pools.length)) {
       // A completely played leg can offer more repeats than another
       // leg has unheard songs. Finish the latter before replaying any.
       const fresh = choices.filter((leg) => leg.songs.some((q) => !recent.has(q.id)))
@@ -244,8 +413,9 @@ function planTopics(recent, random) {
 // Plan the five slots before shuffling the choices. Counting actual WebP
 // subjects here keeps diagram cards from displacing a photo. Drawing more
 // often from the fullest pools spreads the photos across a complete cycle.
-function planCards(recent, random) {
-  const legs = planTopics(recent, random).map(({ rows, share }, stage) => {
+function planCards(mode, recent, random) {
+  const { ordinary } = mode
+  const legs = planTopics(mode, recent, random).map(({ rows, share }, stage) => {
     const photo = rows.filter((q) => photos[q.id])
     const plain = rows.filter((q) => !photos[q.id])
     // Keep fixed introductions at the ends. A little variation between
@@ -266,7 +436,7 @@ function planCards(recent, random) {
   for (const leg of legs) {
     if (leg.rows.length > 8) continue
     for (const row of leg.rows) {
-      for (const key of [...subjects.get(row.id), row.correct, row.wrong]) {
+      for (const key of [...subjects.get(row.id), ...labelsOf(row)]) {
         if (owners.has(key) && owners.get(key) !== leg.stage) shared.add(key)
         owners.set(key, leg.stage)
       }
@@ -290,7 +460,9 @@ function planCards(recent, random) {
     })
 }
 
-export function deal(recent = [], random = Math.random) {
+export function deal(recent = [], random = Math.random, triple = false) {
+  const mode = modes[Number(triple)]
+  const { ordinary } = mode
   const deck = []
   const issued = historyIndex(recent)
   const previous = lastSubjects(recent)
@@ -303,20 +475,25 @@ export function deal(recent = [], random = Math.random) {
   let pairOffset = random()
   // Reserve first visits before constrained replays (e.g. two lake cards).
   const rank = ({ rows }) => (rows.every((q) => featured.has(q.id)) ? 0 : rows.length)
-  for (const { stage, rows, withPhoto, shared } of planCards(issued, random).sort((a, b) => rank(a) - rank(b))) {
+  for (const { stage, rows, withPhoto, shared } of planCards(mode, issued, random).sort(
+    (a, b) => rank(a) - rank(b),
+  )) {
     function distinct(q) {
-      if (labels.has(q.correct) || labels.has(q.wrong)) return false
+      if (labelsOf(q).some((x) => labels.has(x))) return false
       const picture = (withPhoto && photos[q.id]) || illustrations[q.id]
-      return !picture || [q.correct, q.wrong].every((label) => !artwork.has(imageFor(picture, label)))
+      return !picture || labelsOf(q).every((label) => !artwork.has(imageFor(picture, label)))
     }
     let unused = rows.filter(distinct)
-    if (!unused.length && rows.length === 1)
-      unused = available(ordinary[stage], issued, false).filter(
-        (q) => !!photos[q.id] === withPhoto && distinct(q),
-      )
+    if (!unused.length) {
+      // The last unseen text card can share a label with the only photo
+      // left in another stage. Try an unseen photo as text before replaying
+      // an old card. Filter collisions before checking which IDs are fresh.
+      const alternatives = ordinary[stage].filter((q) => (!withPhoto || photos[q.id]) && distinct(q))
+      unused = available(alternatives, issued, false)
+    }
     const independent = withoutOverlap(unused, current)
     const competing = shared.size
-      ? independent.filter((q) => [...subjects.get(q.id), q.correct, q.wrong].some((key) => shared.has(key)))
+      ? independent.filter((q) => [...subjects.get(q.id), ...labelsOf(q)].some((key) => shared.has(key)))
       : []
     const eligible = competing.length ? competing : independent
     const different = eligible.filter((q) => !themes.has(theme(q)))

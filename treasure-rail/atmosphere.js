@@ -1,7 +1,7 @@
 import * as T from '../billiards/vendor/three.module.min.js'
 import { seed, jungleLight } from './surface.js'
 import { station, riverStation, forest, shrine, riverContact } from './course.js'
-import { smooth, clamp, tuning, crest, contactTime, riverRail } from './ride.mjs'
+import { smooth, clamp, tuning, crest, contactTime, riverRail, direction } from './ride.mjs'
 import { landing } from './motion.js'
 
 const plunge = (f) => f.phase === 'PLUNGE' || (f.phase === 'WRONG' && (f.stage === 2 || f.stage === 3))
@@ -139,7 +139,8 @@ function wheelSparks(scene) {
   return (frame) => {
     const { phase, side, age, d, reduced, comfort } = frame
     const t = age - tuning.rollIn
-    sparks.visible = phase === 'SUSPENSE' && !!side && !reduced && !comfort && t > 0 && t < tuning.arcTime
+    sparks.visible =
+      phase === 'SUSPENSE' && !!direction(side) && !reduced && !comfort && t > 0 && t < tuning.arcTime
     if (!sparks.visible) return
     const track = station(d + 3.06)
     sparks.position.copy(track.at((-side * tuning.gauge) / 2))

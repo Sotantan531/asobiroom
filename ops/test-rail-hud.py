@@ -11,13 +11,14 @@ SIZES = [(1920,1080), (1366,768), (1280,800), (844,390), (390,844), (667,375), (
 # so that every possible prompt can be checked in every viewport.
 HARNESS = """
 import {createHud} from './hud.js'
-import {bank,choose} from './quiz.mjs'
+import {bank,tripleBank,choose} from './quiz.mjs'
 import {comparisons} from './comparisons.mjs'
 import {zones} from './ride.mjs'
 window.comparisons = comparisons
 window.zoneNames = zones
 window.hud = createHud(zones)
 window.all = bank.flat().map(q => choose([q]))
+window.third = tripleBank.flat().map((q,i) => choose([q], [], () => (i%3+.5)/3))
 window.s = {phase:'HOME', best:8531, q:all[0], stage:0, age:0, remain:7.5, side:0}
 window.display = input => { Object.assign(s,input); hud.draw(s) }
 display({})
@@ -58,12 +59,20 @@ async () => {
     check(bounds('h1').width<=innerWidth*.95, 'margin at each end of the title')
   check([...document.querySelectorAll('#menu button')].map(e=>e.id).join() ===
     'start,help,practice,ranksBtn', 'menu')
-  for(const el of document.querySelectorAll('header > *, #menu button, #menu p, h1')) {
+  for(const el of document.querySelectorAll('header > *, #menu button, #modes span, h1')) {
     const r = el.getBoundingClientRect()
     check(r.width > 0 && r.left >= -1 && r.top >= -1 &&
           r.bottom <= innerHeight+1 && r.right <= innerWidth+1, el.id || el.tagName)
     check(el.scrollWidth <= el.clientWidth+1, el.id + ' text overflow')
   }
+  display({triple:true})
+  const thirdLogo = document.querySelector('h1 img:not([hidden])')
+  await thirdLogo.decode()
+  check(logo.hidden && thirdLogo.alt==='3択ラッシュ' &&
+        document.querySelector('input[name=mode]:checked').value==='three','three-way title')
+  const modes = bounds('#modes')
+  check(modes.top>=bounds('h1').bottom-1 && modes.bottom<=bounds('#start').top,'mode selector spacing')
+  display({triple:false})
   const timer = document.querySelector('#timer')
   // The SVG has transparent margins, especially on the narrow 1. Measure
   // the ink of each numeral, not just the bounding box of its CSS layer.
@@ -243,7 +252,8 @@ async () => {
         'digits readable at phone widths')
   const [upper,lower] = [...document.querySelectorAll('#chains i')].map(el=>el.getBoundingClientRect())
   const [,panel,,digit,pause] = boxes
-  const buttons = [...document.querySelectorAll('#controls button')]
+  const buttons = [...document.querySelectorAll('#controls button:not([hidden])')]
+  check(buttons.length===2 && document.querySelector('#middle').disabled,'no centre in two-way mode')
   check(buttons.every(b=>getComputedStyle(b,'::after').backgroundImage.includes('answer.svg')),
         'studded metal frames on both choices')
   check(Math.abs(panel.width-panel.height)<1 && Math.abs(boxes[2].width-boxes[2].height)<1,
@@ -262,8 +272,8 @@ async () => {
     if(i < j) check(a.right <= b.left || b.right <= a.left || a.bottom <= b.top ||
                     b.bottom <= a.top, [items[i],items[j]])
   }))
-  const imgs = [...document.querySelectorAll('.face img')]
-  const elements = [...document.querySelectorAll('#question,.face,.face b')]
+  const imgs = buttons.map(el=>el.querySelector('img'))
+  const elements = [document.querySelector('#question'), ...buttons.flatMap(el=>[...el.querySelectorAll('.face,b')])]
   display({age:1.13,remain:6.37})
   const settled = bounds('#timer')
   const facts = document.querySelector('#explanation')
@@ -322,7 +332,51 @@ async () => {
           q.id+' text fits after error')
     if (q.id==='deck' || q.id==='noodles') checkFacts(q, true)
   }
-  display({q:all.find(q=>q.id==='deck')})
+  display({q:third[0],triple:true})
+  const three = [...document.querySelectorAll('#controls button:not([hidden])')]
+  const frames = three.map(el=>bounds('#'+el.id))
+  const pictures = three.map(el=>el.querySelector('img'))
+  const text = [...document.querySelectorAll('#question,.face,.face b')]
+  const fits = el=>el.scrollWidth<=el.clientWidth+1 && el.scrollHeight<=el.clientHeight+1
+  check(three.map(el=>el.id).join()==='left,middle,right','three panels visible')
+  check(frames[0].right<frames[1].left && frames[1].right<frames[2].left &&
+        frames.every(r=>Math.abs(r.top-frames[0].top)<1 && r.top>=bounds('#prompt').bottom-1 &&
+        r.bottom<=bounds('#hud').top+1),'three panels do not obstruct each other')
+  const lowerRight = id=>{
+    const r=bounds(id)
+    check(r.left>innerWidth*.7 && r.top>=frames[2].bottom-1 && r.top>innerHeight*.66,id+' lower right')
+  }
+  for (let i=0;i<5;i++) for (const fraction of [.025,.5,.91,.98]) {
+    display({age:(i+fraction)*1.5,remain:(5-i-fraction)*1.5})
+    check(timer.textContent===String(5-i),'three-way digit '+i)
+    lowerRight('#timer')
+  }
+  for (const [index,side] of [-1,2,1].entries()) {
+    display({phase:'ANSWER_LOCKED',side,age:.15,lockedRemain:5.2})
+    lowerRight('#countExit')
+    display({age:.4})
+    const r=bounds('#'+three[index].id)
+    check(Math.abs(r.left+r.width/2-innerWidth/2)<1 && three.every((b,i)=>
+      b.disabled && b.style.opacity===String(Number(i===index)) &&
+      b.getAttribute('aria-pressed')===String(i===index)),'lock '+side)
+    display({phase:'ANSWERING',side:0,age:1.13,remain:6.37})
+  }
+  for(const q of third) {
+    display({q})
+    if(q.images) await Promise.all(pictures.map(img=>img.decode()))
+    check(text.every(fits), q.id+' labels overflow')
+    check(three.every((b,i)=>!b.disabled && b.getAttribute('aria-label')===q.options[i] &&
+          b.querySelector('b').textContent===q.options[i] && pictures[i].hidden===!q.images &&
+          (!q.images || pictures[i].getAttribute('src')===q.images[i])), q.id+' card order')
+    checkFacts(q)
+    if(!q.images) continue
+    pictures[1].dispatchEvent(new Event('error'))
+    check(text.every(fits) && pictures.every(img=>img.hidden && !img.hasAttribute('src')) &&
+          three.every((b,i)=>b.querySelector('b').textContent===q.options[i]), q.id+' missing middle photo')
+    if(q.id==='tri-pouch') checkFacts(q,true)
+  }
+  display({q:all.find(q=>q.id==='deck'),triple:false})
+  check(three[1].hidden && three[1].disabled && !pictures[1].hasAttribute('src'),'switch back')
   await Promise.all(imgs.map(img=>img.decode()))
   check(imgs.every(img=>!img.hidden && img.naturalWidth>0), 'pictures restored on next question')
   for(const [side,age] of [[-1,0],[1,7.499],[-1,.45]]) {
@@ -532,7 +586,7 @@ async () => {
     hud.close()
   }
   check(document.documentElement.scrollHeight===innerHeight, 'vertical scroll')
-  return {questions: all.length, bad}
+  return {questions: all.length+third.length, bad}
 }
 """
 

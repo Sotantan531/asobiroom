@@ -1,4 +1,4 @@
-import { forest, junctionAt, forkPose, station } from './course.js'
+import { forest, junctionAt, forkPose, station, dividerTip } from './course.js'
 import { Batch, seed } from './surface.js'
 import { Vector3 } from '../billiards/vendor/three.module.min.js'
 
@@ -169,18 +169,28 @@ export function glacier(batch, s) {
     // when seen head-on through the whiteout. All three feet meet the ice.
     const rand = seed(Math.floor(fork.fork * 43))
     const { at } = station(fork.fork)
-    berg(batch, at, rand, 0, -1.68, 19.53, 1.49, 10.44, 2.85)
-    berg(batch, at, rand, -0.16, -1.74, 17.79, 0.72, 5.69, 1.56)
-    berg(batch, at, rand, 0.18, -1.54, 16.96, 0.48, 2.33, 0.93)
-    if (Math.floor(fork.fork) % 21 >= 7) arch(batch, station(fork.fork + 2.4).at, rand)
+    if (fork.triple) {
+      const { width, z } = dividerTip(true)
+      for (const k of both) {
+        berg(batch, at, rand, k * (width + 0.54), -1.68, z + 2.61, 1.13, 10.44, 2.79)
+        berg(batch, at, rand, k * (width + 0.18), -1.74, z + 0.98, 0.69, 5.69, 1.58)
+        berg(batch, at, rand, k * width, -1.54, z - 0.17, 0.45, 2.33, 0.96)
+      }
+    } else {
+      berg(batch, at, rand, 0, -1.68, 19.53, 1.49, 10.44, 2.85)
+      berg(batch, at, rand, -0.16, -1.74, 17.79, 0.72, 5.69, 1.56)
+      berg(batch, at, rand, 0.18, -1.54, 16.96, 0.48, 2.33, 0.93)
+    }
+    if (Math.floor(fork.fork) % 21 >= 7) arch(batch, station(fork.fork + 2.4, fork.triple ? 0 : 1).at, rand)
   }
-  const shared = fork && forkPose(offset).x < 5.7
-  const branches = shared ? both : [1]
+  const shared = fork && forkPose(offset).x < (fork.triple ? 8.5 : 5.7)
+  const branches = shared ? both : [fork?.selected]
   for (const branch of branches) {
-    const rand = seed(Math.floor(s * 7717) + branch * 9287)
+    const bank = branch ?? 1
+    const rand = seed(Math.floor(s * 7717) + bank * 9287)
     const track = station(s, branch)
     const { at } = track
-    const outside = shared && Math.sign(station(fork.straight, branch).f.dot(station(fork.fork).r))
+    const outside = shared && branch * fork.rightBranch
     for (const side of shared ? [outside] : both) {
       // A tall, split face behind a shelf and small broken slabs on the water.
       const r = 1.63 + rand() * 0.95
@@ -191,7 +201,7 @@ export function glacier(batch, s) {
         berg(batch, at, rand, side * (3.46 + rand() * 0.29), -1.93, -1.13, 1.21, 2.04 + rand() * 3.37, 1.61)
       // Use a private seed so the details never move the arch, the
       // opposite wall or any of the existing floes between attempts.
-      const wind = seed(8131 * s + 43 * side + 3 * branch)
+      const wind = seed(8131 * s + 43 * side + 3 * bank)
       if (wind() < 0.7)
         cornice(batch, at, side, wind, 1.63 + 2.54 * wind(), 1.36 + wind(), 1.96 + 0.38 * wind())
       if (wind() < 0.82)

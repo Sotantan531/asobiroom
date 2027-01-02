@@ -20,7 +20,7 @@ import { palaceDescent, palaceEaves, palaceHall } from './castle.js'
 import { windfall } from './treasure.js'
 import { gilt, lightSheets, sheets, dust } from './temple-material.js'
 import { forkPose, forkAngle, shrine } from './course.js'
-import { tuning, gate, legs } from './ride.mjs'
+import { tuning, gate, legs, direction } from './ride.mjs'
 
 const ease = (u) => T.MathUtils.smoothstep(u, 0, 1)
 const sides = [-1, 1]
@@ -117,20 +117,20 @@ export function createTemple() {
   const torches = nave.mesh(sheets(false, true), 0, 0, hallEntrance, light)
   const sentinels = []
   const curtain = nave.mesh(terminus())
-  const chamber = nave.mesh(
-    crossing({ entry, start: turnStart, run: exitRun, end, turn: tuning.turn, pose: forkPose }),
-  )
-  const icicles = nave.mesh(palaceEaves(chamber.geometry.userData.eaves))
-  const torchesInBend = nave.mesh(
-    sheets(false, false, false, chamber.geometry.userData.sconces),
-    0,
-    0,
-    0,
-    light,
-  )
+  // Build the alternate mouth under the loading screen. Only the
+  // gallery for the current mode is ever submitted to the renderer.
+  const galleries = [false, true].map((triple) => {
+    const chamber = nave.mesh(
+      crossing({ entry, start: turnStart, run: exitRun, end, turn: tuning.turn, pose: forkPose, triple }),
+    )
+    const { eaves, sconces } = chamber.geometry.userData
+    const icicles = nave.mesh(palaceEaves(eaves))
+    const torches = nave.mesh(sheets(false, false, false, sconces), 0, 0, 0, light)
+    return { chamber, icicles, torches }
+  })
   const lintel = screen(false),
     grille = screen(true)
-  const screens = sides.map((side) => {
+  const screens = [-1, 0, 1].map((side) => {
     const jamb = nave.mesh(lintel)
     const panel = nave.mesh(grille)
     for (const part of [jamb, panel]) {
@@ -212,7 +212,7 @@ export function createTemple() {
     texture(new URL('./crystal.webp', import.meta.url).href, uniforms.crystal),
   ])
 
-  function update({ s, time, phase, age, reduced, comfort, ice, forkSide = 0 }) {
+  function update({ s, time, phase, age, reduced, comfort, ice, forkSide = 0, triple = false }) {
     uniforms.winter.value = ice ? 1 : 0
     if (s < -40) phase = 'APPROACH'
     const won = phase === 'FINISH' || s > 0
@@ -230,19 +230,16 @@ export function createTemple() {
     uniforms.strike.value = stroke
     uniforms.drop.value = drop
     const branched = !!forkSide
+    const turn = direction(forkSide)
     const progress = s + exitRun
     const advance = s + turnStart
-    align(arm.node, forkSide)
-    align(vault.node, forkSide)
+    align(arm.node, turn)
+    align(vault.node, turn)
     const path = forkPose(advance)
-    const theta = forkSide * path.yaw
+    const theta = turn * path.yaw
     motes.visible = -s - hallEntrance < 9
     motes.rotation.y = -theta
-    motes.position.set(
-      forkSide * path.x - s * Math.sin(theta),
-      0,
-      branched ? path.z + s * (Math.cos(theta) - 1) : 0,
-    )
+    motes.position.set(turn * path.x - s * Math.sin(theta), 0, turn ? path.z + s * (Math.cos(theta) - 1) : 0)
     const outside = -s - hallEntrance
     castle.visible = !!ice && outside > -3
     facade.visible = !ice && outside > -3
@@ -284,19 +281,24 @@ export function createTemple() {
     for (const beast of keepers) beast.visible = chasm.visible
     vault.node.visible = opening > 0 || stroke > 0
     nave.node.visible = s < -end + 3
-    chamber.visible = branched
-    icicles.visible = !!ice && branched && advance > -26 && progress < exitRun - end + 3
-    torchesInBend.visible = branched && advance > -22
+    const active = galleries[Number(triple)]
+    for (const gallery of galleries) {
+      const visible = branched && gallery === active
+      gallery.chamber.visible = visible
+      gallery.icicles.visible = !!ice && visible && advance > -26 && progress < exitRun - end + 3
+      gallery.torches.visible = visible && advance > -22
+    }
     // After the divider is behind the camera, the other gallery cannot
     // be seen. Restrict the shared buffer to this bank of the bend.
+    const { chamber } = active
     const { arms, clear } = chamber.geometry.userData
-    const branch = branched && advance > clear ? arms[forkSide] : null
+    const branch = branched && advance > clear ? arms[turn] : null
     chamber.geometry.setDrawRange(branch?.start ?? 0, branch?.count ?? Infinity)
     const rise = ease(progress / (exitRun - end - 2))
     for (const { side, jamb, panel } of screens) {
-      jamb.visible = branched && (!branch || side === forkSide)
+      jamb.visible = branched && (triple || side !== 0) && (!branch || side === turn)
       panel.visible = jamb.visible && rise < 1
-      panel.position.y = side === forkSide ? 4.77 * rise : 0
+      panel.position.y = side === turn ? 4.77 * rise : 0
     }
     surround.visible = s < 2
     for (const [i, o] of leaves.entries()) {

@@ -1,3 +1,4 @@
+import { CENTER } from './choices.mjs'
 const $ = (id) => document.getElementById(id)
 export function bindControls(api) {
   const { start, ui, room, data, save, view, select, skip, pause, home, close, rank, retry } = api
@@ -31,6 +32,11 @@ export function bindControls(api) {
     }
   }
   $('start').onclick = () => start()
+  for (const el of document.querySelectorAll('[name="mode"]')) {
+    el.onchange = () => {
+      if (el.checked) api.setMode(el.value === 'three')
+    }
+  }
   $('wake').onclick = api.wake
   $('retry').onclick = retry
   $('skip').onclick = skip
@@ -100,7 +106,19 @@ export function bindControls(api) {
       pause()
       return
     }
-    const side = { ArrowRight: 1, KeyD: 1, ArrowLeft: -1, KeyA: -1 }[e.code]
+    if (!api.answering()) return
+    const middle = api.triple()
+    const side = {
+      ArrowRight: 1,
+      KeyD: 1,
+      ArrowLeft: -1,
+      KeyA: -1,
+      Digit1: -1,
+      Digit2: middle ? CENTER : 1,
+      Numpad1: -1,
+      Numpad2: middle ? CENTER : 1,
+      ...(middle && { ArrowUp: CENTER, KeyW: CENTER, Digit3: 1, Numpad3: 1 }),
+    }[e.code]
     if (side) {
       e.preventDefault()
       answer(side, e)
@@ -122,11 +140,25 @@ export function bindControls(api) {
     const dx = e.clientX - touch.x,
       dy = e.clientY - touch.y
     touch = null
-    if (Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx)) return
-    answer((Math.abs(dx) > 32 ? dx : e.clientX - innerWidth / 2) > 0 ? 1 : -1, e)
+    if (Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx)) {
+      if (api.triple() && dy < 0) answer(CENTER, e)
+      return
+    }
+    if (Math.abs(dx) > 32) return answer(dx > 0 ? 1 : -1, e)
+    if (api.triple()) {
+      // Use the actual centres: portrait, a wide phone and a safe-area
+      // inset all give different margins around the outside cards.
+      const middle = $('middle').getBoundingClientRect()
+      const left = $('left').getBoundingClientRect()
+      const right = $('right').getBoundingClientRect()
+      const a = (left.right + middle.left) / 2,
+        b = (middle.right + right.left) / 2
+      answer(e.clientX < a ? -1 : e.clientX > b ? 1 : CENTER, e)
+    } else answer(e.clientX > innerWidth / 2 ? 1 : -1, e)
   })
   for (const [el, side] of [
     [$('left'), -1],
+    [$('middle'), CENTER],
     [$('right'), 1],
   ])
     el.onclick = (e) => {

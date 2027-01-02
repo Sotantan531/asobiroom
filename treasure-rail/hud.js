@@ -10,7 +10,8 @@ import {
   titleCue,
   startCue,
 } from './ride.mjs'
-import { answerLines } from './quiz.mjs'
+import { answerLines, tripleLines } from './quiz.mjs'
+import { CENTER, chosenLabel, direction, lanes } from './choices.mjs'
 import { comparisons } from './comparisons.mjs'
 // All ride choreography uses the game's own clock, including a pause or a dropped frame.
 const $ = (id) => document.getElementById(id)
@@ -27,7 +28,7 @@ const unit = (x) => Math.min(1, Math.max(0, x))
 const smooth = (x) => unit(x) ** 2 * (3 - 2 * unit(x))
 const glyphs = (s) => Array.from(s).reduce((n, c) => n + (c.match(/[\x20-\x7e]/) ? 0.67 : 1), 0)
 const segmenter = typeof Intl.Segmenter === 'function' && new Intl.Segmenter('ja', { granularity: 'word' })
-const answerIds = ['left', 'right']
+const names = { [-1]: 'left', [CENTER]: 'middle', 1: 'right' }
 
 // The vanishing point is in the tunnel, below the centre of the final sign.
 // Project the board from there and catch it on a short, damped recoil.
@@ -106,21 +107,33 @@ function answers(q) {
   signs.dataset.tone = q.tone || ''
   signs.dataset.art = q.art || ''
   const clearPhoto = (photo) => {
+    photo.onerror = null
     photo.hidden = true
     photo.removeAttribute('src')
     photo.parentElement.style.removeProperty('--photo')
   }
-  // If either download fails, keep both choices readable and equally prominent.
+  // A missing image should never give away which card is correct.
   const fallback = () => signs.querySelectorAll('img').forEach(clearPhoto)
-  for (const [i, id] of answerIds.entries()) {
+  const triple = q.options.length === 3
+  show('middle', triple)
+  if (!triple) {
+    $('middle').disabled = true
+    $('middle').setAttribute('aria-pressed', 'false')
+    clearPhoto($('middle').querySelector('img'))
+  }
+  for (const [i, side] of lanes(triple).entries()) {
     const option = q.options[i]
-    const button = $(id)
+    const button = $(names[side])
     const label = button.querySelector('b')
-    const lines = q.images && q.art !== 'caption' ? [option] : answerLines(option)
+    const lines = triple
+      ? tripleLines(option)
+      : q.images && q.art !== 'caption'
+        ? [option]
+        : answerLines(option)
     label.replaceChildren(...lines.map((line) => child('span', line)))
     button.setAttribute('aria-label', option)
     const width = Math.max(...lines.map(glyphs))
-    label.className = width <= 3 ? 'short' : width >= 6 ? 'long' : ''
+    label.className = lines.length > 1 && triple ? 'stacked' : width <= 3 ? 'short' : width >= 6 ? 'long' : ''
     label.style.setProperty('--length', Math.max(1.5, width))
     const photo = button.querySelector('img')
     const src = q.images?.[i]
@@ -128,7 +141,9 @@ function answers(q) {
       clearPhoto(photo)
       continue
     }
-    photo.onerror = fallback
+    photo.onerror = () => {
+      if (photo.getAttribute('src') === src) fallback()
+    }
     photo.hidden = false
     photo.src = src
     if (q.art === 'wide') photo.parentElement.style.setProperty('--photo', 'url(' + src + ')')
@@ -143,14 +158,15 @@ function explain(q) {
   const pair = comparisons[q.id]
   board.className = pair ? 'compare' : 'detail'
   board.replaceChildren()
-  const choices = pair ? [0, 1] : [q.right === -1 ? 0 : 1]
+  const order = lanes(q.options.length === 3)
+  const choices = pair ? [0, 1] : [order.indexOf(q.right)]
   for (const i of choices) {
     const option = q.options[i]
     const correct = option === q.correct
     const section = child('div', '')
     const label = child('div', '')
     label.className = 'caption'
-    const photo = $(answerIds[i]).querySelector('img')
+    const photo = $(names[order[i]]).querySelector('img')
     if (
       q.images &&
       (!pair || q.images[0] !== q.images[1]) &&
@@ -164,7 +180,7 @@ function explain(q) {
       label.append(copy)
     }
     const preset = answerLines(option)
-    const lines = preset.length > 1 ? preset : wrap(option, 5)
+    const lines = order.length === 3 ? tripleLines(option) : preset.length > 1 ? preset : wrap(option, 5)
     const name = child('b', '')
     name.append(...lines.map((part) => child('span', part)))
     name.style.setProperty('--chars', Math.max(...lines.map(glyphs)))
@@ -235,7 +251,7 @@ function drawBoard(intro, age, reduced) {
   $('question').style.transform = reduced || !pop ? '' : 'scale(' + (1 + 0.045 * pop) + ')'
 }
 
-function drawChoice(phase, stage, side, age, reduced) {
+function drawChoice(phase, stage, side, age, reduced, triple) {
   const intro = phase === 'QUESTION_INTRO'
   const locked = phase === 'ANSWER_LOCKED'
   drawBoard(intro, age, reduced)
@@ -252,15 +268,15 @@ function drawChoice(phase, stage, side, age, reduced) {
   const scale = 1 - (1 - arrive) * (last ? 0.91 : 0.94) - fade * 0.18
   $('prompt').style.opacity = 1 - fade
 
-  for (const [i, id] of answerIds.entries()) {
-    const picked = locked && side === i * 2 - 1
-    const button = $(id)
+  for (const lane of lanes(triple)) {
+    const picked = locked && side === lane
+    const button = $(names[lane])
     const active = String(picked)
     if (button.getAttribute('aria-pressed') !== active) button.setAttribute('aria-pressed', active)
     const disabled = phase !== 'ANSWERING'
     if (button.disabled !== disabled) button.disabled = disabled
     const amount = picked ? 1 - depart : 1 + (reduced ? 0 : depart * 2)
-    button.style.setProperty('--shift', (i * 2 - 1) * amount)
+    button.style.setProperty('--shift', direction(lane) * amount)
     button.style.opacity = visible * (1 - (picked ? fade : depart))
     button.style.transform = reduced || scale === 1 ? '' : `scale(${scale})`
   }
@@ -473,7 +489,7 @@ export function createHud(zones) {
     $('progress').append(plate)
     return plate
   })
-  let lastPhase, lastStage, lastPractice, lastBest, lastQuestion, lastExplanation, titleDone
+  let lastPhase, lastStage, lastPractice, lastBest, lastQuestion, lastExplanation, titleDone, lastMode
 
   function open(id) {
     const settings = id === 'settings'
@@ -509,10 +525,11 @@ export function createHud(zones) {
     open('ranks')
   }
 
-  function result({ name, stage, practice, score, best, clears, record, history }) {
+  function result({ name, stage, practice, score, best, clears, record, history, triple }) {
     const count = history.filter((q) => q.ok).length
     const won = !!history.at(-1)?.ok
-    $('player').textContent = practice ? '練習' : (name || '探検家') + ' の冒険記録'
+    $('player').textContent =
+      (triple ? '３択　' : '２択　') + (practice ? '練習' : (name || '探検家') + ' の冒険記録')
     const practiceTitle = stage === 4 ? '練習結果' : '正解！'
     $('result').querySelector('h2').textContent = practice
       ? won
@@ -538,7 +555,7 @@ export function createHud(zones) {
           'strong',
           (q.ok ? '○ ' : '× 正解は ') +
             q.correct +
-            (q.ok ? '' : q.side ? '　（選択　' + q.wrong + '）' : '　（未選択）'),
+            (q.ok ? '' : q.side ? '　（選択　' + chosenLabel(q) + '）' : '　（未選択）'),
         )
         item.append((practice ? '' : i + 1 + '. ') + q.q, correct, child('small', q.note))
         return item
@@ -554,6 +571,7 @@ export function createHud(zones) {
   function draw({
     phase,
     stage,
+    triple = false,
     practice,
     age,
     remain,
@@ -571,7 +589,24 @@ export function createHud(zones) {
       playing = !home && phase !== 'RESULT'
     const panels = ['QUESTION_INTRO', 'ANSWERING', 'ANSWER_LOCKED'].includes(phase)
     const correct = phase === 'CORRECT'
-    const changed = phase !== lastPhase || stage !== lastStage || practice !== lastPractice
+    const changed =
+      phase !== lastPhase || stage !== lastStage || practice !== lastPractice || triple !== lastMode
+    if (triple !== lastMode) {
+      lastMode = triple
+      const label = triple ? '３択' : '２択'
+      document.title = document.title.replace(/^[23]択/, triple ? '3択' : '2択')
+      $('game').classList.toggle('triple', triple)
+      $('game').setAttribute('aria-label', label + 'クイズ')
+      $('training').querySelector('h2').textContent = label + 'の練習'
+      $('ranks').querySelector('h2').textContent = label + 'ランキング'
+      for (const el of document.querySelectorAll('[name="mode"]'))
+        el.checked = (el.value === 'three') === triple
+      $('title')
+        .querySelectorAll('img')
+        .forEach((el, i) => {
+          el.hidden = i !== Number(triple)
+        })
+    }
     if (changed) {
       $('app').dataset.scene = phase
       show('loading', false)
@@ -633,7 +668,7 @@ export function createHud(zones) {
     }
     const parcels = phase === 'QUESTION_INTRO' && stage === 4 && age >= cues.choices
     show('parcels', parcels)
-    if (panels && (phase !== 'ANSWERING' || changed)) drawChoice(phase, stage, side, age, reduced)
+    if (panels && (phase !== 'ANSWERING' || changed)) drawChoice(phase, stage, side, age, reduced, triple)
     const counting = phase === 'ANSWERING' && remain > 0
     const exiting = phase === 'ANSWER_LOCKED' && lockedRemain > 0 && !reduced && age < 0.18
     show('timer', counting)

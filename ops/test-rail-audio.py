@@ -19,10 +19,10 @@ parser.add_argument('--bridge', type=Path, help='Export the fifth right-turn win
 parser.add_argument('--gameover', type=Path, help='Export right-turn lava, river and dungeon losses up to the results screen')
 parser.add_argument('--port', type=int, default=3022)
 parser.add_argument('--preview', action='store_true', help='Test the unpacked private DEV build at /dev/treasure-rail/')
-parser.add_argument('--route', default='LRLRL', help='Five correct sides, in order (L or R)')
+parser.add_argument('--route', default='LRLRL', help='Five correct sides. Use C to include the third lane.')
 args = parser.parse_args()
-if len(args.route) != 5 or set(args.route) - set('LR'):
-    parser.error('--route requires five letters, each L or R')
+if len(args.route) != 5 or set(args.route) - set('LCR'):
+    parser.error('--route requires five letters, each L, C or R')
 base = f'http://127.0.0.1:{args.port}/' + ('dev/' if args.preview else '') + 'treasure-rail/'
 shell = '''<!doctype html><html><head><link rel="icon" href="data:,"></head>
 <body><script src="../asobi-runtime.js"></script></body></html>'''
@@ -340,8 +340,12 @@ mix = '''async ({mode,route}) => {
   const cliff=mode==='underwater'||mode==='drop'
   const bridge=['win','lose','bridge-timeout'].includes(mode)
   const lava=['lava','mute-loss','late-loss','music-only','effects-only'].includes(mode)
-  const choice=i=>cliff||bridge||lava?1:route[i]==='L'?-1:1
-  const journey = new Journey(undefined,i=>({right:(mode==='drop'||mode==='lose'||lava?-1:1)*choice(i)}))
+  const triple=route.includes('C') && ['score','clear','loss','ice-loss','rapid','timeout'].includes(mode)
+  const choice=i=>cliff||bridge||lava?1:triple&&route[i]==='C'?2:route[i]==='L'?-1:1
+  const journey = new Journey(undefined,i=>({
+    right:(mode==='drop'||mode==='lose'||lava?-1:1)*choice(i),
+    options:triple?['L','C','R']:['L','R']
+  }))
   let lost=0, last='', repeats=0
   let ticks=0, previousSecond=0
   const switches=[]
@@ -350,7 +354,7 @@ mix = '''async ({mode,route}) => {
   function advance() {
     const {currentTime:time}=engine
     if (((mode==='opening'||time>1) && journey.phase==='HOME') || (losing && journey.phase==='RESULT' && lost<5)) {
-      journey.start(time*1000,losing?lost++:cliff?3:bridge?4:0,cliff||bridge||lava,winter)
+      journey.start(time*1000,losing?lost++:cliff?3:bridge?4:0,cliff||bridge||lava,winter,triple)
       if(lava) journey.next(time*1000)
     }
     if(mode==='skip' && journey.phase==='INTRO' && time>2) journey.next(time*1000)
@@ -361,7 +365,8 @@ mix = '''async ({mode,route}) => {
     const wait=mode==='score'?[.35,7.44,7.6,8.65,9.8][journey.stage]:
       mode==='clear'||losing?6.2:mode==='rapid'?0:.3
     if (journey.phase==='ANSWERING' && !['timeout','bridge-timeout','opening','skip'].includes(mode) && time*1000-journey.since>=wait*1000) {
-      const answer=(losing?-1:1)*choice(journey.stage)
+      const correct=choice(journey.stage)
+      const answer=losing?(triple?(correct===2?-1:2):-correct):correct
       if(!journey.select(answer,time*1000) || journey.phase!=='ANSWER_LOCKED')
         throw Error('First input did not commit')
     }
@@ -371,7 +376,7 @@ mix = '''async ({mode,route}) => {
         throw Error('A later input replaced the committed answer')
     }
     const frame=journey.frame(time*1000)
-    routeFrame(frame.routes)
+    routeFrame(frame.routes,frame.triple)
     camera(frame,false)
     const second=Math.ceil(frame.remaining/tuning.beat)
     if(second && second!==previousSecond) ticks++
@@ -379,7 +384,7 @@ mix = '''async ({mode,route}) => {
     if(frame.phase==='ANSWERING' && (frame.curve>1e-4 || Math.abs(frame.speed-tuning.rolling)>1e-8))
       throw Error('Unexpected bend or speed during countdown')
     const {fork,straight}=legs[frame.stage]
-    const turning=frame.phase==='SUSPENSE' && frame.side && frame.d>fork && frame.d<straight
+    const turning=frame.phase==='SUSPENSE' && Math.abs(frame.side)===1 && frame.d>fork && frame.d<straight
     if(!turning && frame.bank) throw Error('Bank outside the switch')
     if(frame.phase==='SUSPENSE' && frame.d>=fork && switches.at(-1)?.stage!==frame.stage) {
       switches.push({time,side:frame.side,stage:frame.stage})
@@ -842,7 +847,9 @@ mix = '''async ({mode,route}) => {
     const seconds=p.onset-locks[i].onset
     if(Math.abs(seconds-(mode.endsWith('timeout')?1.05:4))>1e-6) throw Error('Lock duration '+seconds)
   }
-  const wheel=wheelShots.map(({when,end,offset,playback,levels},i)=>{
+  const bends=switches.flatMap(({side},i)=>Math.abs(side)===1?[i]:[])
+  const wheel=wheelShots.map(({when,end,offset,playback,levels},index)=>{
+    const i=bends[index]
     if(!approaches[i] || !switches[i]?.side) throw Error('Wheel sound without a turn')
     const turn=approaches[i].onset+1
     const late=when-turn
@@ -946,6 +953,9 @@ with sync_playwright() as pw:
         else:
             assert 0.05 < result['peak'] < 1
         expected = 0 if mode in ('opening', 'skip', 'timeout', 'bridge-timeout') else 5 if mode in ('score', 'clear', 'loss', 'ice-loss') else 1
+        if 'C' in args.route and mode in ('score','clear','loss','ice-loss','rapid'):
+            expected = sum(abs(turn['side']) == 1 for turn in result['turns'])
+            assert [w['side'] for w in result['wheel']] == [t['side'] for t in result['turns'] if abs(t['side']) == 1]
         assert len(result['wheel']) == expected, result
         if mode == 'opening':
             print('Intro monitoring', result['opening'], flush=True)
@@ -971,7 +981,9 @@ with sync_playwright() as pw:
             assert result['ticks'] == 25, result
             assert len(result['turns']) == 5, result
             for turn, side in zip(result['turns'], args.route, strict=True):
-                expected = (1 if side == 'R' else -1) * (-1 if mode in ('loss','ice-loss') else 1)
+                expected = {'L':-1,'R':1,'C':2}[side]
+                if mode in ('loss','ice-loss'):
+                    expected = (-1 if side == 'C' else 2) if 'C' in args.route else -expected
                 assert turn['side'] == expected and turn['peak'] > 0.05, turn
             for before, after in result['peaks']:
                 assert before < after * .35, result

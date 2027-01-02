@@ -1,5 +1,5 @@
 import { Vector3 } from '../billiards/vendor/three.module.min.js'
-import { station, forest, forkPose } from './course.js'
+import { station, forest, forkPose, dividerTip, junctionAt } from './course.js'
 import { pitFrame, ledge, torch, stem } from './timbering.js'
 import { seed } from './surface.js'
 import { tuning, smooth, mix } from './ride.mjs'
@@ -107,7 +107,7 @@ export function canopy(batch, s, rand, branch) {
         y = low + 0.098 * x * x + tilt * x,
         z = x * skew + strand * (1.1 - x * 0.34) + 0.13 * sin(x * 2)
       const p = at(x, y, z)
-      if (branch && Math.abs(i) === 10) shoots.push([Math.sign(i), p])
+      if (branch !== undefined && Math.abs(i) === 10) shoots.push([Math.sign(i), p])
       if (prev) batch.beam(prev, p, width, width, 1, 1.24, 0)
       prev = p
       if (Math.abs(i) > 8 || rand() < (strand ? 0.64 : 0.26)) continue
@@ -472,29 +472,27 @@ export function landmark(batch, s, rand) {
     stem(batch, rope, 0.034, 5, 1, 1.16, 0.39, 0.84)
   }
 }
-// Both faces of the spur share a jagged leading edge on the incoming
-// centre plane. Sweep them back along the two inner banks. No isolated
-// obstacle in the switch, and no view through the gap between two tubes.
-function divide(batch, leg, fork, jungle, ice) {
+// Both faces share a jagged leading edge. At a three-way switch
+// each spur flanks the central bore and follows one curved bank.
+function divide(batch, leg, entry, jungle, ice, arm) {
   const layers = [-13, -3.7, -1.46, -0.62, 0.08, 0.61, 1.38, 2.05, 2.73, 3.22, 4.31, 5.68, 7.35, 10]
-  const start = 16.7
-  const lip = forkPose(start)
-  const z = start - lip.z + lip.x * Math.tan(lip.yaw)
-  for (const branch of [-1, 1]) {
-    const side = Math.sign(station(leg.straight, branch).f.dot(fork.r))
+  const { start, width: clearance, z } = dividerTip(!!arm)
+  const tip = (x, y, d) => entry.at(arm * clearance + x, y, d)
+  for (const branch of arm ? [arm * leg.rightBranch, 0] : [-1, 1]) {
+    const side = branch ? branch * leg.rightBranch : -arm
     let prev
     for (let i = 0; i <= 24; i++) {
-      const { at } = station(leg.fork + start + i * 0.8, branch)
+      const { at } = station(leg.fork + (branch ? start : z) + i * 0.8, branch)
       const row = []
       const grow = smooth(i / 4)
       for (let j = 0; j < layers.length; j++) {
         const y = layers[j]
         const cut = sin(j * 1.88 + i * 0.79) * 0.19 + sin(j * 4.82 + i * 1.63) * 0.125
-        const width = mix(lip.x / cos(lip.yaw), (jungle ? 2.72 : 2.45) + cut, grow)
+        const width = mix(clearance, (jungle ? 2.72 : 2.45) + cut, grow)
         const crown = jungle ? 0 : 1.74 * smooth((y - 2.19) / 2.06)
         const p = i
           ? at(-side * (width - crown), y + grow * cut * 0.61, cut * 0.64)
-          : fork.at(0, y, z + 0.2 * sin(j * 1.62) - crown)
+          : tip(0, y, z + 0.2 * sin(j * 1.62) - crown)
         row.push(
           batch.vertex(p, i * 0.189, y * 0.26, jungle ? 7 : 0, 1.04 + cut, Math.max(0.18, 1.52 - y * 0.27)),
         )
@@ -505,23 +503,23 @@ function divide(batch, leg, fork, jungle, ice) {
   }
   if (ice) return
   if (!jungle) {
-    // The central upright belongs to the nose, behind the crossing.
-    const at = (x, y, d = 0) => fork.at(x, y, z - 0.32 + d)
+    // The upright belongs to the nose, behind the crossing.
+    const at = (x, y, d = 0) => tip(x, y, z - 0.32 + d)
     batch.beam(at(0, -11.2), at(0, 3.62), 0.34, 0.36, 1, 1.19)
     for (const h of [0.36, 0.52, 2.13, 3.09]) batch.beam(at(0, h), at(0, h + 0.1), 0.42, 0.41, 3)
     for (const k of [-1, 1]) batch.beam(at(0, 2.57), at(k * 1.16, 3.58), 0.23, 0.26, 1)
     torch(batch, at, 0, 1.41)
     return
   }
-  const rand = seed(6391 + Math.floor(leg.fork))
+  const rand = seed(6391 + Math.floor(leg.fork) + arm * 997)
   // Moss and roots wrap around the rock, leaving the sleeper ends clear.
-  const root = fork.at(0, 3.78, z - 0.55)
-  boulder(batch, fork.at(0, 1.04, z + 0.88), 0.88, 4.61, 7, rand)
-  boulder(batch, fork.at(0, -0.62, z + 0.2), 0.74, 1.31, 7, rand)
+  const root = tip(0, 3.78, z - 0.55)
+  boulder(batch, tip(0, 1.04, z + 0.88), 0.88, 4.61, 7, rand)
+  boulder(batch, tip(0, -0.62, z + 0.2), 0.74, 1.31, 7, rand)
   for (const k of [-1, 1]) {
     let from = root
     for (let i = 1; i <= 10; i++) {
-      const p = fork.at(k * (0.13 + 0.12 * sin(i * 0.74)), 3.78 - 0.56 * i, z - 0.43 - 0.27 * cos(i * 1.23))
+      const p = tip(k * (0.13 + 0.12 * sin(i * 0.74)), 3.78 - 0.56 * i, z - 0.43 - 0.27 * cos(i * 1.23))
       batch.beam(from, p, 0.23, 0.28, 1, 0.89, 0)
       if (i >= 4) blade(batch, p, i * 1.7, 0.51, -0.19, 0.19, 0.83, rand)
       from = p
@@ -530,16 +528,7 @@ function divide(batch, leg, fork, jungle, ice) {
   for (let j = 0; j < 16; j++)
     blade(batch, root, j * 0.69, 1.8 + rand() * 1.56, rand() - 0.71, 0.5, rand(), rand, j % 4 === 1)
   for (let j = 0; j < 12; j++)
-    blade(
-      batch,
-      fork.at(0, 0.16, z - 0.31),
-      j * 0.52,
-      0.56 + rand() * 0.27,
-      0.65 * rand(),
-      0.18,
-      rand(),
-      rand,
-    )
+    blade(batch, tip(0, 0.16, z - 0.31), j * 0.52, 0.56 + rand() * 0.27, 0.65 * rand(), 0.18, rand(), rand)
 }
 
 // A single framed gallery up to the crossing. After the central
@@ -550,15 +539,19 @@ function header(batch, fork, n) {
   const at = (a, y, d = 0) => fork.at(a, y, n - z - 2.32 * sin(yaw) + d)
   pitFrame(batch, at, n, w, 3.22, -11.2, n === 3 ? 0 : 2)
 }
-export function bores(batch, leg, rand, ice = false, crown = () => batch) {
+export function bores(batch, segment, rand, ice = false, crown = () => batch) {
+  const leg = junctionAt(segment.fork)
+  if (!leg) return
   const jungle = leg.fork > forest
   const fork = station(leg.fork)
-  divide(batch, leg, fork, jungle, ice)
+  for (const arm of leg.triple ? [-1, 1] : [0]) divide(batch, leg, fork, jungle, ice, arm)
   if (ice) return
-  if (!jungle) for (const n of [-6, 3, 11]) header(batch, fork, n)
-  const mouth = 20
-  for (const branch of [-1, 1]) {
-    const side = Math.sign(station(leg.straight, branch).f.dot(fork.r))
+  if (!jungle) for (const n of leg.triple ? [-6, 3, 11, 17] : [-6, 3, 11]) header(batch, fork, n)
+  if (jungle && leg.triple) canopy(batch, leg.fork + 17, rand, 0)
+  const mouth = leg.triple ? 26 : 20
+  for (const branch of leg.triple ? [-1, 1, 0] : [-1, 1]) {
+    const side = branch ? branch * leg.rightBranch : 1
+    const far = leg.triple && branch !== leg.selected ? tuning.forkMouth + 20 : tuning.turn + 10
     if (jungle) {
       // Each curved bank has several independently visible crowns. The
       // shared fork and its floor remain one continuous, watertight mesh.
@@ -567,8 +560,8 @@ export function bores(batch, leg, rand, ice = false, crown = () => batch) {
       // spans the fork before either bank has diverged.
       if (branch === 1) canopy(batch, leg.fork + 5, rand, branch)
       const bank = station(leg.fork + 3.6, branch)
-      boulder(batch, bank.at(side * 4.45, 0.83), 1.51, 4.18, 7, seed(3862 + side))
-      for (let n = 6; n <= tuning.turn + 10; n += 3) {
+      if (branch) boulder(batch, bank.at(side * 4.45, 0.83), 1.51, 4.18, 7, seed(3862 + side))
+      for (let n = branch ? 6 : 24; n <= far; n += 3) {
         if (n % 18 === 6) bankLeaves = crown(branch, leg.fork + n)
         const batch = bankLeaves
         const { at } = station(leg.fork + n, branch)
@@ -576,7 +569,7 @@ export function bores(batch, leg, rand, ice = false, crown = () => batch) {
         for (const k of [side, -side]) {
           // Keep the inside open until each bank fits on its own side of
           // the fork. A frond on the opposite path can otherwise cross ours.
-          if (k === -side && forkPose(n).x < 5.6) continue
+          if ((!branch || k === -side) && forkPose(n).x < (leg.triple ? 8.5 : 5.6)) continue
           if (n % 6 === (k === side ? 0 : 3)) thicket(batch, at, k, seed(2933 * n + k), 0.71)
           const x = k * (3.58 + rand() * 0.48)
           const h = 4.6 + rand() * 5
@@ -611,7 +604,7 @@ export function bores(batch, leg, rand, ice = false, crown = () => batch) {
       continue
     }
     let prev
-    const length = tuning.turn + 11 - mouth
+    const length = far + 1 - mouth
     for (let i = 0; i <= length; i++) {
       const dist = leg.fork + mouth + i
       const { at } = station(dist, branch)

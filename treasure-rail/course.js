@@ -1,6 +1,7 @@
 import { Vector3, Quaternion, Matrix4 } from '../billiards/vendor/three.module.min.js'
 import {
   tuning,
+  direction,
   legs,
   gate,
   crest,
@@ -59,45 +60,64 @@ export function forkPose(distance) {
     yaw: heading(clamp(distance / tuning.turn)),
   }
 }
+// Where the inner bank of a bend meets the straight's bank. Both
+// galleries start with the same clearance measured normal to the rails.
+export function dividerTip(triple = false) {
+  const start = triple ? 22.5 : 16.7
+  const { x, z, yaw } = forkPose(start)
+  const width = x / (cos(yaw) + Number(triple))
+  return { start, width, z: start - z + width * sin(yaw) }
+}
 // Each join maps the old straight's local coordinates to the new heading.
 // Construct only for committed sides. Unplayed sections are straight.
 const up = new Vector3(0, 1, 0)
 let turns = [],
+  threeWay = false,
   joins = []
-export function routeFrame(routes = []) {
-  if (turns.length === routes.length && turns.every((side, i) => side === routes[i])) return
+export function routeFrame(routes = [], triple = false) {
+  if (triple === threeWay && turns.length === routes.length && turns.every((side, i) => side === routes[i]))
+    return
   turns = Array.from(routes)
+  threeWay = triple
   joins = []
   let headingIn = 0
   for (let i = 0; i < legs.length; i++) {
-    const dir = turns[i]
-    if (!dir) continue
+    if (!turns[i]) continue
+    const dir = direction(turns[i])
     const { fork, straight } = legs[i]
     const origin = locate(fork).p
-    const exit = new Vector3(dir * forkX, 0, forkShortening - tuning.turn)
+    const exit = new Vector3(dir * forkX, 0, (dir ? forkShortening : 0) - tuning.turn)
       .applyAxisAngle(up, -headingIn)
       .add(origin)
     const out = headingIn + dir * forkAngle
     joins.push({
       fork,
       straight,
+      triple,
+      // Branch 0 is the through line. Branch 1 is the chosen bend,
+      // or the right bend if the rider goes straight. -1 is its mirror.
+      selected: dir ? 1 : 0,
+      rightBranch: dir || 1,
       dir,
       headingIn,
       out,
       origin,
       exit,
+      incoming: new Vector3(sin(headingIn), 0, -cos(headingIn)),
       forward: new Vector3(sin(out), 0, -cos(out)),
     })
     headingIn = out
   }
 }
 export function routeKey(s) {
-  let key = 0
-  for (let i = 0; i < legs.length && s > legs[i].fork; i++) key = key * 3 + (turns[i] || 0) + 1
+  // Distinguish a committed straight, a timeout and the same turns
+  // played on a different number of tracks, even across a retry.
+  let key = Number(threeWay)
+  for (let i = 0; i < legs.length && s > legs[i].fork; i++) key = key * 4 + (turns[i] || 0) + 1
   return key
 }
 export function junctionAt(s, margin = 0, trail = 0) {
-  return legs.find((leg, i) => turns[i] && s >= leg.fork - margin && s <= leg.straight + trail)
+  return joins.find((leg) => s >= leg.fork - margin && s <= leg.straight + trail)
 }
 // Pitch is a function of distance along the rail. Round off the crest
 // and use a longer radius at the faster bottom of the drop. Integrating
@@ -125,16 +145,18 @@ function incline(s) {
     i = Math.floor(u)
   return profile[i].clone().lerp(profile[i + 1] || profile[i], u - i)
 }
-function locate(s, side = 1) {
+function locate(s, branch) {
   if (s < valley) return { p: incline(s), yaw: 0, pitch: descent(s) }
   for (let i = joins.length - 1; i >= 0; --i) {
     const j = joins[i]
     if (s < j.fork) continue
-    if (s < j.straight || (side === -1 && s < j.straight + 50)) {
+    if (s < j.straight || (branch !== undefined && branch !== j.selected && s < j.straight + 50)) {
       const t = s - j.fork
+      const dir = branch === undefined ? j.dir : branch * j.rightBranch
+      if (!dir) return { p: j.origin.clone().addScaledVector(j.incoming, t), yaw: j.headingIn }
       const { x, z, yaw } = forkPose(t)
-      const p = new Vector3(j.dir * side * x, 0, z - t).applyAxisAngle(up, -j.headingIn).add(j.origin)
-      return { p, yaw: j.headingIn + j.dir * side * yaw }
+      const p = new Vector3(dir * x, 0, z - t).applyAxisAngle(up, -j.headingIn).add(j.origin)
+      return { p, yaw: j.headingIn + dir * yaw }
     }
     const p = j.exit.clone().addScaledVector(j.forward, s - j.straight)
     return { p, yaw: j.out }
@@ -144,8 +166,8 @@ function locate(s, side = 1) {
 export function center(s) {
   return locate(s).p
 }
-export function station(s, side = 1) {
-  const { p: origin, yaw, pitch = 0 } = locate(s, side)
+export function station(s, branch) {
+  const { p: origin, yaw, pitch = 0 } = locate(s, branch)
   const f = new Vector3(sin(yaw) * cos(pitch), -sin(pitch), -cos(yaw) * cos(pitch)),
     r = f.clone().cross(up).normalize(),
     u = r.clone().cross(f)
@@ -203,7 +225,7 @@ export function lens(cam) {
     const leg = legs[stage]
     const falling = phase === 'WRONG' || phase === 'PLUNGE'
     const rescue = phase === 'RESCUE'
-    const onTurn = phase === 'SUSPENSE' && side && d > leg.fork && d < leg.straight
+    const onTurn = phase === 'SUSPENSE' && direction(side) && d > leg.fork && d < leg.straight
     const turnDistance = d - leg.fork
     const arc = clamp(turnDistance / tuning.turn)
     // Let the rails lead the eye into the bend. A long look-ahead here

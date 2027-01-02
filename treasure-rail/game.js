@@ -1,9 +1,9 @@
 import { createView } from './view.js'
 import { createAudio } from './audio.js'
 import { createHud } from './hud.js'
-import { bank, choose, deal, remember, warmAnswers } from './quiz.mjs'
+import { bank, tripleBank, choose, deal, remember, warmAnswers } from './quiz.mjs'
 import { Journey, zones, launchTime, contactTime, tuning, startCue, chute } from './ride.mjs'
-import { data, save, record, ranks, warning } from './records.js'
+import { data, save, record, ranks, records, warning } from './records.js'
 import { bindControls } from './controls.js'
 
 const room = window.AsobiRoom,
@@ -43,11 +43,20 @@ const journey = new Journey(
   },
   (stage) => {
     const q = deck[stage]
-    data.recent = remember(data.recent, q.id)
+    const book = records(journey.triple)
+    book.recent = remember(book.recent, q.id)
     save()
     return q
   },
 )
+const pool = () => (journey.triple ? tripleBank : bank)
+function setMode(triple) {
+  if (journey.phase !== 'HOME' || dialog.open || journey.triple === triple) return
+  journey.triple = data.triple = triple
+  save()
+  warmAnswers(pool()[0], records(triple).recent)
+  tick(true)
+}
 function dismiss() {
   ui.close()
   if (clock.paused) room.resume()
@@ -61,6 +70,7 @@ function home() {
   dismiss()
   journey.stage = 0
   journey.ice = false
+  journey.triple = !!data.triple
   journey.round = journey.q = null
   journey.practice = false
   journey.history = []
@@ -70,7 +80,7 @@ function home() {
   // Only the initial title needs an autoplay gesture.
   waiting = !lastFrame && audio.needsTap()
   journey.enter('HOME', now())
-  warmAnswers(bank[0], data.recent)
+  warmAnswers(pool()[0], records(journey.triple).recent)
   tick(true)
 }
 function wake() {
@@ -85,14 +95,15 @@ function start(stage = 0, practice = false, retry = false, ice = false) {
   dismiss()
   audio.unlock()
   at = Date.now()
-  deck = practice ? { [stage]: choose(bank[stage], data.recent) } : deal(data.recent)
+  const { recent } = records(journey.triple)
+  deck = practice ? { [stage]: choose(pool()[stage], recent) } : deal(recent, Math.random, journey.triple)
   for (const q of Object.values(deck)) {
     new Set(q.images).forEach((src) => {
       const img = new Image()
       img.src = src
     })
   }
-  journey.start(now(), stage, practice, practice ? ice : undefined)
+  journey.start(now(), stage, practice, practice ? ice : undefined, journey.triple)
   if (!stage && (retry || practice)) journey.next(now())
   tick(true)
 }
@@ -120,7 +131,7 @@ function current() {
   return {
     ...f,
     waiting,
-    best: data.best || 0,
+    best: records(f.triple).best || 0,
     skip: ['INTRO', 'FINISH'].includes(f.phase),
     reduced: data.reduced,
     comfort: data.comfort,
@@ -167,10 +178,8 @@ function state() {
   }
 }
 async function init() {
-  const logo = document.querySelector('#title img')
-  const decoded = (logo.decode?.() ?? Promise.resolve()).catch(() => {
-    $('title').textContent = logo.alt
-  })
+  const logo = $('title').querySelectorAll('img')[Number(!!data.triple)]
+  const decoded = (logo.decode?.() ?? Promise.resolve()).catch(() => {})
   view = await createView($('world'), manual)
   if (data.quality) view.quality(data.qualityMax ? 2.5 : data.quality)
   // Warm the actual entrance while the loading screen is still opaque.
@@ -180,6 +189,8 @@ async function init() {
   await new Promise(requestAnimationFrame)
   controls = bindControls({
     start,
+    setMode,
+    triple: () => journey.triple,
     ui,
     room,
     data,
@@ -194,7 +205,7 @@ async function init() {
     close,
     answering,
     retry: () => start(journey.practice ? journey.stage : 0, journey.practice, true, journey.ice),
-    rank: () => ui.ranking(ranks),
+    rank: () => ui.ranking(ranks(journey.triple)),
     unlock: () => {
       if (journey.phase === 'HOME') audio.unlock()
     },

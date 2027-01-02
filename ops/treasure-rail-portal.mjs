@@ -1,6 +1,6 @@
 // Refresh only the authenticated rail preview and its DEV listing.
 export function updateRail(source, build, bytes, updated) {
-  const previous = '4fc36e43802918aa159bf55b598c01b3bb3e34b4'
+  const previous = '4b94193de947a3ae0203f2d2e6ad6d2c1ccde26d'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -29,20 +29,21 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2027-01-02T04:22:54.000Z',
-    '急降下から第1問へ曲がつながり、正解を重ねるごとに演奏が盛り上がります。判定の直前に最後の連打が響きます。',
-    9487587,
+    '2027-01-02T04:55:12.000Z',
+    '最後の橋を渡ると宝物庫の扉が開き、宝箱から「CLEARED」が飛び出します。第5問の解説は結果画面で読めます。',
+    9487575,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
   return source
+    .replace(row, row.replace('二択クイズ・1人', '2択・3択クイズ・1人'))
     .replace(before, before.replace(previous, build))
     .replace(cover, 'src="/dev/treasure-rail/tile.webp?v=' + build.slice(0, 12) + '"')
     .replace(
       old,
       info(
         updated,
-        '最後の橋を渡ると宝物庫の扉が開き、宝箱から「CLEARED」が飛び出します。第5問の解説は結果画面で読めます。',
+        'タイトルで3択も選べます。右下のカウントを見ながら左・直進・右へ。第1問は常識から始まり、最後は難問に挑戦！',
         bytes,
         build,
       ),

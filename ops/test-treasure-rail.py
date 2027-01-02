@@ -540,8 +540,8 @@ with sync_playwright() as p:
         pg.evaluate("""async ice=>{
           const {Journey} = await import('./ride.mjs')
           const start = Journey.prototype.start
-          Journey.prototype.start = function(t,stage,practice,chosen){
-            return start.call(this,t,stage,practice,practice?chosen:ice)
+          Journey.prototype.start = function(t,stage,practice,chosen,triple){
+            return start.call(this,t,stage,practice,practice?chosen:ice,triple)
           }
         }""",args.area=='ice')
     if pg.locator('#wake').is_visible(): tap('#wake')

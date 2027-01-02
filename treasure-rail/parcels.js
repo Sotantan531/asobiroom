@@ -293,7 +293,7 @@ export function parcels(surface) {
   const metal = metalwork(uniforms),
     powder = powdered(uniforms),
     light = flare(uniforms)
-  const pieces = both.map((sign) => {
+  const pieces = [-1, 0, 1].map((sign) => {
     const root = new T.Group(),
       box = new T.Group()
     scene.add(root)
@@ -310,7 +310,7 @@ export function parcels(surface) {
     root.add(box, ball, rays)
     return { sign, root, box, ball, lid }
   })
-  let bounds
+  let bounds, triple
   function resize() {
     bounds = null
   }
@@ -333,7 +333,8 @@ export function parcels(surface) {
     uniforms.lift.value = hinge
     uniforms.opacity.value =
       smooth(flight * 5) * (1 - smooth((t - (ice ? 0.21 : 0.39)) / (ice ? 0.38 : 0.45)))
-    if (!bounds) {
+    if (!bounds || f.triple !== triple) {
+      triple = f.triple
       bounds = document.getElementById('parcels').getBoundingClientRect()
     }
     const { left, top, width, height } = bounds
@@ -346,6 +347,7 @@ export function parcels(surface) {
     renderer.clearDepth()
     for (const p of pieces) p.root.visible = false
     for (const { root, box, lid, ball, sign } of pieces) {
+      if (sign === 0 && !triple) continue
       root.visible = true
       box.visible = !ice
       ball.visible = ice

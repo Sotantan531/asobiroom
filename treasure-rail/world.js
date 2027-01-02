@@ -82,7 +82,8 @@ function terrain(batch, s0, s1, rand, falling, ice) {
   let prev, prevBed, prevLower
   for (let s = s0; s <= s1; s++) {
     const lower = falling && overRiver(s)
-    const { at, origin, r } = station(s)
+    const here = station(s)
+    const { at, origin } = here
     const pit = falling && ravine(s)
     const section = lower
       ? { tunnel: false, tropical: true, cliff: true, base: 17, height: 15, level: -33 }
@@ -97,16 +98,22 @@ function terrain(batch, s0, s1, rand, falling, ice) {
     // intervals, making the gathering speed visible in the dark shaft.
     const ledge = s < valley ? shaft(s) * (0.5 + 0.5 * cos((origin.y - 3.4) * 0.76)) ** 3 : 0
     const roof = height - 3.6 * ledge
-    // Build the left and right banks in their own track frames. Rejoin
-    // the ridden ring behind the solid divider, out of sight of the fork.
+    // The outer walls follow the two bends, even if the cart takes
+    // the middle track. Rejoin the ridden ring behind the dividers.
     const fork = junctionAt(s)
     const split = fork && s - fork.fork
-    const other = fork && split < tuning.forkMouth + 20 && station(s, -1)
-    const towardOther = other && Math.sign(other.origin.clone().sub(origin).dot(r))
-    const share = other && smooth((tuning.forkMouth + 20 - split) / 15)
+    const share = fork && smooth((tuning.forkMouth + 20 - split) / 15)
+    const leftBank = share && (fork.dir < 0 ? here : station(s, -fork.rightBranch))
+    const rightBank = share && (fork.dir > 0 ? here : station(s, fork.rightBranch))
     const bankPoint = (x, y) => {
       const p = at(x, y)
-      if (other && towardOther * x >= 0) p.lerp(other.at(x, y), x === 0 ? share * 0.5 : share)
+      if (share) {
+        const edge = x < 0 ? leftBank : rightBank
+        if (edge === here && x !== 0) return p
+        const target = edge.at(x, y)
+        if (x === 0) target.lerp(leftBank.at(0, y), 0.5)
+        p.lerp(target, share)
+      }
       return p
     }
     const dark = s < crest + 7 || (s > quarry + 36 && s < forest - 4)
@@ -524,8 +531,8 @@ export function createWorld(group, material) {
         if (seam !== start) place(seam, start)
       }
     }
-    // A whole pair of curved galleries is carried by the chunk at
-    // the throat. A seek or a renderer restart can land beyond it.
+    // The galleries live in the chunk at the throat. A seek or a
+    // renderer restart can land beyond it.
     const throat = grid(Math.ceil(fork + 10))
     if (stage < 4 && throat < start && d <= legs[stage].straight + 13 && junctionAt(fork)) {
       place(throat, throat + 18)

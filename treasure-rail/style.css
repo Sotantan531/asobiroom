@@ -292,10 +292,66 @@ h1 img {
   font-size: clamp(14px, min(1.88vw, 2.48dvh), 31px);
   text-shadow: var(--edge);
 }
-#menu p {
-  letter-spacing: 0.075em;
-  -webkit-text-stroke: 0.14em #231207;
-  paint-order: stroke fill;
+#modes {
+  display: flex;
+  width: min(83%, 44dvh);
+  padding: 0.14em;
+  gap: 0.12em;
+  border-radius: 0.48em;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(#120904, #281407) padding-box,
+    var(--alloy) border-box;
+  box-shadow: 0 0 0 2px #140800, 0 3px 9px #100800;
+}
+#modes label {
+  position: relative;
+  flex: 1;
+  cursor: pointer;
+}
+#modes input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  max-width: none;
+  opacity: 0;
+  cursor: pointer;
+}
+#modes span {
+  display: flex;
+  pointer-events: none;
+  gap: 0.48em;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25em;
+  color: #f6dfb7;
+  font-size: 1.24em;
+  line-height: 1;
+  min-height: max(34px, 1.9em);
+  background: linear-gradient(#37261c, #1d120d);
+}
+#modes svg {
+  width: 1.42em;
+  height: 1.22em;
+  stroke-width: 2.6;
+}
+#modes input:checked + span {
+  text-shadow: 0 1px 3px #4b150c;
+  color: #fffadc;
+  background: linear-gradient(#fb9b41, #c14914 44%, #a92d08 52%, #ed6426);
+  box-shadow: inset 0 0 0 1px #ffe796, inset 0 2px 3px #fff6be;
+}
+#modes input:focus-visible + span {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  #modes label:hover span {
+    filter: brightness(1.22);
+  }
 }
 /* A timber board hoisted clear of the track, in front of the 3D barrier. */
 #startSign {
@@ -419,8 +475,13 @@ nav svg,
     gap: 2.2dvh;
     font-size: clamp(11px, 3.45dvh, 17px);
   }
-  #start {
+  #modes, #start {
     width: 50dvh;
+  }
+  #modes span {
+    min-height: clamp(28px, 8dvh, 40px);
+  }
+  #start {
     font-size: 1.65em;
   }
   nav button {
@@ -464,8 +525,11 @@ nav svg,
     height: 1.47em;
     width: 1.47em;
   }
-  #start {
+  #modes, #start {
     width: 83%;
+  }
+  #modes span {
+    min-height: max(42px, 2em);
   }
   .record {
     font-size: 0.94em;
@@ -739,7 +803,7 @@ nav svg,
   height: var(--panel);
   pointer-events: none;
 }
-/* The 3D lid hinges track the two answer centres, including safe areas. */
+/* The 3D lid hinges track the outside answer centres, including safe areas. */
 #parcels {
   left: calc(50% - var(--separation));
   width: calc(2 * var(--separation));
@@ -913,6 +977,27 @@ nav svg,
   text-shadow: none;
   background: url(./ui/count.svg) center / 100% 500%;
   -webkit-text-stroke: 0;
+}
+/* Keep all three panels on the same row. Reserve space underneath
+   for the outgoing digit, including the 31% overshoot. */
+#game.triple {
+  --panel: min(29.8cqw, 51.5cqh);
+  --separation: calc(var(--panel) * 1.085);
+  --digit: min(21.5cqh, 24cqw);
+}
+#game.triple .count-digit {
+  inset: auto 3.5% 3.6% auto;
+  translate: none;
+  width: calc(var(--digit) * 0.835);
+  height: var(--digit);
+  font-size: var(--digit);
+}
+#game.triple .face:has(img:not([hidden])) b.stacked {
+  height: 45%;
+  top: 0;
+  font-size: min(17cqh, calc(87cqw / var(--length)));
+  line-height: 1.08;
+  transform: none;
 }
 #reveal {
   position: absolute;
@@ -1165,6 +1250,11 @@ nav svg,
   }
 }
 @media (max-aspect-ratio: 11/10) {
+  #game.triple {
+    --panel: 30.8cqw;
+    --separation: 32.7cqw;
+    --row-top: 29%;
+  }
   #game {
     --panel: 40.5cqw;
     --row-top: 27%;

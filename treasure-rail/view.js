@@ -131,7 +131,7 @@ export async function createView(canvas, manual) {
       }
     }
     const { d, time } = f
-    routeFrame(f.routes)
+    routeFrame(f.routes, f.triple)
     camera(f, snap)
     const grove = smooth((d - forest + 23) / 26)
     const daylight = grove

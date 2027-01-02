@@ -1,116 +1,126 @@
-# 2択ラッシュ　問題と確認資料
+# 2択ラッシュ・3択ラッシュ　問題と確認資料
 
-[問題データ](../treasure-rail/questions.mjs)は全1,325問。前版の1,250問を保ったまま、曲の中で言葉を繰り返す回数などを当てる二択を75問加えた。問題のIDは履歴の照合に使う。同じ題材なら、出す区間を変えてもIDを引き継ぐ。
+[二択の問題データ](../treasure-rail/questions.mjs)は各区間300問、合計1,500問。前の1,325問のうち1,207問を引き継ぎ、身近な常識を問う293問を新しく加えた。同じ題材の問いは区間を動かしてもIDを引き継ぎ、遊んだ履歴を照合する。
 
-## 選び方
+[三択の問題データ](../treasure-rail/triples.mjs)は各区間85問、合計425問。二択と合わせて1,925問。三択には別のIDを割り当て、写真付きの298問のうち138問で３枚の異なる写真を使う。残りの160問には共通の写真を載せ、127問は文字のみ。
 
-テレビや店頭で見覚えのあるもの、口ずさんだことのある曲、比べたことのない身近な二つのものを扱う。読みながら条件を覚えたり、数を計算したりする問題と、木星の衛星のように予備知識が要る題材を外した。指定の競技同士の距離比べと、歌の中の回数を冒険の最初に置いた。
+## 難易度の目安
 
-提供された画面と[出題の紹介](https://goodiesyep.livedoor.blog/archives/26656275.html)、[放送内容の記録](https://tv-watch.net/neputorokko)、[制作陣のインタビュー](https://news.mynavi.jp/article/20200817-nepleague/)から、短い比較、うろ覚えのことば、絵を見て迷える二択の出し方を参考にした。
+| 区間 | 選び方 | 出題例 |
+|---|---|---|
+| 1 | 生活の中で見たり聞いたりする常識。学校、食卓、街角など、場面を思い浮かべてすぐ答えられる。 | ポップコーン、何の粒をはじく？ |
+| 2 | 少しの知識や雑学で答えられるものと、思わず笑ってしまう話。 | ウォンバットのうんち、どんな形？ |
+| 3 | よく知るものの、意外と思い出しにくい点を問う。選択肢を見て知識をもう一歩たどる。 | トランプと花札、１組の札が多いのは？ |
+| 4 | 具体的な仕組みや由来、普段は比べないものの大きさなど、どの答えももっともらしく感じられるもの。 | シロナガスクジラの赤ちゃんと大人のキリンの長さ比べ |
+| 5 | 差がごく小さい比較、登場の順、作品や記録の細部。答えに理由や数値を添えて違いがわかるようにする。 | 野球とボウリング、距離が長いのは？ |
 
-- 1区間265問。写真風の画像を使う問題を各185問、全体で925問用意した。うち134問は左右に違う写真を使う。ほかに図版10問、文字のみ390問。画像は生成したイメージで、大きさや縮尺、正確な外観を示す資料には使わない。
-- [抽選処理](../treasure-rail/quiz.mjs)は5問のうち3〜4問に写真を割り当てる。図版は写真の数に含めない。答えが左右入れ替わると画像も入れ替わる。片方でも読み込めない場合は両方とも文字表示に戻す。
-- 未出題の問題を優先し、同じ冒険で選択肢、写真、話題の重複を避ける。履歴に残すのは実際に出した分だけ。途中で失敗しても、まだ出ていない先の区間の問題が消費されることはない。前版や練習で履歴が偏り、未出題の問題が曲の回数だけになった区間や写真が足りない区間には、古い履歴からほかの題材を補う。
-- 設問は1.5秒ずつの5カウントで読んで選べる長さにする。7.5秒が経過してからも、警告音が1秒おきに3回鳴り終わるまでの2.5秒間は選べる。設問は20文字以内。解説に差や由来を示し、統計は調査時点、スポーツは種目や計測区間を確かめる。世界記録や店舗数などは更新時に再確認する。曲中の回数は記載した資料の集計に従う。別の歌い方、ライブ版、替え歌などでは異なる場合がある。
-- 参考資料は編集用。ゲーム内で外部サイトから画像、音源、回答を取得する処理はない。歌詞の続きや音を再生して回数を数えさせる仕組みもない。
+難しさは編集時の目安。長い条件を覚えたり暗算したりする必要はなく、後半でも問いの意味はひと目で取れるようにする。[出題の紹介](https://goodiesyep.livedoor.blog/archives/26656275.html)、[放送内容の記録](https://tv-watch.net/neputorokko)、[制作陣のインタビュー](https://news.mynavi.jp/article/20200817-nepleague/)を、短い比較やうろ覚えの言葉を二択にする際の参考にした。
 
-## 未プレイ時の5問
+- 二択では写真風の画像を使う問題が各211問、全体で1,055問。うち229問は左右に異なる写真を使う。ほかに図版12問、文字のみ433問。生成した画像は大きさや縮尺、正確な外観の根拠には使わない。
+- [抽選処理](../treasure-rail/quiz.mjs)は５問のうち３〜４問に写真を割り当てる。図版は写真に含めない。選択肢の順と画像は連動する。画像を読み込めない場合も文字だけで選べるようにする。
+- 未出題の問題を優先し、同じ冒険で選択肢、写真、話題の重複を避ける。履歴に残すのは実際に出した分だけ。途中で失敗しても、その先の問題は未出題のまま。前の版や練習で履歴が偏り、曲の回数だけが未出題の区間や写真が足りない区間では、古い履歴からほかの題材を補う。
+- 設問は20文字以内。解説では答えを見分ける手がかりや意外な点を伝える。統計は調査時点、スポーツは種目や計測区間をそろえ、世界記録や店舗数などは更新時に再確認する。
+- 確認資料は編集用。ゲーム内で外部サイトから写真、音源、回答を取得する処理はない。
 
-| 区間 | 問題文 | 候補（表示順はランダム） | ID |
+## 三択を初めて遊ぶとき
+
+区間ごとに初回候補を持ち、正解・誤答の並びは６通りから選ぶ。途中で失敗しても未到達の区間の初回候補は残る。練習の履歴も同じモードの通常出題に反映する。
+
+| 区間 | 初回の例 | 選択肢（順番はランダム） | 写真付きの問題数 |
 |---|---|---|---|
-| 1 | 野球とボウリング、距離が長いのは？ | 投手板〜ホーム ／ ライン〜１番ピン | `close-001` |
-| 2 | 『ＩＲＩＳ　ＯＵＴ』で曲名は何回？（一例） | ３回 ／ １回 | `encore-iris` など４問から１問 |
+| 1 | おなかの袋で子育てするのは？ | カンガルー ／ キリン ／ ゾウ | 60問 |
+| 2 | わんこそば、もう入らない！合図は？ | お椀にふた ／ 手拍子３回 ／ 立っておじぎ | 59問 |
+| 3 | ハロウィーンのランタン、カボチャの前は？ | カブ ／ トマト ／ リンゴ | 60問 |
+| 4 | ２２日がショートケーキの日の理由は？ | 上に１５日 ／ 下に２９日 ／ ２が２つ | 60問 |
+| 5 | ３つの競技で一番長い距離は？ | 投手板〜本塁 ／ 反則線〜１番ピン ／ ６人制バレーの縦 | 59問 |
+
+区間別の曲の回数問題は０・２・３・４・５問、計14問。二択と共通の12曲は下の二択の選曲資料を参照。両モードを合わせて19曲。三択で新しく取り上げる２曲も[国内のカラオケランキング](https://www.dkkaraoke.co.jp/ranking/24050107_f.html)に入った曲を選んだ。歌の出題は１回の冒険に最大１問で、初回に必ず出るわけではない。
+
+| ID | 題材 | 確認資料 |
+|---|---|---|
+| `tri-encore-show` | Ado『唱』の掛け声の連続数 | [ボイストレーニング解説](https://moavl.net/voice_training/11120.html) ・ [楽曲の解説](https://spitz-diving.com/ado-show-meaning-translation) |
+| `tri-encore-aonatsu` | Mrs. GREEN APPLE『青と夏』で映画であることを否定する回数 | [ロッキング・オン](https://rockinon.com/news/detail/194151) |
+| `tri-love-dance` | 恋ダンス | [TBS](https://www.tbs.co.jp/NIGEHAJI_tbs/report/d20161014.html) |
+| `tri-ice-lottery` | 当たりの確率を公表しているか | [赤城乳業](https://helpfeel.com/akagi-nyugyo-faq/%E3%82%AC%E3%83%AA%E3%82%AC%E3%83%AA%E5%90%9B%E3%81%AE%E5%BD%93%E3%81%9F%E3%82%8A%E3%81%AE%E7%A2%BA%E7%8E%87-65a4cbfdfb42e100250b5bb0) |
+| `tri-coin-mass`、`tri-coin` | 貨幣の重さと図柄 | [造幣局](https://www.mint.go.jp/operations/production/operations_coin_presently-minted.html) |
+| `tri-birdtrain` | 500系の設計とカワセミ | [ジャパン・フォー・サステナビリティ](https://www.japanfs.org/ja/projects/biomimicry/biomimicry_id033299.html) |
+| `tri-memory` | うろ覚え | [国立国会図書館レファレンス協同データベース](https://crd.ndl.go.jp/reference/entry/index.php?id=1000194878&page=ref_view) |
+| `tri-whale-heart` | 博物館のシロナガスクジラの心臓 | [NOAA](https://www.fisheries.noaa.gov/feature-story/big-hearted-blue-whale) ・ [Journal of Plastination](https://journal.plastination.org/articles/the-challenges-of-plastinating-a-blue-whale-balaenoptera-musculus-heart) |
+| `tri-tazukuri` | 田作り | [農林水産省](https://www.maff.go.jp/j/keikaku/syokubunka/culture/wagohan/articles/2212/spe12_03.html) |
+
+同じ題材を別の切り口で出すときの[資料の対応表](#三択の題材から確認資料を探す)は末尾に掲載した。
+
+## 二択を初めて遊ぶとき
+
+その区間の候補がすべて未出題なら、下の候補から１問を選ぶ。２問目には動物や身近な道具の雑学も入る。候補のどれかを実際に出したあとは、その区間で通常の抽選に移り、残りの候補もそこで出題できる。
+
+| 区間 | 問題文 | 選択肢（順番はランダム） | ID |
+|---|---|---|---|
+| 1 | ポップコーン、何の粒をはじく？ | とうもろこし ／ お米 | `day-popcorn` |
+| 1 | 『ウサギとカメ』途中で昼寝したのは？ | ウサギ ／ カメ | `day-race` |
+| 1 | ふつう、腕の数が多いのは？ | スルメイカ ／ マダコ | `arms` |
+| 2 | ウォンバットのうんち、どんな形？ | サイコロみたい ／ ドーナツみたい | `pet-018` |
+| 2 | 飛び立つセミからピュッ！あの液体は？ | おしっこ ／ 唾液 | `bio-048` |
+| 2 | 折るカッターの刃、ヒントになったのは？ | 板チョコ ／ クッキー | `desk-015` |
+| 2 | 『ドライフラワー』１番「きっと」何連発？ | ４連発 ／ ３連発 | `encore-dry` |
+| 2 | 『うっせぇわ』サビの「うっせぇ」何連発？ | ３連発 ／ ４連発 | `encore-usse` |
+| 3 | １組の札が多いのは？ | トランプ ／ 花札 | `deck` |
 | 3 | 日本のセブン１号店で最初に売れた物は？ | サングラス ／ おにぎり | `shop-001` |
-| 4 | シロナガスクジラが誕生。長いのは？ | 赤ちゃんの全長 ／ 大人のキリンの背 | `bio-016` |
-| 5 | １９８３年、３か月早く登場したのは？ | 東京ディズニーランド ／ 初代ファミコン | `then-001` |
+| 4 | シロナガスクジラ誕生！長いのは？ | 赤ちゃんの全長 ／ 大人のキリンの背 | `bio-016` |
+| 5 | 野球とボウリング、距離が長いのは？ | 投手板〜ホーム ／ ライン〜１番ピン | `close-001` |
 
-2問目は米津玄師『IRIS OUT』、Creepy Nuts『オトノケ』、M!LK『爆裂愛してる』、優里『ドライフラワー』から1問。4曲のいずれも未出題なら既存のセーブでも対象になる。実際に1曲を出題すると、ほかの3曲は通常の抽選対象になる。童謡の問題も引き続き出題される。
+## 歌詞や曲中の回数を問う二択
 
-続いて札の枚数、麺の硬さ、永久歯、探検の達成順、面積の5題が各区間に登場する。新しい履歴がある場合は、見たことのある問題を飛ばして抽選に進む。
+日本で広く歌われ、JOYSOUNDやDAMの国内カラオケランキングに載った日本の曲から17問に絞った。年間上位の曲と、世代を超えて歌われてきた定番曲を扱う。童謡や海外の曲、ファンの間の知名度だけで選んだ曲は含めない。歌手名や楽器など、歌詞の知識を使わずに答えられる問題は別に扱う。
 
-## ヒット曲・定番曲の回数を当てる75問
+第１区間は０問、第２区間は２問、第３区間は６問、第４区間は５問、第５区間は４問。１回の冒険で最大１問にとどめ、実際に表示した問題の履歴に応じて間隔をあける。最初のサビでの連続数と、１曲を通しての回数を区別する。曲名が一度も出ない場合だけでなく、実際に歌われる場合にも「０回」を選択肢に入れている。
 
-曲名と同じ言葉を何回歌うか、サビで何回続けるか、どちらの言葉を多く歌うかを扱う。各区間15問のうち10問に写真風の絵を使用。曲の一部を数えるときは「冒頭」「サビ」「2番」など範囲を絞り、連続数と曲全体の回数を区別した。回数に資料による揺れがあるものは近い概数で選べる場合に限る。
+表の「カラオケ」は選曲の根拠。「確認資料」は曲の中の数え方や背景をたどるために使う。通常の録音版とライブや短縮版で繰り返しが異なることがある。出題には対象の言葉や回数だけを使い、歌詞の続きを補わせたり、音源を流したりしない。
 
-同じ冒険では、今回加えた75問と既存の曲の回数に関する8問から合わせて最大1問。実際に表示した問題の履歴に応じて間隔をあける。前の1,250問をすべて遊んでいても、ほかの区間に未出題の曲があれば優先する。出題資料は数値や数え方を確かめるためのもので、音源や歌詞をゲームに収録しない。
+| ID | 曲・アーティスト | 数えたもの | カラオケ | 確認資料 |
+|---|---|---|---|---|
+| `encore-dry` | ドライフラワー ／ 優里 | きっと（最初のサビでの連続数） | [JOYSOUND 2025年](https://www.joysound.com/web/s/karaoke/contents/annual_ranking/2025) | [hmsosaka.com](<https://hmsosaka.com/blog/song1>)、[note.com](<https://note.com/music_anatomy/n/n71b30da72607>) |
+| `encore-usse` | うっせぇわ ／ Ado | うっせぇ（サビ冒頭の連続回数） | [DAM 2021年](https://www.dkkaraoke.co.jp/ranking/211231_f.html) | [kozuehinatsu.com](<https://kozuehinatsu.com/ado-usseewa-review>) |
+| `encore-kaiju` | 怪獣の花唄 ／ Vaundy | 花唄（曲全体） | [JOYSOUND 2025年](https://www.joysound.com/web/s/karaoke/contents/annual_ranking/2025) | [newsdig.tbs.co.jp](<https://newsdig.tbs.co.jp/articles/-/2359005?display=1>)、[sponichi.co.jp](<https://www.sponichi.co.jp/entertainment/news/2025/12/15/articles/20251215s00041000057000c.html>)、[note.com](<https://note.com/music_turu/n/n7ac15b66edb6>) |
+| `encore-kawaii` | かわいいだけじゃだめですか？ ／ CUTIE STREET | タイトルと同じセリフの回数 | [JOYSOUND 2025年](https://www.joysound.com/web/s/karaoke/contents/annual_ranking/2025) | [strmweb.jp](<https://strmweb.jp/archives/14857/2>)、[note.com](<https://note.com/music_anatomy/n/n56edf0c015ac>) |
+| `encore-march` | 3月9日 ／ レミオロメン | 卒業（全曲での「卒業」の登場回数） | [JOYSOUND 30周年](https://www.joysound.com/web/s/30th/ranking) | [nayutas.net](<https://nayutas.net/school/tokorozawa/blog/75353>)、[worklife-carrer.hatenablog.com](<https://worklife-carrer.hatenablog.com/entry/2024/09/29/171944>)、[encount.press](<https://encount.press/archives/427315>) |
+| `encore-sunflower` | ひまわりの約束 ／ 秦基博 | ２つの名詞の回数を比較 | [DAM 2024年](https://www.dkkaraoke.co.jp/ranking/24050107_f.html) | [seeek.world](<https://seeek.world/artists/hatamotohiro/meanings/himawarinoyakusoku>)、[cinra.net](<https://www.cinra.net/article/interview-201509-hatamotohiro>) |
+| `song-005` | ロビンソン ／ スピッツ | 曲名の登場回数 | [JOYSOUND 30周年](https://www.joysound.com/web/s/30th/ranking) | [tapthepop.net](<https://www.tapthepop.net/era/69513>) |
+| `song-015` | 未来予想図Ⅱ ／ DREAMS COME TRUE | ブレーキランプの合図の回数 | [JOYSOUND 平成](https://www.joysound.com/web/s/karaoke/feature/heisei/ranking) | [dailyportalz.jp](<http://dailyportalz.jp/b/2007/10/25/a>) |
+| `encore-bansan` | 晩餐歌 ／ tuki. | 何万回（曲全体） | [JOYSOUND 2024年](https://www.joysound.com/web/s/karaoke/contents/annual_ranking/2024) | [onrange-insights.com](<https://onrange-insights.com/bansanka32>)、[zigzag-music.jp](<https://zigzag-music.jp/column/13189>)、[media.kyoto-seika.ac.jp](<https://media.kyoto-seika.ac.jp/yoikurage/2024/09/21/%E3%80%8C%E6%99%A9%E9%A4%90%E6%AD%8C%E3%80%8Dby-tuki-2>) |
+| `encore-hakujitsu` | 白日 ／ King Gnu | 曲名（曲全体） | [JOYSOUND 2020年](https://www.joysound.com/web/s/karaoke/contents/annual_ranking/2020) | [rockinon.com](<https://rockinon.com/news/detail/184656>) |
+| `encore-iris` | IRIS OUT ／ 米津玄師 | アイリスアウト（曲全体） | [DAM 2026年上半期](https://www.dkkaraoke.co.jp/news/260630_1.html) | [musubikik.com](<https://musubikik.com/entry/2025/12/27/200918>)、[note.com](<https://note.com/basilisk_konami/n/n7611bfefe4af>) |
+| `encore-kabuto` | カブトムシ ／ aiko | かぶとむし（曲名の言葉を歌う回数。表記違いを含む） | [DAM 2024年](https://www.dkkaraoke.co.jp/ranking/24050107_f.html) | [seeek.world](<https://seeek.world/artists/aiko/meanings/kabutomushi>)、[idol.jonnymusic.net](<https://idol.jonnymusic.net/2019/01/02/132521>)、[note.com](<https://note.com/3syuume/n/naf9cc14e9d77>) |
+| `encore-xmas` | クリスマスソング ／ back number | クリスマス（曲中で「クリスマス」を歌う回数） | [DAM 2024年](https://www.dkkaraoke.co.jp/ranking/24050107_f.html) | [ongakunojouhou.com](<https://www.ongakunojouhou.com/entry/2022/02/21/223842>)、[natalie.mu](<https://natalie.mu/music/pp/backnumber06>) |
+| `encore-benji` | 丸ノ内サディスティック ／ 椎名林檎 | ベンジー（全曲での「ベンジー」の登場回数） | [DAM 2024年](https://www.dkkaraoke.co.jp/ranking/24050107_f.html) | [prtimes.jp](<https://prtimes.jp/main/html/rd/p/000000221.000033607.html>)、[gakumado.mynavi.jp](<https://gakumado.mynavi.jp/gmd/articles/80295>) |
+| `encore-gunjo` | 群青 ／ YOASOBI | 好きな（曲全体） | [DAM 2021年](https://www.dkkaraoke.co.jp/ranking/211231_f.html) | [note.com](<https://note.com/shiba710/n/n7bd26898ae9e>) |
+| `encore-sakura` | 桜坂 ／ 福山雅治 | 桜坂（全曲での「桜坂」の登場回数） | [JOYSOUND 平成](https://xing.co.jp/archives/14821) | [dkkaraoke.co.jp](<https://www.dkkaraoke.co.jp/singing/songpower/topics12.html>) |
+| `song-003` | I LOVE... ／ Official髭男dism | 曲中のアイラブの回数 | [JOYSOUND 2020年](https://www.joysound.com/web/s/karaoke/contents/annual_ranking/2020) | [lazuda.com](<https://www.lazuda.com/news/archives/2202.html>) |
 
-| ID | 曲・アーティスト | 数えたもの | 確認資料 |
-|---|---|---|---|
-| `encore-shika` | シカ色デイズ ／ シカ部 | アニメ名（イントロの回数） | [mikiki.tokyo.jp](<https://mikiki.tokyo.jp/articles/-/38637>)、[realsound.jp](<https://realsound.jp/movie/2024/07/post-1728187.html>) |
-| `encore-kaiju` | 怪獣の花唄 ／ Vaundy | 花唄（曲全体） | [newsdig.tbs.co.jp](<https://newsdig.tbs.co.jp/articles/-/2359005?display=1>)、[sponichi.co.jp](<https://www.sponichi.co.jp/entertainment/news/2025/12/15/articles/20251215s00041000057000c.html>)、[note.com](<https://note.com/music_turu/n/n7ac15b66edb6>) |
-| `encore-kawaii` | かわいいだけじゃだめですか？ ／ CUTIE STREET | タイトルと同じセリフの回数 | [strmweb.jp](<https://strmweb.jp/archives/14857/2>)、[note.com](<https://note.com/music_anatomy/n/n56edf0c015ac>) |
-| `encore-ice` | 愛♡スクリ～ム！ ／ AiScReam | 何が好き（間奏の掛け合いにある同じ質問） | [note.com](<https://note.com/keitarocomp/n/n9de1db9333e3>)、[infinity-discoveries.site](<https://www.infinity-discoveries.site/%E4%BD%95%E3%81%8C%E5%A5%BD%E3%81%8D%E3%83%81%E3%83%A7%E3%82%B3%E3%83%9F%E3%83%B3%E3%83%88%E3%82%88%E3%82%8A%E3%82%82%E3%81%82%E3%81%AA%E3%81%9F%E3%81%AE%E5%85%83%E3%83%8D%E3%82%BF%E3%81%AF%EF%BC%9F>)、[note.com](<https://note.com/jolly_sage628/n/n7b0654896337>) |
-| `encore-hakujitsu` | 白日 ／ King Gnu | 曲名（曲全体） | [rockinon.com](<https://rockinon.com/news/detail/184656>) |
-| `encore-march` | 3月9日 ／ レミオロメン | 卒業（全曲での「卒業」の登場回数） | [nayutas.net](<https://nayutas.net/school/tokorozawa/blog/75353>)、[worklife-carrer.hatenablog.com](<https://worklife-carrer.hatenablog.com/entry/2024/09/29/171944>)、[encount.press](<https://encount.press/archives/427315>) |
-| `encore-sunflower` | ひまわりの約束 ／ 秦基博 | ２つの名詞の回数を比較 | [seeek.world](<https://seeek.world/artists/hatamotohiro/meanings/himawarinoyakusoku>)、[cinra.net](<https://www.cinra.net/article/interview-201509-hatamotohiro>) |
-| `encore-ufo` | UFO ／ ピンク・レディー | 宇宙人（曲中の「宇宙人」という単語の登場回数） | [bunshun.jp](<https://bunshun.jp/articles/-/5214>)、[reminder.top](<https://reminder.top/293790777>) |
-| `encore-frozen` | Let It Go ／ Idina Menzel | 劇中の英語版で、サビ１回あたりの曲名 | [businessinsider.jp](<https://www.businessinsider.jp/article/280087>)、[businessinsider.com](<https://www.businessinsider.com/let-it-go-frozen-10-years-catchy-experts-2023-12>) |
-| `encore-ppap` | PPAP ／ ピコ太郎 | pen（通常版・１語） | [ja.wikipedia.org](<https://ja.wikipedia.org/wiki/ペンパイナッポーアッポーペン>) |
-| `encore-usse` | うっせぇわ ／ Ado | うっせぇ（サビ冒頭の連続回数） | [kozuehinatsu.com](<https://kozuehinatsu.com/ado-usseewa-review>) |
-| `encore-bansan` | 晩餐歌 ／ tuki. | 何万回（曲全体） | [onrange-insights.com](<https://onrange-insights.com/bansanka32>)、[zigzag-music.jp](<https://zigzag-music.jp/column/13189>)、[media.kyoto-seika.ac.jp](<https://media.kyoto-seika.ac.jp/yoikurage/2024/09/21/%E3%80%8C%E6%99%A9%E9%A4%90%E6%AD%8C%E3%80%8Dby-tuki-2>) |
-| `encore-dragon` | Dragon Night ／ SEKAI NO OWARI | Dragon Night（サビの冒頭で続けて曲名を歌う回数） | [wedge.ismedia.jp](<https://wedge.ismedia.jp/articles/-/4683?layout=b>)、[ej.alc.co.jp](<https://ej.alc.co.jp/tag/CULTURE/20200514-nelson-babin-coy-5>) |
-| `encore-sukima` | 全力少年 ／ スキマスイッチ | 全力少年（曲名どおり４文字を連続して歌う回数） | [koharu.ifdef.jp](<https://koharu.ifdef.jp/dataside/8111064.html>)、[oricon.co.jp](<https://www.oricon.co.jp/news/2393208/full>) |
-| `encore-last` | Last Christmas ／ ワム！ | サビ（冒頭の連続回数） | [soundstudiesblog.com](<https://soundstudiesblog.com/2020/01/06/the-queerness-of-whams-last-christmas>) |
-| `encore-iris` | IRIS OUT ／ 米津玄師 | アイリスアウト（曲全体） | [musubikik.com](<https://musubikik.com/entry/2025/12/27/200918>)、[note.com](<https://note.com/basilisk_konami/n/n7611bfefe4af>) |
-| `encore-otonoke` | オトノケ ／ Creepy Nuts | ハイレタ（一度に続ける回数） | [p-sblog.site](<https://p-sblog.site/otonoke-syramanhaireta>)、[note.com](<https://note.com/hiphop_lover/n/n2cb4eba0978c>) |
-| `encore-love` | 爆裂愛してる ／ M!LK | サビで「愛」を続ける回数 | [biteki.com](<https://www.biteki.com/life-style/others/2109639>)、[realsound.jp](<https://realsound.jp/2026/02/post-2318692.html>)、[note.com](<https://note.com/rinne1524/n/n11e2dfcb657a>) |
-| `encore-dry` | ドライフラワー ／ 優里 | きっと（サビの連続回数） | [hmsosaka.com](<https://hmsosaka.com/blog/song1>)、[note.com](<https://note.com/music_anatomy/n/n71b30da72607>) |
-| `encore-disco` | チョコレイト・ディスコ ／ Perfume | チョコレイト・ディスコ（全曲で曲名を歌う回数） | [plastic21g.hatenablog.com](<https://plastic21g.hatenablog.com/entry/2016/11/19/173144>) |
-| `encore-sakura` | 桜坂 ／ 福山雅治 | 桜坂（全曲での「桜坂」の登場回数） | [dkkaraoke.co.jp](<https://www.dkkaraoke.co.jp/singing/songpower/topics12.html>) |
-| `encore-radiofish` | PERFECT HUMAN ／ RADIO FISH | NA KA TA（最初の決めぜりふ直前の「中田」の連呼回数） | [basement-times.com](<https://basement-times.com/post-15069>)、[prtimes.jp](<https://prtimes.jp/main/html/rd/p/000000651.000002747.html>) |
-| `encore-kabuto` | カブトムシ ／ aiko | かぶとむし（曲名の言葉を歌う回数。表記違いを含む） | [seeek.world](<https://seeek.world/artists/aiko/meanings/kabutomushi>)、[idol.jonnymusic.net](<https://idol.jonnymusic.net/2019/01/02/132521>)、[note.com](<https://note.com/3syuume/n/naf9cc14e9d77>) |
-| `encore-pop` | POP! ／ NAYEON | POP（全曲・単語） | [kpopstarz.com](<https://www.kpopstarz.com/articles/310128/20221112/5-k-pop-tracks-that-put-title-on-loop-that-that-pop-more.htm>) |
-| `encore-shark` | Baby Shark ／ Pinkfong | Baby Shark（英語版・冒頭の赤ちゃんのパート） | [thedailybeast.com](<https://www.thedailybeast.com/the-science-of-why-baby-shark-is-so-freaking-catchy>) |
-| `encore-suki` | すきっ！〜超ver.〜 ／ 超ときめき♡宣伝部 | すき（曲全体） | [vanitymix.jp](<https://www.vanitymix.jp/music/toki-sen-2>)、[natalie.mu](<https://natalie.mu/music/pp/choutokisen04>)、[natalie.mu](<https://natalie.mu/music/news/276081>) |
-| `encore-subtitle` | Subtitle ／ Official髭男dism | 重ねて（２番の連続回数） | [takahiroarai.me](<https://takahiroarai.me/higedan-subtitle>)、[column-usukuti.hatenadiary.jp](<https://column-usukuti.hatenadiary.jp/entry/2022/10/17/013650>)、[note.com](<https://note.com/moto_z/n/n54677c7dcf35>) |
-| `encore-poppo` | 六本木〜GIROPPON〜 ／ 鼠先輩 | 「ぽ」の概数。２０９回、２１５回の両方を含める | [ameblo.jp](<https://ameblo.jp/inoueno2000/entry-12892704053.html>)、[ja.wikipedia.org](<https://ja.wikipedia.org/wiki/%E9%BC%A0%E5%85%88%E8%BC%A9>)、[float-space.hatenablog.com](<https://float-space.hatenablog.com/entry/2017/03/02/222225>) |
-| `encore-kiss` | もう一度キスしたかった ／ B’z | もう一度キスしたかった（全曲で曲名を歌う回数） | [bztakkoshi.com](<https://bztakkoshi.com/tsubasa-honda-introduces-one-more-kiss>)、[nihonngokyoushi-naniwanikki.blog.jp](<https://nihonngokyoushi-naniwanikki.blog.jp/archives/83403060.html>) |
-| `encore-cruel` | Cruel Summer ／ Taylor Swift | Cruel Summer（全曲・曲名全体） | [reports.hitsongsdeconstructed.com](<https://reports.hitsongsdeconstructed.com/2025/01/07/cruel-summer-deconstructed-sample-report>)、[songfacts.com](<https://www.songfacts.com/facts/taylor-swift/end-game>)、[universal-music.co.jp](<https://www.universal-music.co.jp/taylor-swift/news/2020-12-11>) |
-| `encore-bai` | 倍倍FIGHT! ／ CANDY TUNE | 文字「倍」の出現数 | [note.com](<https://note.com/quiet_jacana3880/n/ncd563ee3b144>)、[note.com](<https://note.com/medleymaker/n/nb82b11be6744>)、[xtrend.nikkei.com](<https://xtrend.nikkei.com/atcl/contents/18/01029/00112>) |
-| `encore-metsu` | 好きすぎて滅！ ／ M!LK | ぎゅん（サビタイトル前の連続回数） | [mezamashi.media](<https://mezamashi.media/articles/-/300024>)、[note.com](<https://note.com/ssnsk__/n/n26c47cc6b161>)、[note.com](<https://note.com/music_anatomy/n/n4c07af91fa29>) |
-| `encore-takarajima` | 新宝島 ／ サカナクション | 歌唱時の反復。印刷された回数とは異なる | [note.com](<https://note.com/kozounosenkichi/n/n9c1af8bfe682>)、[action-life.blog](<https://action-life.blog/new-treasure-island>) |
-| `encore-idol` | アイドル ／ YOASOBI | 嘘（２番（他メンバーの視点のみ）） | [cinema.ne.jp](<https://cinema.ne.jp/article/detail/51389>)、[worklife-carrer.hatenablog.com](<https://worklife-carrer.hatenablog.com/entry/2024/09/28/065329>) |
-| `encore-serasera` | ケセラセラ ／ Mrs. GREEN APPLE | サビ（冒頭のサビとラストの２回を含むサビの総数） | [vocal-range.com](<https://vocal-range.com/archives/post-9903.html>)、[nicetossy.com](<https://nicetossy.com/2023/06/29/que-sera-sera-mrsgreenapple>)、[stepupkaraoke.com](<https://stepupkaraoke.com/song-introduction/mrs-green-apple/que-sera-sera>) |
-| `encore-sora` | 空も飛べるはず ／ スピッツ | 奇跡（曲中の「奇跡」の登場回数） | [goupthenight.hatenablog.com](<https://goupthenight.hatenablog.com/entry/2016/09/10/153728>) |
-| `encore-poison` | POISON 〜言いたい事も言えないこんな世の中は〜 ／ 反町隆史 | POISON（全曲で「POISON」と歌う回数） | [note.com](<https://note.com/nabetobisco/n/na29c3fdca09a>)、[oricon.co.jp](<https://www.oricon.co.jp/news/2199062/full>) |
-| `encore-sas` | 勝手にシンドバッド ／ サザンオールスターズ | 時刻を尋ねる掛け合い（１回の掛け合いで時刻を尋ねる連続回数） | [ameblo.jp](<https://ameblo.jp/rljp/entry-12682409012.html>) |
-| `encore-call` | Call Me Maybe ／ Carly Rae Jepsen | Call Me Maybe（全曲・曲名全体） | [vox.com](<https://www.vox.com/2015/3/2/8135103/carly-rae-jepsen-i-really-like-you>) |
-| `encore-sugar` | Sugar ／ Maroon 5 | Sugar（全曲・単語） | [songfacts.com](<https://www.songfacts.com/facts/maroon-5/sugar>) |
-| `encore-specialz` | SPECIALZ ／ King Gnu | NO（一度に続ける回数） | [nashikoe.com](<https://nashikoe.com/14940>)、[saluteproject.com](<https://saluteproject.com/2023/09/03/specialz>)、[seeek.world](<https://seeek.world/artists/king-gnu/meanings/specialz>) |
-| `encore-gunjo` | 群青 ／ YOASOBI | 好きな（曲全体） | [note.com](<https://note.com/shiba710/n/n7bd26898ae9e>) |
-| `encore-uninstall` | アンインストール ／ 石川智晶 | アンインストール（全曲で曲名を歌う回数） | [tokyo-sports.co.jp](<https://www.tokyo-sports.co.jp/articles/-/351991>)、[ja.wikipedia.org](<https://ja.wikipedia.org/wiki/%E3%82%A2%E3%83%B3%E3%82%A4%E3%83%B3%E3%82%B9%E3%83%88%E3%83%BC%E3%83%AB_(%E7%9F%B3%E5%B7%9D%E6%99%BA%E6%99%B6%E3%81%AE%E6%9B%B2)>) |
-| `encore-bouquet` | 花束 ／ back number | サビの出だし（全曲でサビ冒頭の同じ一節が出る回数） | [popurabuyori.me](<https://www.popurabuyori.me/entry/backnumber-bouquet>) |
-| `encore-work` | Work ／ Rihanna ft. Drake | work（全曲・単語） | [songfacts.com](<https://www.songfacts.com/facts/rihanna/work>)、[songfacts.com](<https://www.songfacts.com/facts/fifth-harmony/work-from-home>) |
-| `encore-aonatsu` | 青と夏 ／ Mrs. GREEN APPLE | 映画（映画であることを否定する回数） | [rockinon.com](<https://rockinon.com/news/detail/194151>) |
-| `encore-fujii` | 死ぬのがいいわ ／ 藤井風 | 曲名（曲全体） | [forbesjapan.com](<https://forbesjapan.com/articles/detail/50744>) |
-| `encore-show` | 唱 ／ Ado | ヤー（掛け声の連続回数） | [moavl.net](<https://moavl.net/voice_training/11120.html>)、[ameblo.jp](<https://ameblo.jp/cleanup-time/entry-12831687816.html>)、[spitz-diving.com](<https://spitz-diving.com/ado-show-meaning-translation>) |
-| `encore-star` | スターマイン ／ Da-iCE | 花火（曲全体） | [note.com](<https://note.com/monologue46/n/nf4a16becdf11>)、[note.com](<https://note.com/nukumizu_yutaka/n/n0496b06f4275>)、[billboard-japan.com](<https://www.billboard-japan.com/d_news/detail/117247/2>) |
-| `encore-yah` | YAH YAH YAH ／ CHAGE and ASKA | YAH（最初のサビ１回分の連呼） | [japanesepops.hatenablog.com](<https://japanesepops.hatenablog.com/entry/008_CandA>)、[worklife-carrer.hatenablog.com](<https://worklife-carrer.hatenablog.com/entry/2024/12/31/102651>) |
-| `encore-benji` | 丸ノ内サディスティック ／ 椎名林檎 | ベンジー（全曲での「ベンジー」の登場回数） | [prtimes.jp](<https://prtimes.jp/main/html/rd/p/000000221.000033607.html>)、[gakumado.mynavi.jp](<https://gakumado.mynavi.jp/gmd/articles/80295>) |
-| `encore-xmas` | クリスマスソング ／ back number | クリスマス（曲中で「クリスマス」を歌う回数） | [ongakunojouhou.com](<https://www.ongakunojouhou.com/entry/2022/02/21/223842>)、[natalie.mu](<https://natalie.mu/music/pp/backnumber06>) |
-| `encore-shake` | Shake It Off ／ Taylor Swift | Shake It Off（全曲・曲名全体） | [songfacts.com](<https://www.songfacts.com/facts/taylor-swift/shake-it-off>) |
-| `encore-havana` | Havana ／ Camila Cabello ft. Young Thug | na（全曲・独立した掛け声） | [hitsongsdeconstructed.com](<https://www.hitsongsdeconstructed.com/hsd_wire/ooh-na-na-havanas-hook-maximization-techniques-deconstructed>) |
-| `encore-tuna` | Super Tuna ／ JIN | 참치（フル版・全曲・単語） | [tenasia.co.kr](<https://www.tenasia.co.kr/article/2024102338534>)、[kstyle.com](<https://kstyle.com/article.ksn?articleNo=2249003>) |
-| `encore-burn` | Burning Flower ／ HANA | ち（サビの掛け声１回に続く文字数） | [sonymusic.co.jp](<https://www.sonymusic.co.jp/artist/HANA/info/574521>)、[thefirsttimes.jp](<https://www.thefirsttimes.jp/column/0000766214>)、[rollingstonejapan.com](<https://rollingstonejapan.com/articles/detail/42988>) |
-| `encore-amuro` | Baby Don't Cry ／ 安室奈美恵 | Baby（テレビ番組の全曲集計） | [televi.tokyo](<https://televi.tokyo/suiyoubibabyranking181128>)、[himajinlife.com](<https://www.himajinlife.com/entry/suiyobinodowntown_20181128>) |
-| `encore-nausicaa` | 王蟲との交流 ／ 久石譲・麻衣 | 「ラ」の概数。「ラー」と区別したカラオケ表記 | [web.quizknock.com](<https://web.quizknock.com/kitano-kunikara>) |
-| `encore-really` | I Really Like You ／ Carly Rae Jepsen | really（全曲・単語） | [vox.com](<https://www.vox.com/2015/3/2/8135103/carly-rae-jepsen-i-really-like-you>) |
-| `encore-baby` | Baby / Baby I ／ Ariana Grande / Justin Bieber | ２曲の「ベイビー」の回数を同じ集計で比較 | [televi.tokyo](<https://televi.tokyo/suiyoubibabyranking181128>)、[nanigoto.net](<https://www.nanigoto.net/entry/2018/11/29/093040>)、[theatlantic.com](<https://www.theatlantic.com/entertainment/archive/2011/02/in-praise-of-baby-by-justin-bieber/70595>) |
-| `encore-isee` | I see… ／ 乃木坂46 | WOW（歌詞全文） | [tfm.co.jp](<https://www.tfm.co.jp/lock/nogizaka46/38739>)、[note.com](<https://note.com/askaryo3/n/n6687d2d85296>) |
-| `encore-straw` | ストロー ／ aiko | 相手の幸運を願う言葉（曲全体） | [realsound.jp](<https://realsound.jp/2018/06/post-200897.html>) |
-| `encore-rose` | ROSE ／ HANA | bloom（同じ英単語の連続回数） | [thefirsttimes.jp](<https://www.thefirsttimes.jp/column/0000766211>)、[qjweb.jp](<https://qjweb.jp/feature/139408>)、[media.framu.world](<https://media.framu.world/artists/hana/meanings/rose>) |
-| `encore-bemy` | BE MY BABY ／ COMPLEX | BABY（テレビ番組の全曲集計） | [setsu.jp](<https://setsu.jp/s0704>)、[televi.tokyo](<https://televi.tokyo/suiyoubibabyranking181128>)、[himajinlife.com](<https://www.himajinlife.com/entry/suiyobinodowntown_20181128>) |
-| `encore-daiji` | それが大事 ／ 大事MANブラザーズバンド | サビ冒頭（サビ冒頭の同一フレーズを歌う回数） | [oricon.co.jp](<https://www.oricon.co.jp/special/57448>) |
-| `encore-mrchildren` | 常套句 ／ Mr.Children | 「君」の登場回数を『君が好き』と比較 | [misuchiru-words.com](<https://misuchiru-words.com/entry/2026/04/11/001734>) |
-| `encore-carol` | クリスマスキャロルの頃には ／ 稲垣潤一 | クリスマスキャロル（曲中で「クリスマスキャロル」を歌う回数） | [jprime.jp](<https://www.jprime.jp/articles/-/3856>)、[nikkansports.com](<https://www.nikkansports.com/entertainment/column/songstory/news/202012190000686.html>)、[tfm.co.jp](<https://www.tfm.co.jp/song/smartphone/archive/65855>) |
-| `encore-offcourse` | さよなら ／ オフコース | さよなら（サビで曲名を続けて歌う回数） | [kazumasaoda.site](<https://kazumasaoda.site/ja/song/37190>) |
-| `encore-galaxy` | 銀河鉄道999 ／ ゴダイゴ | 曲の最後のサビ（終盤のサビからフェードアウトまでの繰り返し回数） | [mazisuka.com](<https://mazisuka.com/?p=26078>) |
-| `encore-around` | Around the World ／ Daft Punk | アルバム版での曲名の回数 | [songfacts.com](<https://www.songfacts.com/facts/daft-punk/around-the-world>)、[rova.nz](<https://www.rova.nz/articles/these-are-daft-punk-s-best-10-tracks-of-all-time>)、[pb.nl](<https://pb.nl/en/music/daft-punk-around-the-world>) |
-| `encore-route` | Route 246 ／ 乃木坂46 | WOW（歌詞全文） | [note.com](<https://note.com/askaryo3/n/n6687d2d85296>)、[note.com](<https://note.com/rsitejapan/n/n02c699a9f581>) |
-| `encore-bieber` | What Do You Mean? ／ Justin Bieber | What Do You Mean?（全曲・曲名全体） | [songfacts.com](<https://www.songfacts.com/facts/justin-bieber/what-do-you-mean>) |
-| `encore-you` | I Want You ／ ENHYPEN | you（サビ１回・単語） | [songfacts.com](<https://www.songfacts.com/facts/enhypen/i-want-you>)、[billboard-japan.com](<https://www.billboard-japan.com/d_news/detail/167980/2>) |
-| `encore-problem` | Problem ／ Ariana Grande ft. Iggy Azalea | Problem（全曲・曲名） | [songfacts.com](<https://www.songfacts.com/facts/ariana-grande/problem>) |
-| `encore-sorry` | Sorry, Sorry ／ SUPER JUNIOR | Sorry（韓国語版・全曲・単語） | [hani.co.kr](<https://www.hani.co.kr/arti/culture/music/706446.html>)、[kexplained.com](<https://kexplained.com/super-junior-sorry-sorry>) |
+## 第１区間の身近な常識を確認するには
+
+新しい293問は日常の動作や物の名前、学校や家庭の習慣を中心に選んだ。下表はその分野を調べる入口。個別の典拠を載せたもの以外では、手元の実物や辞書、一般的な遊び方で確かめられる問いも含む。解説には見分ける手がかりを添えた。
+
+| ID | 題材 | 確認先 |
+|---|---|---|
+| `day-popcorn` | 熱でとうもろこしの粒がはじける仕組み | [ジャパンフリトレー](https://www.fritolay.co.jp/news/topics/06/jfl_topics_popcornday_2409_2/index.php) |
+| `day-race` | 『ウサギとカメ』の昼寝 | [岩崎書店](https://www.iwasakishoten.co.jp/book/b191907.html) |
+| `day-emergency` | 救急車を呼ぶ番号 | [総務省消防庁・119番緊急通報](https://www.fdma.go.jp/mission/enrichment/kyukyumusen_kinkyutuhou/119.html) |
+| `day-pouch`、`day-bamboo`、`day-stripes`、`day-safari`、`day-desert`、`day-giraffe`、`day-night`、`day-eucalyptus`、`day-pocket`、`day-fleece`、`day-pole`、`day-ostrich`、`day-spider`、`day-tadpole`、`day-glow`、`day-honey`、`day-chorus`、`day-thread`、`day-shed`、`day-jumping-rabbit`、`day-cat`、`day-paws`、`day-horse`、`day-living`、`day-slow`、`day-call`、`day-snail` | 動物の食べ物や体の特徴、身近な虫の行動 | [東京ズーネット](https://www.tokyo-zoo.net/animals/index.html)、[動物の食生活](https://www.tokyo-zoo.net/file/ueno/events/animal-guide/selfguide_01_syokuseikatsu.pdf)、[科学なぜなぜ110番](https://kids.gakken.co.jp/kagaku/kagaku110) |
+| `day-shell`、`day-fish`、`day-tide`、`day-beak`、`day-jaws`、`day-reef`、`day-crab` | 海の生き物の姿や暮らし | [沖縄美ら海水族館](https://churaumi.okinawa/kids/mystery)、[東京ズーネット](https://www.tokyo-zoo.net/animals/index.html) |
+| `day-omelet`、`day-chips`、`day-ketchup`、`day-stuffed`、`day-miso`、`day-beans`、`day-grapes`、`day-sour`、`day-water`、`day-straw`、`day-fruit`、`day-jacket`、`day-peel`、`day-tuna`、`day-roe`、`day-wasa`、`day-fluffy`、`day-cocoa`、`day-silken`、`day-butter`、`day-radish`、`day-kombu`、`day-french-toast`、`day-noodle`、`day-sanuki`、`day-pizza`、`day-tako`、`day-bun`、`day-roll`、`day-soda`、`day-tea`、`day-syrup`、`day-snow`、`day-soak`、`day-double-yolk`、`day-mayo`、`day-donut`、`day-stew`、`day-manual`、`day-mikan`、`day-shaved`、`day-griddle`、`day-natto`、`day-sauce`、`day-lunch` | 身近な食材と加工法。定番メニューでは、一般的な材料や食べ方を問う | [農林水産省・こどもそうだん](https://www.maff.go.jp/j/heya/kodomo_sodan/index.html)、[食べ物のふしぎ](https://kids.gakken.co.jp/kagaku/kagaku110) |
+| `day-goal`、`day-base`、`day-pitch`、`day-safe`、`day-spin`、`day-oval`、`day-strike`、`day-stone`、`day-rink`、`day-bat`、`day-golf`、`day-swimmer`、`day-ring`、`day-hurdles`、`day-gold`、`day-spike`、`day-boxing`、`day-doubles`、`day-judo`、`day-club` | 競技で使う道具と基本のルール。運動会や体育の種目では、学校で一般的な遊び方も扱う | [日本オリンピック委員会・競技一覧](https://www.joc.or.jp/games/olympic/tokyo/sports)、[日本サッカー協会](http://www.jfa.jp/laws/soccer/2026_27)、[日本野球機構](https://npb.jp/m/news/detail/20191220_02.html) |
+| `day-relay`、`day-tug`、`day-anchor`、`day-jump`、`day-bars`、`day-pencil`、`day-clip`、`day-bag`、`day-desk`、`day-melodica`、`day-swim`、`day-palette`、`day-scissors`、`day-paint`、`day-clock`、`day-globe`、`day-books`、`day-math`、`day-ruler`、`day-duty`、`day-lunchbell`、`day-entrance`、`day-indoors`、`day-evacuate`、`day-write`、`day-timer` | 教室や通学で見かけるものの呼び名や使い方、授業で扱う内容 | [文房具のまめちしき](https://www.tombow.com/mamechishiki/p23)、[ヤマハ・ピアノ](https://www.yamaha.com/ja/musical_instrument_guide/piano)、[地理教材](https://www.gsi.go.jp/CHIRIKYOUIKU/shien.html) |
+| `day-zodiac`、`day-discount`、`day-horn`、`day-flight`、`day-wing`、`day-lens`、`day-remote`、`day-video`、`day-mail`、`day-text`、`day-mouse`、`day-cells`、`day-router`、`day-door`、`day-mirror`、`day-price`、`day-register`、`day-zip`、`day-cap`、`day-pj`、`day-boot`、`day-line`、`day-dryer`、`day-toast`、`day-dentist`、`day-band`、`day-carpet`、`day-shade`、`day-soap`、`day-short`、`day-cash`、`day-walk`、`day-movie`、`day-vacancy`、`day-relative`、`day-tent`、`day-ride`、`day-eating-out` | 買い物や衣食住、日用品の使い方。スイッチや表示は実物でも答え合わせができる | [科学なぜなぜ110番](https://kids.gakken.co.jp/kagaku/kagaku110)、[郵便の豆知識](https://www.schoolpost.jp/lesson/knowledge/knowledge01)、[小学校の家庭科](https://erid.nier.go.jp/files/COFS/s31eh/chap2-2.htm) |
+| `day-seat`、`day-wheel`、`day-traffic`、`day-taxi`、`day-stop`、`day-fast`、`day-gate`、`day-station`、`day-train`、`day-captain`、`day-under`、`day-redlight`、`day-dash`、`day-pump` | 日本の道路の交通ルール、公共交通の案内や乗り方 | [警視庁・日本の基本的な交通ルール](https://www.keishicho.metro.tokyo.lg.jp/multilingual/japanese/finding_services/living_guide/living_guide_3.html)、[警察庁・交通の方法に関する教則](https://www.npa.go.jp/bureau/traffic/20261106kyousoku.pdf) |
+| `day-north`、`day-isle`、`day-tall`、`day-mountain`、`day-kyoto`、`day-lake`、`day-capitol`、`day-tower`、`day-liberty`、`day-river`、`day-high`、`day-sand`、`day-capital`、`day-shrine`、`day-south` | 都道府県と地名、観光名所、国名や首都。地図でも位置を確認できる | [国土地理院・地理教材](https://www.gsi.go.jp/CHIRIKYOUIKU/shien.html)、[キッズ外務省・世界の国々](https://www.mofa.go.jp/mofaj/kids/ichiran/basic.html)、[滋賀県・琵琶湖](https://www.pref.shiga.lg.jp/de51/2878.html) |
+| `day-compass`、`day-rainbow`、`day-sunset`、`day-storm`、`day-mist`、`day-forecast`、`day-snowman`、`day-flowers`、`day-yellow`、`day-seed`、`day-leaf`、`day-root`、`day-leafcolor`、`day-heart`、`day-leap`、`day-holidays`、`day-winter`、`day-woods` | 季節の移り変わり、植物や空の観察、天気の言葉 | [気象庁・氷、霜、霧、雷、日照時間](https://www.jma.go.jp/jma/kishou/know/yougo_hp/kori.html)、[降水](https://www.jma.go.jp/jma/kishou/know/yougo_hp/kousui.html)、[科学なぜなぜ110番](https://kids.gakken.co.jp/kagaku/kagaku110) |
+| `day-cake`、`day-greeting`、`day-year`、`day-fortune`、`day-coin`、`day-setsu`、`day-hina`、`day-kite`、`day-stars`、`day-wish`、`day-nightshow`、`day-autumn`、`day-ghost`、`day-halloween`、`day-santa`、`day-eve`、`day-end`、`day-evefood`、`day-treat`、`day-holiday`、`day-grad`、`day-greet`、`day-drum` | 暦や行事食、よく知られた季節の飾りと風習。地域や家庭での違いがある | [内閣府・国民の祝日](https://www8.cao.go.jp/chosei/shukujitsu/syukujitsu.csv)、[農林水産省・行事食](https://www.maff.go.jp/j/syokuiku/kodomo_navi/learn/event.html)、[人生儀礼](https://www.maff.go.jp/j/keikaku/syokubunka/oishiiwashoku/article/94/index.html) |
+| `day-scale`、`day-piano`、`day-silent`、`day-flute`、`day-rhythm`、`day-baton`、`day-duo`、`day-sing` | 楽器の姿や演奏法、人数や役割を表す用語 | [ヤマハ・楽器解体全書](https://www.yamaha.com/ja/musical_instrument_guide) |
+| `day-hands`、`day-cards`、`day-board`、`day-marble`、`day-craft`、`day-pause`、`day-kaleidoscope`、`day-hide`、`day-words`、`day-dice`、`day-cranes`、`day-soapbox`、`day-block`、`day-propeller` | 遊び方や道具の特徴。身近な遊びでは一般的なルールを扱う | [だるまさんがころんだの遊び方](https://hoiku-is.jp/article/detail/1092)、[伝承遊び](http://dongdongpark.com/ja/for/traditional-games) |
+| `day-dumplings`、`day-princess`、`day-grandma`、`day-three`、`day-duck`、`day-pinocchio`、`day-cinderella`、`day-white`、`day-fishing`、`day-mousehole`、`day-crane`、`day-candyhouse`、`day-emperor`、`day-moonstory` | 昔話や童話の登場人物・道具。異なる版があるときは問題文や解説で版を示す | [国立国会図書館・児童書の調べ方](https://ndlsearch.ndl.go.jp/rnavi/children)、[青空文庫](https://www.aozora.gr.jp/cards/001091/files/59748_74065.html) |
+| `day-dictionary`、`day-sunny`、`day-busy`、`day-ears`、`day-scales`、`day-stick`、`day-ape`、`day-laugh`、`day-rich`、`day-little`、`day-eager`、`day-mom`、`day-introduce`、`day-thanks` | あいさつ、慣用句やことわざ。辞書の見出し語と一般的な用例で確かめる | [漢字ペディア・猫に小判](https://www.kanjipedia.jp/kotoba/0005962700)、[猿も木から落ちる](https://www.kanjipedia.jp/kotoba/0000468700)、[犬も歩けば棒に当たる](https://www.kanjipedia.jp/kotoba/0001893400) |
+| `day-sour-plum`、`day-face`、`day-handsign`、`day-eyes`、`day-taste`、`day-breath`、`day-sneeze` | 体の部位や働き、しぐさの呼び名 | [科学なぜなぜ110番](https://kids.gakken.co.jp/kagaku/kagaku110) |
 
 ## 身近な比較、音楽、遊び、学校、暮らしの確認先
 
@@ -119,27 +129,9 @@
 | ID | 題材 | 参考資料 |
 |---|---|---|
 | `close-001` | 投手板と先頭ピンの規定距離 | [npb.jp](<https://npb.jp/m/news/detail/20191220_02.html>) ・ [mlb.com](<https://www.mlb.com/official-information/basics/field>) ・ [japanbowling.org](<https://japanbowling.org/wp-content/uploads/2026/06/JBOrule260514.pdf>) |
-| `song-001` | 原詩と歌の回数 | [ne.jp](<https://www.ne.jp/asahi/sayuri/home/doyobook/doyo00oonaka.htm>) |
-| `song-002` | 番組の集計 | [televi.tokyo](<https://televi.tokyo/suiyoubibabyranking181128>) ・ [nanigoto.net](<https://www.nanigoto.net/entry/2018/11/29/093040>) |
-| `song-003` | 情報誌の集計 | [lazuda.com](<https://www.lazuda.com/news/archives/2202.html>) |
-| `song-004` | 曲名の反復数 | [songfacts.com](<https://www.songfacts.com/facts/pharrell-williams/happy>) ・ [songmeaningsandfacts.com](<https://www.songmeaningsandfacts.com/happy-by-pharrell-williams>) |
-| `song-005` | タイトルの由来 | [tapthepop.net](<https://www.tapthepop.net/era/69513>) |
-| `song-006` | 落とし物 | [zakzak.co.jp](<https://www.zakzak.co.jp/entertainment/ent-news/news/20140308/enn1403081948022-n1.htm?view=pc>) ・ [xxasagaoxx.seesaa.net](<https://xxasagaoxx.seesaa.net/article/480823287.html>) |
-| `song-007` | よくある聞き違い | [tenki.jp](<https://tenki.jp/suppl/y_kogen/2017/10/08/26271.html>) |
-| `song-008` | 登場する家族 | [otonanswer.jp](<https://otonanswer.jp/post/39527>) |
-| `song-009` | 人形と童謡の違い | [kazoiro.com](<https://kazoiro.com/articles/hinamatsuri-uta-kashi-imi>) |
-| `song-010` | とんぼのめがね | [ne.jp](<http://www.ne.jp/asahi/sayuri/home/doyobook/doyo00hirai.htm>) |
-| `song-011` | テレビのエンディング | [animeanime.jp](<https://animeanime.jp/article/2023/05/14/77327.html>) |
-| `song-012` | 唱歌の構成 | [j1sakai.blog129.fc2.com](<http://j1sakai.blog129.fc2.com/blog-entry-811.html>) |
-| `song-013`、`song-014` | 三兄弟の順と曲調 | [dic.nicovideo.jp](<https://dic.nicovideo.jp/a/%E3%81%A0%E3%82%93%E3%81%943%E5%85%84%E5%BC%9F>) ・ [kotobank.jp](<https://kotobank.jp/word/%E3%81%A0%E3%82%93%E3%81%943%E5%85%84%E5%BC%9F-2878197>) |
-| `song-015` | 合図の回数 | [dailyportalz.jp](<http://dailyportalz.jp/b/2007/10/25/a>) |
+| `song-014` | 『だんご３兄弟』の曲調 | [dic.nicovideo.jp](<https://dic.nicovideo.jp/a/%E3%81%A0%E3%82%93%E3%81%943%E5%85%84%E5%BC%9F>) ・ [kotobank.jp](<https://kotobank.jp/word/%E3%81%A0%E3%82%93%E3%81%943%E5%85%84%E5%BC%9F-2878197>) |
 | `song-016` | 歌手と曲名 | [avex.jp](<https://avex.jp/ai/discography/detail.php?id=20>) ・ [ponycanyon.co.jp](<https://www.ponycanyon.co.jp/music/PCCA000001391>) |
-| `song-017` | 誕生祝いの歌 | [smithsonianmag.com](<https://www.smithsonianmag.com/history/the-forgotten-sisters-behind-happy-birthday-to-you-180983885>) |
-| `song-018` | 閉店のＢＧＭ | [showakan.go.jp](<https://www.showakan.go.jp/main/wp-content/uploads/2025/07/%E3%81%B6%E3%82%89%E3%82%8A%E3%82%89%E3%81%84%E3%81%B6%E3%82%89%E3%82%8A%E3%81%83-No.290.pdf>) |
-| `song-019`、`song-020` | 海外での名前・原曲 | [ja.wikipedia.org](<https://ja.wikipedia.org/wiki/%E7%8C%AB%E8%B8%8F%E3%82%93%E3%81%98%E3%82%83%E3%81%A3%E3%81%9F>) ・ [dwc.doshisha.ac.jp](<https://www.dwc.doshisha.ac.jp/research/faculty_column/12448>) |
 | `song-021` | チャイムの由来 | [music-switch.com](<https://music-switch.com/journal/school-chime-westminster>) |
-| `song-022` | 日米の年数の違い | [daily-drops.com](<https://daily-drops.com/articles/grandfathers-clock-true-story>) ・ [quizbang.net](<https://www.quizbang.net/read/listen_trivia/20408>) |
-| `song-024` | そりの原題 | [blogs.loc.gov](<https://blogs.loc.gov/music/2010/12/jingle-bells>) |
 | `game-001`、`game-002` | ファミコンの初期仕様 | [nintendo.com](<https://www.nintendo.com/jp/famicom/history/index.html>) ・ [4gamer.net](<https://www.4gamer.net/games/999/G999905/20230714055>) |
 | `game-003`、`game-004` | 創業と電池 | [nintendo.co.jp](<https://www.nintendo.co.jp/corporate/history/index.html>) ・ [nintendo.co.jp](<https://www.nintendo.co.jp/n02/dmg/hardware/gb/index.html>) ・ [nintendo.co.jp](<https://www.nintendo.co.jp/n02/dmg/hardware/gbtaihi/index.html>) |
 | `game-005` | 日本での発売日 | [sega.jp](<https://www.sega.jp/history/hard/segasaturn>) ・ [playstation.com](<https://www.playstation.com/ja-jp/playstation-history/1994-ps-one>) |
@@ -167,11 +159,10 @@
 | `shop-011`、`shop-012` | 小売店の歴史 | [ryohin-keikaku.jp](<https://www.ryohin-keikaku.jp/corporate/history>) ・ [nitorihd.co.jp](<https://www.nitorihd.co.jp/about_us/history.html>) |
 | `shop-013`、`shop-014` | ユニクロの表記と沿革 | [uniqlo.com](<https://www.uniqlo.com/jp/ja/contents/corp/press-release/2005/07/simple_questions12005.html>) ・ [fastretailing.com](<https://www.fastretailing.com/jp/about/history/2003.html>) |
 | `shop-015`、`shop-016`、`shop-017` | 宅急便とマーク | [yamato-hd.co.jp](<https://www.yamato-hd.co.jp/company/newsletter/pdf/newsletter_19.pdf>) ・ [yamato-hd.co.jp](<https://www.yamato-hd.co.jp/100th-anniversary/commemorative/40-46.html>) ・ [j-naming-award.jp](<https://j-naming-award.jp/award2020/%E5%AE%85%E6%80%A5%E4%BE%BF>) |
-| `logo-001`、`logo-002`、`logo-003`、`logo-004`、`logo-005`、`logo-006` | 企業名の表記 | [japanknowledge.com](<https://japanknowledge.com/articles/blognihongo/entry.html?entryid=472>) ・ [global.canon](<https://global.canon/ja/corporate/logo>) ・ [ure.pia.co.jp](<https://ure.pia.co.jp/articles/-/38220>) ・ [bridgestone.co.jp](<https://www.bridgestone.co.jp/blog/2018030101.html>) |
+| `logo-001`、`logo-002`、`logo-005` | 企業名の表記 | [japanknowledge.com](<https://japanknowledge.com/articles/blognihongo/entry.html?entryid=472>) ・ [global.canon](<https://global.canon/ja/corporate/logo>) ・ [ure.pia.co.jp](<https://ure.pia.co.jp/articles/-/38220>) |
 | `memory-001`、`memory-002`、`memory-003` | チェスとオセロ | [kotobank.jp](<https://kotobank.jp/word/%E3%81%A1%E3%81%88%E3%81%99-3158801>) ・ [kotobank.jp](<https://kotobank.jp/word/%E3%81%8A%E3%81%9B%E3%82%8D-1513759>) |
 | `memory-006` | 形のヒント | [dreamnews.jp](<https://www.dreamnews.jp/press/0000148733>) |
 | `memory-007` | 将棋の連勝 | [shogi.or.jp](<https://www.shogi.or.jp/game/record/successive.html>) |
-| `song-023` | 登山鉄道 | [bbc.co.uk](<https://www.bbc.co.uk/programmes/m001ghf3>) |
 | `then-001`、`then-002` | 開園日・ファミコン発売日 | [tokyodisneyresort.jp](<https://www.tokyodisneyresort.jp/tdrblog/detail/pr220226>) ・ [nintendo.com](<https://www.nintendo.com/jp/famicom/history/index.html>) ・ [usj.co.jp](<https://www.usj.co.jp/company/company_e/news/2025/1021>) |
 | `then-003` | ウォークマンとCD | [sony.com](<https://www.sony.com/ja/SonyInfo/CorporateInfo/History/sonyhistory-e.html>) |
 | `then-004` | 初代ｉＰｏｄとＳｕｉｃａ | [apple.com](<https://www.apple.com/jp/newsroom/2001/10/23Apple-Presents-iPod>) ・ [jreast.co.jp](<https://www.jreast.co.jp/press/2001_1/20010904>) |
@@ -201,7 +192,6 @@
 | `desk-008` | 文房具 | [mpuni.co.jp](<https://www.mpuni.co.jp/company/history.html>) |
 | `desk-009` | 文房具 | [craypas.co.jp](<https://www.craypas.co.jp/press/feature/009/sa_pre_0015.html>) |
 | `desk-010` | 文房具 | [post-it.jp](<https://www.post-it.jp/3M/ja_JP/post-it-jp/contact-us/about-us>) |
-| `desk-011` | 定番商品 | [corporate.jp.sharp](<https://corporate.jp.sharp/corporate/info/history/only_one/item/t02.html>) |
 | `desk-012` | はさみ | [rikagaku.co.jp](<https://rikagaku.co.jp/pages/dusless_chalk>) |
 | `desk-013` | クリップ | [kokuyo.com](<https://www.kokuyo.com/stationery/series/campus/campus-notebook/basic>) |
 | `desk-015` | カッター | [olfa.co.jp](<https://www.olfa.co.jp/birth_of_olfa_cutter.html>) |
@@ -269,23 +259,21 @@
 | `era-017` | 最後の将軍 | [shizuoka-cyclecity.jp](<https://www.shizuoka-cyclecity.jp/history>) ・ [serai.jp](<https://serai.jp/hobby/1268428>) |
 | `era-018` | 江戸の湯船 | [nikkei.com](<https://www.nikkei.com/article/DGXNASDB27001_X20C13A9000000>) |
 | `recall-001` | 誘導灯 | [tfd.metro.tokyo.lg.jp](<https://www.tfd.metro.tokyo.lg.jp/learning/contents/evacuation/contents04_2.html>) |
-| `recall-002`、`recall-003` | ポストと信号機 | [news.mynavi.jp](<https://news.mynavi.jp/article/20240820-2927868>) ・ [police.pref.osaka.lg.jp](<https://www.police.pref.osaka.lg.jp/sogo/oshirase/koho/kidscorner/guidance/question/kotsujiko/2517.html>) |
+| `recall-002` | 郵便ポストの投函口 | [news.mynavi.jp](<https://news.mynavi.jp/article/20240820-2927868>) |
 | `recall-004`、`recall-005` | 学校と交番の地図記号 | [gsi.go.jp](<https://www.gsi.go.jp/KIDS/map-sign-tizukigou-2022shouchuugakkou.htm>) ・ [gsi.go.jp](<https://www.gsi.go.jp/KIDS/map-sign-tizukigou-2022-kouban.htm>) |
 | `recall-006` | ト音記号 | [kotobank.jp](<https://kotobank.jp/word/%E3%81%A8%E9%9F%B3%E8%A8%98%E5%8F%B7-3160793>) |
 | `recall-007`、`recall-008`、`recall-009` | 旅券・キーボード・温泉 | [mofa.go.jp](<https://www.mofa.go.jp/mofaj/annai/honsho/shiryo/qa/sonota_01.html>) ・ [e-words.jp](<https://e-words.jp/w/JIS%E9%85%8D%E5%88%97.html>) ・ [spa.or.jp](<https://www.spa.or.jp/news/general/2137>) |
 | `recall-010`、`recall-011` | 米国旗とフランス国旗 | [jp.usembassy.gov](<https://jp.usembassy.gov/ja/acj-holidays-flag-day>) ・ [jp.diplomatie.gouv.fr](<https://jp.diplomatie.gouv.fr/ja/le-drapeau-francais>) |
 | `recall-012` | 救急車の鏡文字 | [city.nagoya.jp](<https://www.city.nagoya.jp/bousai/shoubou/1012732/1034504/1034505/1013316.html>) |
 | `recall-013`、`recall-014`、`recall-015` | 用紙・はがき・紙幣・カードの寸法 | [fujifilm.com](<https://www.fujifilm.com/fb/ja/support/colorprint/howto/paper/size>) ・ [wave-inc.co.jp](<https://www.wave-inc.co.jp/data/size>) ・ [npb.go.jp](<https://www.npb.go.jp/product_service/intro/kihon.html>) ・ [joelin.cc](<https://joelin.cc/ja/p/200014>) ・ [joelin.cc](<https://joelin.cc/ja/p/9887>) |
-| `refrain-001` | 米誌の集計 | [smithsonianmag.com](<https://www.smithsonianmag.com/smithsonian-institution/50-hey-jude-still-makes-everything-better-better-better-180970004>) ・ [theatlantic.com](<https://www.theatlantic.com/entertainment/archive/2013/08/how-hey-jude-marked-a-change-for-the-beatles-america-and-music/279030>) |
-| `refrain-002` | 制作時のインタビュー | [news.1242.com](<https://news.1242.com/article/158404>) |
 | `refrain-003` | 紅白での選曲 | [oricon.co.jp](<https://www.oricon.co.jp/news/2064189/full>) |
 | `namecall-001` | 略語のカラオケ | [kotobank.jp](<https://kotobank.jp/word/%E3%81%8B%E3%82%89%E3%81%8A%E3%81%91-3147774>) |
 | `namecall-002`、`namecall-003` | 蚤の市・バイキング | [kotobank.jp](<https://kotobank.jp/word/%E3%81%B5%E3%82%8A%E3%83%BC%E3%81%BE%E3%83%BC%E3%81%91%E3%81%A4%E3%81%A8-3167461>) ・ [imperialhotel.co.jp](<https://www.imperialhotel.co.jp/tokyo/restaurant/sal/history>) |
 | `namecall-004`、`namecall-005` | ＡＴＭと花札 | [kotobank.jp](<https://kotobank.jp/word/atm-3145849>) ・ [kotobank.jp](<https://kotobank.jp/word/%E3%81%97%E3%81%8B%E3%81%A8-517330>) |
-| `namecall-006`、`namecall-007`、`namecall-008`、`namecall-009`、`namecall-010` | 試合終了と歌舞伎用語 | [kotobank.jp](<https://kotobank.jp/word/%E3%81%AE%E3%83%BC%E3%81%95%E3%81%84%E3%81%A9-3192192>) ・ [lib.kunitachi.ac.jp](<https://www.lib.kunitachi.ac.jp/wp-content/uploads/2023/12/tenji0707.pdf>) |
+| `namecall-006`、`namecall-007`、`namecall-008`、`namecall-009` | 試合終了と歌舞伎用語 | [kotobank.jp](<https://kotobank.jp/word/%E3%81%AE%E3%83%BC%E3%81%95%E3%81%84%E3%81%A9-3192192>) ・ [lib.kunitachi.ac.jp](<https://www.lib.kunitachi.ac.jp/wp-content/uploads/2023/12/tenji0707.pdf>) |
 | `namecall-011` | メリケン粉 | [kotobank.jp](<https://kotobank.jp/word/%E3%82%81%E3%82%8A%E3%81%91%E3%82%93%E7%B2%89-3173031>) |
-| `ear-001`、`ear-002` | うろ覚え・取り付く島 | [crd.ndl.go.jp](<https://crd.ndl.go.jp/reference/entry/index.php?id=1000194878&page=ref_view>) ・ [kotobank.jp](<https://kotobank.jp/word/%E5%8F%96%E3%82%8A%E4%BB%98%E3%81%8F%E5%B3%B6-585894>) |
-| `ear-003`、`ear-004` | 一姫二太郎・雪辱 | [kotobank.jp](<https://kotobank.jp/word/%E4%B8%80%E5%A7%AB%E4%BA%8C%E5%A4%AA%E9%83%8E-433162>) ・ [japanknowledge.com](<https://japanknowledge.com/articles/blognihongo/entry.html?entryid=202>) |
+| `ear-002` | 取り付く島 | [kotobank.jp](<https://kotobank.jp/word/%E5%8F%96%E3%82%8A%E4%BB%98%E3%81%8F%E5%B3%B6-585894>) |
+| `ear-003` | 一姫二太郎 | [kotobank.jp](<https://kotobank.jp/word/%E4%B8%80%E5%A7%AB%E4%BA%8C%E5%A4%AA%E9%83%8E-433162>) |
 | `ear-005`、`ear-006`、`ear-007`、`ear-008`、`ear-009` | 慣用表現と本来の意味 | [bunka.go.jp](<https://www.bunka.go.jp/prmagazine/rensai/kotoba/kotoba_014.html>) ・ [bunka.go.jp](<https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/kotoba_shokudo/index.html>) ・ [bunka.go.jp](<https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/kotoba_shokudo/pdf/kotoba_9.pdf>) ・ [bunka.go.jp](<https://www.bunka.go.jp/prmagazine/rensai/kotoba/kotoba_002.html>) |
 | `ear-010`、`ear-011` | 絶体絶命・すべからく | [nhk.or.jp](<https://www.nhk.or.jp/bunken/summary/kotoba/gimon/195.html>) ・ [bunka.go.jp](<https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/kotoba_shokudo/index.html>) |
 | `ear-012`、`ear-013` | 動物の表記 | [kanjipedia.jp](<http://www.kanjipedia.jp/kotoba/0000664000>) ・ [kanjipedia.jp](<https://www.kanjipedia.jp/kotoba/0000721900>) |
@@ -301,7 +289,7 @@
 | `found-003` | 最初の月面の時計 | [omegawatches.jp](<https://www.omegawatches.jp/chronicle/1969-the-first-journey-to-the-moon>) |
 | `found-004`、`found-005` | 婚礼衣装と薬指 | [fashionhistory.fitnyc.edu](<https://fashionhistory.fitnyc.edu/1840-queen-victorias-wedding-dress>) ・ [kotobank.jp](<https://kotobank.jp/word/%E8%96%AC%E6%8C%87-483652>) |
 | `found-006`、`found-007`、`found-008` | お札と切手 | [bep.gov](<https://www.bep.gov/currency/how-money-is-made>) ・ [npb.go.jp](<https://www.npb.go.jp/product_service/intro/tokutyou.html>) ・ [postalmuseum.jp](<https://www.postalmuseum.jp/column/collection/first-stamp.html>) |
-| `season-001`、`season-002`、`season-003`、`season-004` | 鏡餅とおせち | [kagamimochi.jp](<https://www.kagamimochi.jp/offer>) ・ [maff.go.jp](<https://www.maff.go.jp/j/keikaku/syokubunka/culture/wagohan/articles/2212/spe12_03.html>) ・ [maff.go.jp](<https://www.maff.go.jp/chushi/syokuiku/katudou/attach/pdf/26_jireishuu-26.pdf>) |
+| `season-001`、`season-002`、`season-003` | 鏡餅とおせち | [kagamimochi.jp](<https://www.kagamimochi.jp/offer>) ・ [maff.go.jp](<https://www.maff.go.jp/j/keikaku/syokubunka/culture/wagohan/articles/2212/spe12_03.html>) ・ [maff.go.jp](<https://www.maff.go.jp/chushi/syokuiku/katudou/attach/pdf/26_jireishuu-26.pdf>) |
 | `season-005`、`season-006` | 初夢と羽根つき | [crd.ndl.go.jp](<https://crd.ndl.go.jp/reference/entry/index.php?id=1000198191&page=ref_view>) ・ [crd.ndl.go.jp](<https://crd.ndl.go.jp/reference/entry/index.php?id=1000289216&page=ref_view>) |
 | `season-007`、`season-008` | 節分とひし餅 | [maff.go.jp](<https://www.maff.go.jp/j/heya/sodan/2001/01.html>) ・ [ndl.go.jp](<https://www.ndl.go.jp/kaleido/entry/21/1.html>) ・ [maff.go.jp](<https://www.maff.go.jp/j/keikaku/syokubunka/culture/wagohan/articles/2302/spe14_03.html>) |
 | `season-009` | 菖蒲湯 | [ch.kanagawa-museum.jp](<https://ch.kanagawa-museum.jp/monthly_choice/2021_05>) |
@@ -311,7 +299,7 @@
 | `mall-001` | ダイソーの均一価格 | [daiso-sangyo.co.jp](<https://www.daiso-sangyo.co.jp/history>) |
 | `mall-002`、`mall-003` | コンビニのルーツ | [family.co.jp](<https://www.family.co.jp/company/familymart/corporate_history.html>) ・ [inq.family.co.jp](<https://www.inq.family.co.jp/familymart/QA_Customer/web/knowledge112.html>) |
 | `mall-004` | マクドナルドのアーチと価格 | [corporate.mcdonalds.com](<https://corporate.mcdonalds.com/corpmcd/our-stories/article/Packaging-History.html>) ・ [online.ucpress.edu](<https://online.ucpress.edu/jsah/article/45/1/60/57660/The-Origins-of-McDonald-s-Golden-Arches>) ・ [news.mynavi.jp](<https://news.mynavi.jp/article/20100216-macchronicle>) |
-| `mall-006`、`mall-007` | 店頭の人形 | [note-kfc.kfc.co.jp](<https://note-kfc.kfc.co.jp/n/n4bb1f70a25a7>) |
+| `mall-006` | 店頭の人形 | [note-kfc.kfc.co.jp](<https://note-kfc.kfc.co.jp/n/n4bb1f70a25a7>) |
 | `mall-008`、`mall-009` | ドンペンと似鳥家具店 | [qa.ppih.co.jp](<https://qa.ppih.co.jp/faq/show/2441?site_domain=donki>) ・ [nitorihd.co.jp](<https://www.nitorihd.co.jp/about_us/history.html>) |
 | `pop-001`、`pop-002` | ＹＯＡＳＯＢＩの曲と原作 | [xtrend.nikkei.com](<https://xtrend.nikkei.com/atcl/contents/18/00581/00056>) ・ [billboard-japan.com](<https://www.billboard-japan.com/special/detail/4552>) |
 | `pop-003`、`pop-004` | ドラマの主題歌とジャケット | [tbs.co.jp](<https://www.tbs.co.jp/MIU404_TBS/music>) ・ [tbs.co.jp](<https://www.tbs.co.jp/unnatural2018/music>) |
@@ -319,9 +307,8 @@
 | `pop-007`、`pop-008` | Ａｄｏのデビュー前後 | [studio.persol-group.co.jp](<https://studio.persol-group.co.jp/theater/260325-1>) ・ [universal-music.co.jp](<https://www.universal-music.co.jp/ado/news/2020-10-15>) |
 | `pop-009` | 映画版の主題歌 | [billboard-japan.com](<https://www.billboard-japan.com/d_news/detail/107042/2>) |
 | `pop-010`、`pop-011` | ＤＡＭとＪＯＹＳＯＵＮＤの集計 | [clubdam.com](<https://www.clubdam.com/ranking/2023>) ・ [joysound.com](<https://www.joysound.com/web/s/karaoke/contents/annual_ranking/2024>) |
-| `pop-012`、`pop-013` | 映画２本の主題歌 | [billboard.com](<https://www.billboard.com/music/music-news/radwimps-interview-makoto-shinkai-suzume-1235179677>) ・ [natalie.mu](<https://natalie.mu/music/news/152417>) |
+| `pop-012` | 『君の名は。』の音楽 | [billboard.com](<https://www.billboard.com/music/music-news/radwimps-interview-makoto-shinkai-suzume-1235179677>) |
 | `pop-014`、`pop-015` | レコード大賞と主題歌 | [jacompa.or.jp](<https://www.jacompa.or.jp/record/66.php>) ・ [jacompa.or.jp](<https://www.jacompa.or.jp/record/65.php>) ・ [oricon.co.jp](<https://www.oricon.co.jp/news/2362008/full>) |
-| `pop-016`、`pop-017` | アニメとダンスの話題曲 | [oricon.co.jp](<https://www.oricon.co.jp/news/2351858/full>) ・ [oricon.co.jp](<https://www.oricon.co.jp/news/2284883/full>) |
 | `versus-001` | 神社と寺院 | [bunka.go.jp](<https://www.bunka.go.jp/tokei_hakusho_shuppan/hakusho_nenjihokokusho/shukyo_nenkan>) ・ [e-stat.go.jp](<https://www.e-stat.go.jp/stat-search/file-download?fileKind=0&statInfId=000040387905>) |
 | `versus-002` | 信号機と美容所 | [mhlw.go.jp](<https://www.mhlw.go.jp/toukei/saikin/hw/eisei_houkoku/24/dl/kekka3.pdf>) ・ [ranking.monomoney-living.com](<https://ranking.monomoney-living.com/traffic-signal-pref>) |
 | `versus-003` | 歯科診療所数とコンビニ店舗数 | [mhlw.go.jp](<https://www.mhlw.go.jp/toukei/saikin/hw/iryosd/24/dl/11gaikyou06.pdf>) ・ [jfa-fc.or.jp](<https://www.jfa-fc.or.jp/particle/320.html?o=JP0131/purpose/purpose/>) ・ [english.kyodonews.net](<https://english.kyodonews.net/news/2025/01/6bc36e1a4862-japan-2024-convenience-stores-sales-at-record-high-on-inbound-tourism.html>) |
@@ -329,13 +316,11 @@
 | `versus-005`、`versus-006` | 名字の推計人数 | [news.mynavi.jp](<https://news.mynavi.jp/article/20250922-3465591>) ・ [mnk-news.net](<https://mnk-news.net/detail.htm?articleId=46110>) |
 | `versus-007`、`versus-008` | 都道府県別の面積 | [gsi.go.jp](<https://www.gsi.go.jp/KOKUJYOHO/MENCHO/backnumber/R8_07_sanko.pdf>) |
 | `versus-009`、`versus-010` | 卵の消費量 | [kewpie.com](<https://www.kewpie.com/newsrelease/2025/3884>) |
-| `versus-011` | きのこ・たけのこの投票 | [meiji.co.jp](<https://www.meiji.co.jp/products/brand/kinotake/history>) |
 | `versus-012` | 短い国道 | [kkr.mlit.go.jp](<https://www.kkr.mlit.go.jp/hyogo/madoguchi/faq/index.html>) |
 | `versus-013` | グラウンドとピッチの寸法 | [toyokawa-fa.jp](<https://www.toyokawa-fa.jp/about/document/JFA/tools_guidelines.pdf>) ・ [tokyo-dome.co.jp](<https://www.tokyo-dome.co.jp/dome/about>) |
 | `versus-014` | ボルトとゾウの速度 | [nature.com](<https://www.nature.com/articles/422493a>) ・ [olympics.com](<https://www.olympics.com/ja/athletes/usain-bolt>) |
-| `rival-001`、`rival-002` | 東海道新幹線・東京タワー・ベンチ | [chanto.jp.net](<https://chanto.jp.net/articles/-/79276?display=b>) ・ [tokyotower.co.jp](<https://www.tokyotower.co.jp/plan/towerpedia>) ・ [nagai-bench.com](<https://nagai-bench.com/>) |
+| `rival-002` | 東海道新幹線の長さとベンチ | [chanto.jp.net](<https://chanto.jp.net/articles/-/79276?display=b>) ・ [nagai-bench.com](<https://nagai-bench.com/>) |
 | `rival-003` | キリンと２階建てバス | [busmagazine.bestcarweb.jp](<https://busmagazine.bestcarweb.jp/feature/column/170209>) ・ [britannica.com](<https://www.britannica.com/science/How-Tall-Are-Giraffes>) |
-| `rival-004` | 樹高と自由の女神 | [guinnessworldrecords.com](<https://www.guinnessworldrecords.com/world-records/690521-deepest-crown-on-a-tree>) ・ [britannica.com](<https://www.britannica.com/topic/Statue-of-Liberty>) |
 | `rival-005` | 史上最も背の高い人 | [guinnessworldrecords.com](<https://www.guinnessworldrecords.com/world-records/tallest-man-ever>) ・ [jva.or.jp](<https://www.jva.or.jp/for_begginers>) |
 | `rival-006`、`rival-007` | タイタニック号と陸上競技 | [bbc.co.uk](<https://www.bbc.co.uk/bitesize/articles/zng8jty>) ・ [olympics.com](<https://www.olympics.com/ja/athletes/usain-bolt>) |
 | `arts-001`、`arts-003` | ムンク・ダヴィンチ・ゴッホ | [koara.lib.keio.ac.jp](<https://koara.lib.keio.ac.jp/xoonips/modules/xoonips/download.php/AA11236660-00000026-0161.pdf?file_id=152586>) ・ [crd.ndl.go.jp](<https://crd.ndl.go.jp/reference/entry/index.php?id=1000336113&page=ref_view>) ・ [vam.ac.uk](<https://www.vam.ac.uk/articles/leonardo-da-vincis-notebooks>) ・ [artexhibition.jp](<https://artexhibition.jp/london2020/highlight>) |
@@ -353,12 +338,12 @@
 | `hits-010` | いきものがかりの由来 | [news.j-wave.co.jp](<https://news.j-wave.co.jp/2019/12/1223-8.html>) |
 | `hits-011` | あいみょんの芸名 | [daily.co.jp](<https://www.daily.co.jp/gossip/2024/09/07/0018094808.shtml>) |
 | `item-001`、`item-002` | 銭湯の桶 | [kerorin.com](<https://www.kerorin.com/100th>) ・ [nikkei.com](<https://www.nikkei.com/article/DGXMZO80094670V21C14A1000000>) |
-| `item-003` | 渦巻き型の由来 | [pref.wakayama.lg.jp](<https://www.pref.wakayama.lg.jp/prefg/000200/nagomi/w60/24/index.html>) ・ [weathernews.jp](<https://weathernews.jp/s/topics/202107/160215/rakuraku_index.html>) |
+| `item-003` | 渦巻き型の由来 | [金鳥](https://www.kincho.co.jp/yayoi) ・ [pref.wakayama.lg.jp](<https://www.pref.wakayama.lg.jp/prefg/000200/nagomi/w60/24/index.html>) ・ [weathernews.jp](<https://weathernews.jp/s/topics/202107/160215/rakuraku_index.html>) |
 | `item-004` | しょうゆの容器 | [kikkoman.co.jp](<https://www.kikkoman.co.jp/enjoys/soysaucemuseum/history.html>) |
 | `item-005` | ゼムの由来 | [fumihiro1192.com](<https://www.fumihiro1192.com/entry/gem-clips-fine>) |
 | `item-006` | クリアファイルの構造 | [totsuya-echo.jp](<https://www.totsuya-echo.jp/blog/category02/a130>) ・ [ppfactory.jp](<https://www.ppfactory.jp/blog/cf_mystery>) |
 | `item-007` | ラップの名前 | [faq.asahi-kasei.co.jp](<https://faq.asahi-kasei.co.jp/faq/detail?category=6&id=108&site=6M0LWAV2>) |
-| `item-008` | 面ファスナーの発明 | [morito.co.jp](<http://www.morito.co.jp/magic/about_mg/history.html>) |
+| `item-008` | 面ファスナー発明のきっかけ | [morito.co.jp](<https://www.morito.co.jp/magic/about_mg/history.html>) |
 | `item-009` | カイロとお菓子のつながり | [jocr.jp](<https://jocr.jp/raditopi/2024/03/11/560702>) |
 | `item-010` | ヤクルトのデザイン | [yakult.co.jp](<https://www.yakult.co.jp/news/article.php?num=333>) |
 | `item-011` | 銭湯の絵と富士山 | [nikkei.com](<https://www.nikkei.com/article/DGXMZO83345640Y5A210C1000000>) ・ [www2.nhk.or.jp](<https://www2.nhk.or.jp/archives/movies?id=D0004500403_00000>) |
@@ -388,7 +373,6 @@
 | `game-016` | 切り札の英語 | [kotobank.jp](<https://kotobank.jp/word/%E3%81%A8%E3%82%89%E3%82%93%E3%81%B7-1738028>) |
 | `game-018` | ポーカーの役の強さ | [worldpokerfederation.org](<https://worldpokerfederation.org/ja/poker/how-to-play-poker/poker-hand-rankings>) |
 | `memory-004`、`memory-005` | 将棋の駒の動き | [shogi.or.jp](<https://www.shogi.or.jp/knowledge/shogi/03.php>) |
-| `song-025` | 童謡に登場する色 | [douyou-shouka.himawari-song.com](<https://douyou-shouka.himawari-song.com/tulip>) |
 
 ## スポーツ・旅、食べ物・植物、生き物・自然の確認先
 
@@ -398,13 +382,13 @@
 
 | ID | 問題文 | 参考資料 |
 |---|---|---|
-| `ball-002` | 試合中のＰＫ、味方にパスしていい？ | [jfa.jp](<http://www.jfa.jp/laws/soccer/2026_27>) ・ [inside.fifa.com](<https://inside.fifa.com/news/belgians-invent-the-two-man-penalty-1644041>) |
+| `ball-002` | サッカーのＰＫ、試合中にパスは？ | [jfa.jp](<http://www.jfa.jp/laws/soccer/2026_27>) ・ [inside.fifa.com](<https://inside.fifa.com/news/belgians-invent-the-two-man-penalty-1644041>) |
 | `ball-005` | キックオフ一発で相手ゴールに入ったら？ | [downloads.theifab.com](<https://downloads.theifab.com/downloads/laws-of-the-game-202627-single-pages?l=en>) |
 | `ball-009` | サッカーのＰＫ戦、最初は各チーム何本？ | [jfa.jp](<http://www.jfa.jp/laws/soccer/2026_27>) |
 | `ball-014` | フットサル、横の線を出た球の戻し方は？ | [jfa.jp](<https://www.jfa.jp/documents/pdf/futsal/law_futsal_202526.pdf>) |
 | `ball-017` | ラグビーでトライ、最後に球をどうする？ | [passport.world.rugby](<https://passport.world.rugby/ja/%E7%AB%B6%E6%8A%80%E8%A6%8F%E5%89%87/%E6%9D%A1%E9%A0%85%E3%81%94%E3%81%A8%E3%81%AB%E8%A6%8B%E3%82%8B/8-%E5%BE%97%E7%82%B9>) |
 | `ball-018` | ラグビーのＮＺ代表、試合前の踊りは？ | [yomiuri.co.jp](<https://www.yomiuri.co.jp/sports/rugby/2019/201909302038>) ・ [abc.net.au](<https://www.abc.net.au/news/2019-09-01/rugby-world-cup-haka-pacific-war-dances-dwayne-the-rock-johnson/11456828>) |
-| `ball-019` | 前後半の合計時間が長いのは？ | [jfa.jp](<http://www.jfa.jp/laws/soccer/2026_27>) ・ [passport.world.rugby](<https://passport.world.rugby/ja/%E7%AB%B6%E6%8A%80%E8%A6%8F%E5%89%87/%E6%9D%A1%E9%A0%85%E3%81%94%E3%81%A8%E3%81%AB%E8%A6%8B%E3%82%8B/5-%E8%A9%A6%E5%90%88%E6%99%82%E9%96%93>) |
+| `ball-019` | 前後半の合計、一般の試合で長いのは？ | [jfa.jp](<http://www.jfa.jp/laws/soccer/2026_27>) ・ [passport.world.rugby](<https://passport.world.rugby/ja/%E7%AB%B6%E6%8A%80%E8%A6%8F%E5%89%87/%E6%9D%A1%E9%A0%85%E3%81%94%E3%81%A8%E3%81%AB%E8%A6%8B%E3%82%8B/5-%E8%A9%A6%E5%90%88%E6%99%82%E9%96%93>) |
 | `ball-022` | プロ野球のボール、赤い縫い目の数は？ | [npb.jp](<https://npb.jp/npb/20150203release.html>) |
 | `ball-037` | バスケ、３点ラインを踏んで決めたら？ | [japanbasketball.jp](<https://www.japanbasketball.jp/files/referee/rule/2026rule.pdf>) |
 | `ball-039` | バレーの試合、足でレシーブしたら？ | [jva.or.jp](<https://www.jva.or.jp/wp-content/uploads/2026/04/Vb_6nin_WEB-V2.pdf>) |
@@ -415,9 +399,9 @@
 | `ball-052` | ボウリングのターキー、ストライク何連続？ | [japanbowling.org](<https://japanbowling.org/wp-content/uploads/2026/06/JBOrule260514.pdf>) |
 | `ball-055` | カーリングのストーン、どんな石？ | [curling.or.jp](<https://www.curling.or.jp/aboutcurling/equipment>) ・ [chuden.co.jp](<https://www.chuden.co.jp/corporate/katsudo/sports/curling/cur_about>) |
 | `ball-056` | カーリング、氷をこすると石はどうなる？ | [chuden.co.jp](<https://www.chuden.co.jp/corporate/katsudo/sports/curling/cur_about>) ・ [sapporo-curling.org](<https://www.sapporo-curling.org/about>) |
-| `ball-061` | ハードルに足先が引っかかって倒れたら？ | [jaaf.or.jp](<https://www.jaaf.or.jp/pdf/about/rule/2026/15.pdf>) |
+| `ball-061` | 競走中、足でうっかりハードルを倒すと？ | [jaaf.or.jp](<https://www.jaaf.or.jp/pdf/about/rule/2026/15.pdf>) |
 | `ball-064` | 競泳１００ｍ自由形、背泳ぎで泳ぎ切ると？ | [masters-swim.or.jp](<https://www.masters-swim.or.jp/pdf/about/%E7%AB%B6%E6%B3%B3%E7%AB%B6%E6%8A%80%E8%A6%8F%E5%89%87_%E7%AB%B6%E6%8A%80%E5%BD%B9%E5%93%A1%E3%81%AE%E6%89%8B%E5%BC%95_2026.pdf>) |
-| `local-017` | 日本で一番東の島、住所はどっち？ | [vill.ogasawara.tokyo.jp](<https://www.vill.ogasawara.tokyo.jp/minamitori_index>) |
+| `local-017` | 日本の最東端の島。住所はどっち？ | [vill.ogasawara.tokyo.jp](<https://www.vill.ogasawara.tokyo.jp/minamitori_index>) |
 | `local-021` | 沖縄の伊良部大橋、どの島から渡る？ | [pref.okinawa.jp](<https://www.pref.okinawa.jp/machizukuri/dorokotsu/1012558/1012560/1012561/1012562.html>) |
 | `local-025` | 桜島が九州本土とつながったきっかけは？ | [city.kagoshima.lg.jp](<https://www.city.kagoshima.lg.jp/kikikanri/kazan/taisho_eruption.html>) |
 | `local-030` | 野口英世の千円札、逆さ富士が浮かぶ湖は？ | [pref.yamanashi.jp](<https://www.pref.yamanashi.jp/documents/78290/cpmp_maindocument.pdf>) |
@@ -427,8 +411,8 @@
 | `local-044` | 金閣と銀閣、３階建てなのは？ | [shokoku-ji.jp](<https://www.shokoku-ji.jp/kinkakuji/guide>) ・ [shokoku-ji.jp](<https://www.shokoku-ji.jp/wp-content/themes/shokokuji/assets/img/shokokuji/about/shokokuji_story.pdf>) |
 | `local-045` | 名古屋城の金のしゃちほこ、大きいのは？ | [nagoyajo.city.nagoya.jp](<https://www.nagoyajo.city.nagoya.jp/guide/kinshachi>) |
 | `local-050` | 東京で先に開業したのは？ | [tokyo-zoo.net](<https://www.tokyo-zoo.net/zoo/ueno/history.html>) ・ [tokyostationcity.com](<http://www.tokyostationcity.com/learning>) |
-| `play-001` | 地面からの高さ、どちらが高い？ | [downloads.theifab.com](<https://downloads.theifab.com/downloads/laws-of-the-game-2025-26-single-pages?l=en>) ・ [jva.or.jp](<https://www.jva.or.jp/wp-content/uploads/2026/04/Vb_6nin_WEB-V2.pdf>) |
-| `play-002` | 端から端まで、どっちが長い？ | [japanbasketball.jp](<https://www.japanbasketball.jp/files/referee/rule/2026rule.pdf>) ・ [npb.jp](<https://npb.jp/news/detail/20191220_02.html>) |
+| `play-001` | わずか１ｃｍ差。規定の高さで上は？ | [downloads.theifab.com](<https://downloads.theifab.com/downloads/laws-of-the-game-2025-26-single-pages?l=en>) ・ [jva.or.jp](<https://www.jva.or.jp/wp-content/uploads/2026/04/Vb_6nin_WEB-V2.pdf>) |
+| `play-002` | バスケと野球、６０ｃｍほど長いのは？ | [japanbasketball.jp](<https://www.japanbasketball.jp/files/referee/rule/2026rule.pdf>) ・ [npb.jp](<https://npb.jp/news/detail/20191220_02.html>) |
 | `play-003` | ゴールの柱と柱の間、広いのは？ | [downloads.theifab.com](<https://downloads.theifab.com/downloads/laws-of-the-game-2025-26-single-pages?l=en>) ・ [passport.world.rugby](<https://passport.world.rugby/media/jxrnmptk/2026en-laws-of-the-game-compressed.pdf>) |
 | `play-004` | 公式球の最大サイズ、大きいのは？ | [theifab.com](<https://theifab.com/laws/latest/the-ball>) ・ [japanbowling.org](<https://japanbowling.org/wp-content/uploads/2026/06/JBOrule260514.pdf>) |
 | `play-005` | サッカーの赤と黄色のカード、ヒントは？ | [theifab.com](<http://www.theifab.com/history/milestones/red-and-yellow-cards>) |
@@ -443,10 +427,9 @@
 | `play-015` | 野球のマウンド、本塁よりどれだけ高い？ | [mlb.com](<https://www.mlb.com/glossary/rules/field-dimensions>) |
 | `play-016` | 長嶋茂雄の本塁打が幻に。何を忘れた？ | [yomiuri.co.jp](<https://www.yomiuri.co.jp/serial/jidai/20211102-OYT8T50041>) |
 | `play-017` | 甲子園の土、黒土を多めに混ぜるのは？ | [koshien.hanshin.co.jp](<https://koshien.hanshin.co.jp/qa/answer06.html>) |
-| `play-018` | 昔の甲子園、三塁側のスタンドの下には？ | [koshien.hanshin.co.jp](<https://koshien.hanshin.co.jp/history>) |
 | `play-020` | 東京ドーム、屋根を膨らませているのは？ | [tokyo-dome.co.jp](<https://www.tokyo-dome.co.jp/dome/about>) |
 | `play-021` | ２３年ＷＢＣ、大谷が最後に抑えたのは？ | [mlb.com](<https://www.mlb.com/news/shohei-ohtani-strikes-out-mike-trout-world-baseball-classic>) ・ [japan-baseball.jp](<https://www.japan-baseball.jp/jp/news/press/20230322_1.html>) |
-| `play-023` | イチローが決めたＷＢＣ決勝の相手は？ | [yomiuri.co.jp](<https://www.yomiuri.co.jp/sports/wbc/20221021-OYT8T50036>) ・ [npb.jp](<https://npb.jp/wbc/2009/score_jpn9.html>) |
+| `play-023` | ２００９年ＷＢＣ決勝、日本の相手は？ | [yomiuri.co.jp](<https://www.yomiuri.co.jp/sports/wbc/20221021-OYT8T50036>) ・ [npb.jp](<https://npb.jp/wbc/2009/score_jpn9.html>) |
 | `play-024` | 世界初のバスケ、使ったボールは？ | [springfield.edu](<https://springfield.edu/about/birthplace-of-basketball>) |
 | `play-026` | 大人の男子が使う球、重いほうは？ | [theifab.com](<https://theifab.com/laws/latest/the-ball>) ・ [assets.fiba.basketball](<https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-equipment-v1-0.pdf>) |
 | `play-027` | バレーで１人だけ違う色の服、専門は？ | [jva.or.jp](<https://www.jva.or.jp/wp-content/uploads/2026/04/Vb_6nin_WEB-V2.pdf>) ・ [jva.or.jp](<https://www.jva.or.jp/for_begginers>) |
@@ -454,17 +437,16 @@
 | `play-030` | テニスボールが黄色くなったきっかけは？ | [itftennis.com](<https://www.itftennis.com/media/2280/balls-history-of-tennis-balls.pdf>) |
 | `play-031` | 昔のウィンブルドン、ボールは何色？ | [itftennis.com](<https://www.itftennis.com/media/2280/balls-history-of-tennis-balls.pdf>) |
 | `play-032` | ウィンブルドン、大会が指定する服の色は？ | [content.wimbledon.com](<https://content.wimbledon.com/is/content/AELTC/aeltc/wimbledon/live-site/player/PDFs/Grand_Slam_Rulebook_2026.pdf>) |
-| `play-033` | バドミントンのシャトル、天然の羽根は？ | [badminton.or.jp](<https://www.badminton.or.jp/asset/pdf/corporate/concerned/referee/baj_rulebook_2026_rules.pdf>) ・ [system.bwfbadminton.com](<https://system.bwfbadminton.com/documents/folder_1_81/Regulations/Laws/Part%20II%20Section%201A%20-%20Laws%20of%20Badminton%20-%20June%202016%20Revised%202.pdf>) |
-| `play-034` | ピンポン球とシャトル、軽いのは？ | [badminton.or.jp](<https://www.badminton.or.jp/asset/pdf/corporate/concerned/referee/baj_rulebook_2026_rules.pdf>) ・ [db.ittf.com](<https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf>) |
-| `play-035` | わずか１ｍｍ長いのは？ | [badminton.or.jp](<https://www.badminton.or.jp/asset/pdf/corporate/concerned/referee/baj_rulebook_2026_rules.pdf>) ・ [nt-kyo.main.jp](<https://nt-kyo.main.jp/information/2025/2025rulebook.pdf>) |
+| `play-033` | バドミントンのシャトル、天然羽根は何枚？ | [badminton.or.jp](<https://www.badminton.or.jp/asset/pdf/corporate/concerned/referee/baj_rulebook_2026_rules.pdf>) ・ [system.bwfbadminton.com](<https://system.bwfbadminton.com/documents/folder_1_81/Regulations/Laws/Part%20II%20Section%201A%20-%20Laws%20of%20Badminton%20-%20June%202016%20Revised%202.pdf>) |
+| `play-034` | 卓球とバドミントン、軽いのは？ | [badminton.or.jp](<https://www.badminton.or.jp/asset/pdf/corporate/concerned/referee/baj_rulebook_2026_rules.pdf>) ・ [db.ittf.com](<https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf>) |
+| `play-035` | 中央で測ると１ｍｍ長いのは？ | [badminton.or.jp](<https://www.badminton.or.jp/asset/pdf/corporate/concerned/referee/baj_rulebook_2026_rules.pdf>) ・ [nt-kyo.main.jp](<https://nt-kyo.main.jp/information/2025/2025rulebook.pdf>) |
 | `play-036` | 直径が大きいのはどっちの球？ | [db.ittf.com](<https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf>) ・ [jga.or.jp](<http://www.jga.or.jp/image/rules/pdf/equipment_rules_2024_v1_3_jp_clean.pdf>) |
 | `play-037` | 卓球の公式戦、白のほかに使える球の色は？ | [db.ittf.com](<https://db.ittf.com/sites/default/files/public/2026-02/2026_Statutes_v1_consolidated_clean.pdf>) |
 | `play-039` | ゴルフボール、より遠くへ飛ぶのは？ | [bridgestone.co.jp](<https://www.bridgestone.co.jp/blog/2019040801.html>) |
 | `play-040` | ゴルフのカップ、普通のＣＤを重ねると？ | [honda.co.jp](<https://www.honda.co.jp/golf/column/20110131>) |
-| `play-042` | カーリング大会のストーンは？ | [curling.or.jp](<https://www.curling.or.jp/aboutcurling/equipment>) |
 | `play-043` | カーリング、石を投げるときの靴底は？ | [curling.or.jp](<https://www.curling.or.jp/aboutcurling/equipment>) |
 | `play-044` | カーリングの氷、表面をよく見ると？ | [chuden.co.jp](<https://www.chuden.co.jp/corporate/katsudo/sports/curling/cur_about>) ・ [sapporo-curling.org](<https://www.sapporo-curling.org/about>) |
-| `play-045` | 端から端まで、長いのは？ | [sapporo-curling.org](<https://www.sapporo-curling.org/about>) ・ [worldaquatics.com](<https://www.worldaquatics.com/news/1979540/facilities-rules>) |
+| `play-045` | プールと氷、競技場の縦が長いのは？ | [sapporo-curling.org](<https://www.sapporo-curling.org/about>) ・ [worldaquatics.com](<https://www.worldaquatics.com/news/1979540/facilities-rules>) |
 | `play-046` | 重たいのは石とボール、どっち？ | [japanbowling.org](<https://japanbowling.org/wp-content/uploads/2026/06/JBOrule260514.pdf>) ・ [sapporo-curling.org](<https://www.sapporo-curling.org/about>) |
 | `play-047` | 大相撲の本場所、１日にまく塩は？ | [sumo.or.jp](<https://www.sumo.or.jp/Entertainment/quiz/1045>) |
 | `play-048` | 大相撲の土俵の真ん中に埋めるものは？ | [sumo.or.jp](<https://www.sumo.or.jp/IrohaKyokaiInformation/detail?id=751>) |
@@ -478,33 +460,31 @@
 | `play-058` | ボルトがベルリンで出した１００ｍ記録は？ | [worldathletics.org](<https://worldathletics.org/download/downloadnsa?filename=31514203-6724-455e-906c-ef931384c656.pdf&urlslug=biomechanical-analysis-of-the-sprint-and-hurd>) |
 | `play-060` | 箱根駅伝、距離が長いのは？ | [hakone-ekiden.jp](<https://www.hakone-ekiden.jp/about>) |
 | `play-061` | 高橋尚子が五輪でスパート前に投げたのは？ | [joc.or.jp](<https://www.joc.or.jp/games/asia/2014/stats/history0202.html>) |
-| `play-062` | 金栗四三、五輪マラソンのゴールは？ | [guinnessworldrecords.com](<https://www.guinnessworldrecords.com/world-records/585341-longest-time-to-complete-a-marathon>) |
 | `play-063` | 昔のスキージャンプ、両腕をどうした？ | [olympics.com](<https://www.olympics.com/ja/news/ski-jumping-technique-suit-evolution-in-pictures>) |
-| `play-064` | 長野の団体ジャンプ、日本の大トリは？ | [joc.or.jp](<https://www.joc.or.jp/games/olympic/nagano/toretate/0217.html>) |
+| `play-064` | 長野五輪の団体ジャンプ、日本の大トリは？ | [joc.or.jp](<https://www.joc.or.jp/games/olympic/nagano/toretate/0217.html>) |
 | `play-065` | 長野五輪のマスコット、何の仲間？ | [olympics.com](<https://www.olympics.com/ja/olympic-games/nagano-1998/mascot>) ・ [joc.or.jp](<https://www.joc.or.jp/games/olympic/nagano/snowlets.html>) |
 | `play-066` | 夏の五輪、初めての公式マスコットは？ | [olympics.com](<https://www.olympics.com/en/olympic-games/munich-1972/mascot>) |
 | `play-068` | 東京２０２０のメダル作りに集めた物は？ | [olympics.com](<https://olympics.com/en/olympic-games/tokyo-2020/medal-design>) |
-| `play-069` | パリ五輪のメダル、中にどの名所の鉄が？ | [olympics.com](<https://www.olympics.com/ioc/news/paris-2024-olympic-paralympic-medals-reveal-eiffel-tower>) |
-| `play-071` | 東京五輪の選手村、ベッドの枠の素材は？ | [gov-online.go.jp](<https://www.gov-online.go.jp/eng/publicity/book/hlj/html/202003/202003_05_jp.html>) |
+| `play-069` | パリ２０２４のメダル、どの名所の鉄？ | [olympics.com](<https://www.olympics.com/ioc/news/paris-2024-olympic-paralympic-medals-reveal-eiffel-tower>) |
+| `play-071` | 東京２０２０の選手村、ベッドの枠は？ | [gov-online.go.jp](<https://www.gov-online.go.jp/eng/publicity/book/hlj/html/202003/202003_05_jp.html>) |
 | `play-072` | 東京五輪、１３歳の西矢椛が金。競技は？ | [joc.or.jp](<https://www.joc.or.jp/news/013650.html>) |
 | `play-073` | 五輪マーク、上の段の真ん中は何色？ | [olympics.com](<https://olympics.com/ioc/news/in-1913-pierre-de-coubertin-designed-one-of-the-world-s-most-famous-symbols>) |
 | `play-074` | 五輪の聖火、ギリシャで何を集めて点火？ | [stillmed.olympics.com](<https://stillmed.olympics.com/media/Document%20Library/OlympicOrg/Documents/Document-Set-Teachers-The-Main-Olympic-Topics/The-Olympic-Flame-and-Torch-Relay.pdf>) |
-| `play-075` | 東京五輪の聖火、飛行機の中では？ | [olympics.com](<https://olympics.com/tokyo-2020/en/torch/news/olympic-torch-relay-in-iwate-flame-visits-area-devastated-by-2011-disaster>) |
+| `play-075` | 東京２０２０の聖火、飛行機の中では？ | [olympics.com](<https://olympics.com/tokyo-2020/en/torch/news/olympic-torch-relay-in-iwate-flame-visits-area-devastated-by-2011-disaster>) |
 | `play-078` | フィギュアスケート、五輪デビューは？ | [olympics.com](<https://www.olympics.com/ioc/news/figure-skating>) |
 | `play-079` | 硬式野球の球の糸、ほどくとどのくらい？ | [encyclopedia.com](<https://www.encyclopedia.com/manufacturing/news-wires-white-papers-and-books/baseball>) ・ [batdigest.com](<https://batdigest.com/one-shot/inside-a-baseball>) ・ [tokyotower.co.jp](<https://www.tokyotower.co.jp/plan/towerpedia>) |
 | `play-080` | 大谷翔平、プロ初出場で守ったのは？ | [baseballking.jp](<https://baseballking.jp/ns/406761>) ・ [nikkei.com](<https://www.nikkei.com/article/DGXNSSXKF1026_Z20C13A3000000>) |
-| `play-082` | 男子走り高跳びとサッカー、高いのは？ | [jfa.jp](<http://www.jfa.jp/laws/soccer/2026_27>) ・ [worldathletics.org](<https://worldathletics.org/disciplines/jumps/high-jump>) |
+| `play-082` | 走り高跳びとサッカー、高いのは？ | [jfa.jp](<http://www.jfa.jp/laws/soccer/2026_27>) ・ [worldathletics.org](<https://worldathletics.org/disciplines/jumps/high-jump>) |
 | `play-083` | ボルトの９秒５８、１００ｍを何歩で？ | [worldathletics.org](<https://worldathletics.org/download/downloadnsa?filename=31514203-6724-455e-906c-ef931384c656.pdf&urlslug=biomechanical-analysis-of-the-sprint-and-hurd>) ・ [japan.hani.co.kr](<https://japan.hani.co.kr/arti/culture/2808.html>) |
 | `play-084` | 時速５００ｋｍを超えた記録があるのは？ | [guinnessworldrecords.com](<https://www.guinnessworldrecords.com/world-records/92507-fastest-badminton-hit-male>) ・ [guinnessworldrecords.com](<https://www.guinnessworldrecords.com/world-records/fastest-serve-of-a-tennis-ball-(male)>) |
 | `play-085` | ボウリングの指を入れる穴、最大いくつ？ | [japanbowling.org](<https://japanbowling.org/wp-content/uploads/2026/06/JBOrule260514.pdf>) |
-| `play-086` | 床や水面から、高いのはどっち？ | [assets.fiba.basketball](<https://assets.fiba.basketball/image/upload/documents-corporate-fiba-official-rules-2026-equipment-v1-0.pdf>) ・ [olympics.com](<https://www.olympics.com/en/sports/diving>) |
 | `play-087` | スケート場の車、仕上げに氷にまくのは？ | [hamaspo.com](<https://www.hamaspo.com/monthly/20201225>) ・ [news.ntv.co.jp](<https://news.ntv.co.jp/n/fbc/category/society/fb0b3ecf86252740879d1193b905090a31>) |
-| `play-088` | 東京五輪の「東洋の魔女」、何のチーム？ | [joc.or.jp](<https://www.joc.or.jp/past_games/tokyo1964/tokyo40/20041021_tokyo.html>) ・ [joc.or.jp](<https://www.joc.or.jp/past_games/tokyo1964/tokyo40/2004102102_tokyo.html>) |
+| `play-088` | １９６４年の「東洋の魔女」、競技は？ | [joc.or.jp](<https://www.joc.or.jp/past_games/tokyo1964/tokyo40/20041021_tokyo.html>) ・ [joc.or.jp](<https://www.joc.or.jp/past_games/tokyo1964/tokyo40/2004102102_tokyo.html>) |
 | `ride-002` | 新幹線「のぞみ」が走り始めたのは？ | [company.jr-central.co.jp](<https://company.jr-central.co.jp/company/business-history>) ・ [museum.jr-central.co.jp](<https://museum.jr-central.co.jp/_pdf/120313.pdf>) |
 | `ride-003` | 新幹線５００系の鼻、参考にした動物は？ | [japanfs.org](<https://www.japanfs.org/ja/projects/biomimicry/biomimicry_id033307.html>) ・ [japanfs.org](<https://www.japanfs.org/ja/projects/biomimicry/biomimicry_id033299.html>) |
 | `ride-004` | 東海道新幹線、線路の雪に水をまく狙いは？ | [jr-central.co.jp](<https://jr-central.co.jp/news/release/_pdf/000040869.pdf>) |
 | `ride-005` | ドクターイエローが走りながら調べるのは？ | [jr-central.co.jp](<https://jr-central.co.jp/news/release/_pdf/000043624.pdf>) ・ [company.jr-central.co.jp](<https://company.jr-central.co.jp/ir/annualreport/_pdf/annualreport2025-17.pdf>) |
-| `ride-006` | 青函トンネルとフルマラソン、長いのは？ | [jrtt.go.jp](<https://www.jrtt.go.jp/construction/outline/seikan-tunnel.html>) ・ [worldathletics.org](<https://www.worldathletics.org/en/disciplines/road-running/marathon>) |
+| `ride-006` | 全長５３ｋｍを超えるのは？ | [jrtt.go.jp](<https://www.jrtt.go.jp/construction/outline/seikan-tunnel.html>) ・ [worldathletics.org](<https://www.worldathletics.org/en/disciplines/road-running/marathon>) |
 | `ride-007` | 開業当時の「横浜駅」、今の何駅の場所？ | [city.minato.tokyo.jp](<https://www.city.minato.tokyo.jp/kouhou/kuse/koho/columu/tetsudo>) ・ [archives.go.jp](<https://www.archives.go.jp/learning/archive_collection_3/collection_5>) |
 | `ride-009` | 東京駅のドーム、十二支は何種類いる？ | [takeo-kk.net](<https://www.takeo-kk.net/sightseeing/001373.php>) ・ [tokyostationcity.com](<http://www.tokyostationcity.com/learning/station_building>) |
 | `ride-010` | 日本初の地下鉄で浅草と結ばれた駅は？ | [tokyometro.jp](<https://www.tokyometro.jp/corporate/csr/report/pdf/env2015_06.pdf>) |
@@ -518,7 +498,7 @@
 | `ride-020` | 渋谷のハチ公、初代の像ができたのは？ | [lib.city.shibuya.tokyo.jp](<https://www.lib.city.shibuya.tokyo.jp/shibuya/about-shibuya/hachiko>) ・ [files.city.shibuya.tokyo.jp](<https://files.city.shibuya.tokyo.jp/assets/12995aba8b194961be709ba879857f70/741eefa56da14f8c8a4161222040e721/231101_SE_web_bara_1025.pdf>) |
 | `ride-021` | 二階建ての瀬戸大橋、上を通るのは？ | [jb-honshi.co.jp](<https://www.jb-honshi.co.jp/seto-ohashi/topics?p=5536>) |
 | `ride-022` | 旅客機の操縦席、普通は機長がどちら？ | [atpflightschool.com](<https://atpflightschool.com/become-a-pilot/airline-career/airline-captain-first-officer-explained.html>) ・ [simpleflying.com](<https://simpleflying.com/captain-first-officer-difference>) |
-| `ride-023` | 旅客機、離陸に向いている風は？ | [faa.gov](<https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/airplane_handbook/07_afh_ch6.pdf>) |
+| `ride-023` | 旅客機、離陸に有利な風は？ | [faa.gov](<https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/airplane_handbook/07_afh_ch6.pdf>) |
 | `ride-024` | 旅客機が搭乗口から下がるとき、普通は？ | [jgsgroup.co.jp](<https://www.jgsgroup.co.jp/business-works02>) |
 | `ride-025` | 飛行機のブラックボックス、実物の色は？ | [atsb.gov.au](<https://www.atsb.gov.au/media/news-items/2014/black-box-flight-recorders>) |
 | `ride-026` | 旅客機の窓、角が丸い大きな理由は？ | [howthingsfly.si.edu](<https://howthingsfly.si.edu/ask-an-explainer/why-are-pressurized-windows-rounded-corners>) |
@@ -530,7 +510,7 @@
 | `ride-033` | 夜の飛行機、左の翼の先で光るのは？ | [faa.gov](<https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/airplane_handbook/12_afh_ch11.pdf>) ・ [faa.gov](<https://www.faa.gov/sites/faa.gov/files/regulations_policies/handbooks_manuals/aviation/airplane_handbook/20_afh_glossary.pdf>) |
 | `ride-034` | 荷物のタグに「ＨＮＤ」、行き先は？ | [jal.co.jp](<https://www.jal.co.jp/jalcargo/inter/search/code.html>) |
 | `ride-035` | 関西空港の建物、地盤が傾いたらどうする？ | [kansai-airport.or.jp](<https://www.kansai-airport.or.jp/sdgs/2>) |
-| `ride-036` | 日本とハワイ、普通は飛行時間が長いのは？ | [allhawaii.jp](<https://www.allhawaii.jp/travelinfo/faq>) |
+| `ride-036` | 東京とホノルル、飛行時間が長いのは？ | [allhawaii.jp](<https://www.allhawaii.jp/travelinfo/faq>) |
 | `ride-037` | 車の燃料計、給油機の横の三角は何の印？ | [toyota.jp](<https://toyota.jp/faq/show/5192.html>) |
 | `ride-038` | 本土復帰直後の沖縄で車が走ったのは？ | [archives.pref.okinawa.jp](<https://www.archives.pref.okinawa.jp/news/that_day/4780>) ・ [archives.pref.okinawa.jp](<https://www.archives.pref.okinawa.jp/event_information/past_exhibitions/934>) |
 | `ride-039` | 消防車の赤、決まりに書かれた色名は？ | [city.higashihiroshima.lg.jp](<https://www.city.higashihiroshima.lg.jp/soshiki/shobo/1/3/3625.html>) ・ [city.yachiyo.lg.jp](<https://www.city.yachiyo.lg.jp/site/yachiyo-fire-dept/5017.html>) |
@@ -545,8 +525,6 @@
 | `ride-049` | スバルの車のマーク、星はいくつ？ | [subaru.co.jp](<https://www.subaru.co.jp/news/archives/01_4_6/01_05_22_5.htm>) |
 | `ride-050` | ３点式シートベルトの特許、ボルボは？ | [volvocars.com](<https://www.volvocars.com/jp/our-heritage>) |
 | `ride-051` | タクシー、名前の由来は？ | [kotobank.jp](<https://kotobank.jp/word/%E3%81%9F%E3%81%8F%E3%81%97%E3%83%BC-3157999>) |
-| `ride-052` | 東京のタクシー、空車の表示の色は？ | [wwwtb.mlit.go.jp](<https://wwwtb.mlit.go.jp/kanto/s_tokyo/date/taxi_hyouji_tokyo.pdf>) |
-| `ride-055` | 夜行バス、荷物室の隣にあることも？ | [bushikaku.net](<https://www.bushikaku.net/article/27624>) |
 | `ride-056` | 徳島発のバス、１５秒で変身するのは？ | [pref.tokushima.lg.jp](<https://www.pref.tokushima.lg.jp/ippannokata/kyoiku/kanko/7203950>) ・ [asatetu.com](<https://asatetu.com/dmv/wp-content/uploads/2021/11/DMVpamphlet-2.pdf>) |
 | `ride-058` | １８１７年の木の自転車、進み方は？ | [bikemuse.jp](<https://www.bikemuse.jp/event/classic>) |
 | `ride-060` | 赤い船底塗料、何を防ぐため？ | [jcda.or.jp](<https://www.jcda.or.jp/publication/magazine/images/doshi182/d182_03.pdf>) ・ [crd.ndl.go.jp](<https://crd.ndl.go.jp/reference/entry/index.php?id=1000240685&page=ref_view>) |
@@ -563,7 +541,7 @@
 | `tech-015` | パトカーの白と黒、ドアの下半分は？ | [keishicho.metro.tokyo.lg.jp](<https://www.keishicho.metro.tokyo.lg.jp/about_mpd/shokai/pipo/webpb/koban_qa.html>) ・ [police.pref.osaka.lg.jp](<https://www.police.pref.osaka.lg.jp/sogo/oshirase/koho/kidscorner/guidance/question/norimono/2532.html>) |
 | `time-002` | 日本初の鉄道、横浜と結んだ東京の駅は？ | [city.minato.tokyo.jp](<https://www.city.minato.tokyo.jp/kouhou/kuse/koho/columu/tetsudo>) |
 | `time-004` | 東京駅と大阪駅、先に開業したのは？ | [westjr.co.jp](<https://www.westjr.co.jp/company/info/issue/bsignal/05_vol_101/history.html>) ・ [tokyostationcity.com](<http://www.tokyostationcity.com/learning>) |
-| `time-017` | １９６４年１０月、先に始まったのは？ | [archives.go.jp](<https://www.archives.go.jp/ayumi/kobetsu/s39_1964_03.html>) ・ [joc.or.jp](<https://www.joc.or.jp/past_games/tokyo1964/story/vol01_01.html>) |
+| `time-017` | １９６４年１０月、始まったのが先なのは？ | [archives.go.jp](<https://www.archives.go.jp/ayumi/kobetsu/s39_1964_03.html>) ・ [joc.or.jp](<https://www.joc.or.jp/past_games/tokyo1964/story/vol01_01.html>) |
 | `time-022` | 「甲子園」の「甲子」は何から取った？ | [koshien.hanshin.co.jp](<https://koshien.hanshin.co.jp/history/trivia.html>) |
 | `time-023` | 先に始まったのはどっち？ | [koshien.hanshin.co.jp](<https://koshien.hanshin.co.jp/history/trivia.html>) ・ [jhbf.or.jp](<https://www.jhbf.or.jp/sensyuken/history>) |
 | `tour-001` | 東京タワーの塗装、白と何色？ | [tokyotower.co.jp](<https://www.tokyotower.co.jp/plan/towerpedia>) |
@@ -584,7 +562,7 @@
 | `tour-018` | 奈良と鎌倉、座った大仏が大きいのは？ | [kotoku-in.jp](<http://www.kotoku-in.jp/characteristic.html>) ・ [narashikanko.or.jp](<https://narashikanko.or.jp/feature/daibutsu>) |
 | `tour-019` | 奈良の大仏、横幅が１ｍを超えるのは？ | [narashikanko.or.jp](<https://narashikanko.or.jp/feature/daibutsu>) |
 | `tour-020` | 伏見稲荷に鳥居がずらりと並ぶ理由は？ | [inari.jp](<https://inari.jp/about/faq>) |
-| `tour-021` | 大阪万博、太陽の塔の第４の顔はどこ？ | [expo70-park.jp](<https://www.expo70-park.jp/cause/expo/tower-of-sun>) ・ [expo70-park.jp](<https://www.expo70-park.jp/sys/wp-content/uploads/fd22cb901980078e07b21a5032b76a0d1.pdf>) |
+| `tour-021` | １９７０年万博、太陽の塔の第４の顔は？ | [expo70-park.jp](<https://www.expo70-park.jp/cause/expo/tower-of-sun>) ・ [expo70-park.jp](<https://www.expo70-park.jp/sys/wp-content/uploads/fd22cb901980078e07b21a5032b76a0d1.pdf>) |
 | `tour-022` | ビリケンさん、ご利益を願ってなでる所は？ | [osaka-info.jp](<https://osaka-info.jp/experience/ja/osaka/spot/332>) |
 | `tour-023` | 美ら海水族館、巨大水槽の窓の厚さは？ | [churaumi.okinawa](<https://churaumi.okinawa/blog/1503542931>) |
 | `tour-024` | 自由の女神、高さが上なのは？ | [nps.gov](<https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm>) |
@@ -596,7 +574,7 @@
 | `tour-030` | エッフェル塔の頂上の私室、あったのは？ | [toureiffel.paris](<https://www.toureiffel.paris/en/news/130-years/did-gustave-eiffel-live-tower>) |
 | `tour-031` | パリのルーブル美術館、最初は何だった？ | [presse.louvre.fr](<https://presse.louvre.fr/le-musee-du-louvre-en-bref-1063000220316?lang=en>) |
 | `tour-032` | 英国の大時計、時刻の微調整に使うのは？ | [parliament.uk](<https://www.parliament.uk/about/living-heritage/building/palace/big-ben/facts-figures>) ・ [parliament.uk](<https://www.parliament.uk/about/living-heritage/building/palace/big-ben/facts-figures/great-clock-facts>) |
-| `tour-033` | ビッグ・ベンの時計、重い針は？ | [parliament.uk](<https://www.parliament.uk/about/living-heritage/building/palace/big-ben/facts-figures/great-clock-facts>) |
+| `tour-033` | ビッグベン、おもり込みで重い時計の針は？ | [parliament.uk](<https://www.parliament.uk/about/living-heritage/building/palace/big-ben/facts-figures/great-clock-facts>) |
 | `tour-034` | 横幅が大きいのはどっち？ | [parliament.uk](<https://www.parliament.uk/about/living-heritage/building/palace/big-ben/facts-figures/great-clock-facts>) ・ [jfa.jp](<http://www.jfa.jp/laws/soccer/2026_27>) |
 | `tour-035` | ロンドン塔、王国を守る伝説の鳥は？ | [hrp.org.uk](<https://www.hrp.org.uk/media/1171/tolhistory_v1.pdf>) |
 | `tour-037` | ロンドン名物のタクシー、難関試験は？ | [tfl.gov.uk](<https://tfl.gov.uk/info-for/taxis-and-private-hire/licensing/learn-the-knowledge-of-london>) |
@@ -608,7 +586,7 @@
 | `tour-043` | 古代パルテノン神殿の彫刻、もとの姿は？ | [britishmuseum.org](<https://www.britishmuseum.org/blog/paint-and-parthenon-conservation-ancient-greek-sculpture>) |
 | `tour-044` | 初のさっぽろ雪まつり、雪像を作ったのは？ | [snowfes.com](<https://www.snowfes.com/about/history>) |
 | `tour-045` | 札幌時計台の時計、今も動かす力は？ | [sapporoshi-tokeidai.jp](<https://sapporoshi-tokeidai.jp/blog?p=22614>) |
-| `tour-046` | 川崎の世界最短エスカレーター、高低差は？ | [guinnessworldrecords.com](<https://www.guinnessworldrecords.com/world-records/69201-shortest-escalators>) ・ [city.kawasaki.jp](<https://www.city.kawasaki.jp/kawasaki/page/0000074614.html>) |
+| `tour-046` | 川崎の５段エスカレーター、高低差は？ | [guinnessworldrecords.com](<https://www.guinnessworldrecords.com/world-records/69201-shortest-escalators>) ・ [city.kawasaki.jp](<https://www.city.kawasaki.jp/kawasaki/page/0000074614.html>) |
 | `tour-047` | 京都タワーの白い姿、デザインのもとは？ | [kyoto-tower.jp](<https://www.kyoto-tower.jp/img/common/pamphlet_jp.pdf>) |
 | `tour-048` | １９７０年の大阪万博「夢の電話」とは？ | [expo70-park.jp](<https://www.expo70-park.jp/cause/expo/telecommunication>) |
 | `tour-049` | 鳥取砂丘、景色を守るためにするのは？ | [pref.tottori.lg.jp](<https://www.pref.tottori.lg.jp/secure/310571/sakyu%20use%20guideline%201.pdf>) ・ [pref.tottori.lg.jp](<https://www.pref.tottori.lg.jp/secure/765655/tanken_map_2018_10.pdf>) |
@@ -616,22 +594,21 @@
 | `tour-052` | 別府の鬼山地獄、温泉の熱で育てるのは？ | [beppu-jigoku.com](<https://www.beppu-jigoku.com/oniyama>) |
 | `tour-053` | 鹿児島市が配る専用の袋、何を入れる？ | [city.kagoshima.lg.jp](<https://www.city.kagoshima.lg.jp/soumu/shichoshitu/kokusai/ja/garbage/ash.html>) ・ [city.kagoshima.lg.jp](<https://www.city.kagoshima.lg.jp/kikakuzaisei/kikaku/seisaku-k/kagotips/plain/kurashi/kokuhaibukuro.html>) |
 | `tour-054` | 海にかかる橋、どちらが長い？ | [pref.okinawa.jp](<https://www.pref.okinawa.jp/machizukuri/dorokotsu/1012558/1012560/1012561/1012562.html>) ・ [jb-honshi.co.jp](<https://www.jb-honshi.co.jp/bridgeworld/bridge.html>) |
-| `tour-055` | 東京タワーと高さ比べ。少し上なのは？ | [britannica.com](<https://www.britannica.com/place/Great-Pyramid-of-Giza>) ・ [tokyotower.co.jp](<https://www.tokyotower.co.jp/plan/open_air_stair>) |
+| `tour-055` | 東京タワーの展望台と古代遺跡、高いのは？ | [britannica.com](<https://www.britannica.com/place/Great-Pyramid-of-Giza>) ・ [tokyotower.co.jp](<https://www.tokyotower.co.jp/plan/open_air_stair>) |
 | `tour-056` | スフィンクス、人の顔に何の体？ | [egymonuments.gov.eg](<https://egymonuments.gov.eg/en/monuments/the-great-sphinx>) |
-| `tour-057` | ドバイの世界一高いビル、高さは何ｍ？ | [guinnessworldrecords.com](<https://www.guinnessworldrecords.com/records/hall-of-fame/burj-khalifa-tallest-building-in-the-world>) ・ [tokyo-skytree.jp](<https://www.tokyo-skytree.jp/about/spec>) |
+| `tour-057` | ドバイのブルジュ・ハリファ、高さは何ｍ？ | [guinnessworldrecords.com](<https://www.guinnessworldrecords.com/records/hall-of-fame/burj-khalifa-tallest-building-in-the-world>) ・ [tokyo-skytree.jp](<https://www.tokyo-skytree.jp/about/spec>) |
 | `tour-059` | モアイ像、地中に隠れていたのは？ | [eisp.org](<https://www.eisp.org/4230>) |
-| `tour-061` | シンガポールの千ドル札、裏の極小文字は？ | [mas.gov.sg](<https://www.mas.gov.sg/currency/circulation-currency/circulation-currency-notes>) |
 | `tour-062` | カナダ国旗のカエデの葉、とがった先は？ | [canada.ca](<https://www.canada.ca/en/canadian-heritage/services/flag-canada-description.html>) ・ [canada.ca](<https://www.canada.ca/en/canadian-heritage/services/flag-canada-history.html>) |
 | `tour-064` | 正方形が標準の国旗はどちら？ | [aboutswitzerland.eda.admin.ch](<https://www.aboutswitzerland.eda.admin.ch/en/swiss-flag>) |
-| `tour-065` | フィリピンの国旗、戦争中はどう掲げる？ | [officialgazette.gov.ph](<https://officialgazette.gov.ph/1941/12/18/executive-order-no-386-s-1941>) |
+| `tour-065` | フィリピン国旗、戦時に横向きに掲げると？ | [officialgazette.gov.ph](<https://officialgazette.gov.ph/1941/12/18/executive-order-no-386-s-1941>) |
 | `tour-066` | ウィーンの歩行者信号、どんな人がいる？ | [wien.info](<https://www.wien.info/en/travel-info/ivie-app/eurovision-song-contest-discover-vienna-in-a-fun-way-with-the-es-1119210>) ・ [wien.info](<https://www.wien.info/resource/blob/380466/a13e73c6b00e553328cc0faa98265f00/lgbt-guide-fr-data.pdf>) |
 | `tour-067` | 世界最古の現役動物園、もとはどこに？ | [zoovienna.at](<https://www.zoovienna.at/en/zoo-and-visitors/trip-schonbrunn-zoo>) |
-| `tour-068` | アムステルダム中央駅、巨大駐輪場は？ | [iamsterdam.com](<http://www.iamsterdam.com/en/business/key-sectors-for-business/mobility/how-amsterdam-redefined-urban-mobility>) |
+| `tour-068` | アムステルダム中央駅の巨大駐輪場はどこ？ | [iamsterdam.com](<http://www.iamsterdam.com/en/business/key-sectors-for-business/mobility/how-amsterdam-redefined-urban-mobility>) |
 | `tour-070` | メキシコの「死者の日」、帰り道の目印は？ | [ich.unesco.org](<https://ich.unesco.org/doc/src/00010-EN.pdf>) |
 | `tour-071` | 金閣寺の金箔、全部の重さに近いのは？ | [crd.ndl.go.jp](<https://crd.ndl.go.jp/reference/entry/index.php?id=1000004492&page=ref_view>) ・ [sapporo-curling.org](<https://www.sapporo-curling.org/about>) ・ [japanbowling.org](<https://japanbowling.org/wp-content/uploads/2026/06/JBOrule260514.pdf>) |
 | `tour-072` | 台座も入れて背が高いのは？ | [nps.gov](<https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm>) ・ [parliament.uk](<https://www.parliament.uk/about/living-heritage/building/palace/big-ben/facts-figures>) |
 | `world-018` | メキシコ国旗のワシ、何の上にいる？ | [embamex.sre.gob.mx](<https://embamex.sre.gob.mx/reinounido/images/stories/PDF/Meet_Mexico/2_meetmexico-symbolsofmexico.pdf>) ・ [embamex.sre.gob.mx](<https://embamex.sre.gob.mx/sudafrica/index.php/english/information-about-mexico>) |
-| `world-022` | ニューヨークのマンハッタン、実は？ | [britannica.com](<https://www.britannica.com/place/New-York-City/The-boroughs>) |
+| `world-022` | ニューヨークのマンハッタンはどっち？ | [britannica.com](<https://www.britannica.com/place/New-York-City/The-boroughs>) |
 | `world-023` | 自由の女神、緑の表面は何の金属？ | [nps.gov](<https://www.nps.gov/stli/faqs.htm>) |
 | `world-024` | 自由の女神、たいまつを掲げているのは？ | [nps.gov](<https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm>) |
 | `world-025` | 自由の女神の足元、実は何がある？ | [nps.gov](<https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm>) ・ [nps.gov](<https://www.nps.gov/stli/learn/historyculture/statue-statistics.htm>) |
@@ -661,11 +638,10 @@
 | `dish-042` | きな粉、大豆を粉にする前にどうする？ | [maff.go.jp](<https://www.maff.go.jp/j/syouan/nouan/kome/k_daizu_qa/index.html>) |
 | `dish-043` | 昔ながらの納豆、大豆を包むのは？ | [maff.go.jp](<https://www.maff.go.jp/j/keikaku/syokubunka/traditional-foods/menu/natto_ibaraki.html>) |
 | `dish-045` | キユーピーマヨネーズ、使うのは？ | [kewpie.co.jp](<https://www.kewpie.co.jp/mayonnaise/product/ingredients.html>) |
-| `dish-047` | 温泉卵、しっかり固まる方は？ | [kewpie.com](<https://www.kewpie.com/education/information/egg/knowledge>) |
+| `dish-047` | 温泉卵、よりしっかり固まるのは？ | [kewpie.com](<https://www.kewpie.com/education/information/egg/knowledge>) |
 | `dish-054` | 食パン、型にふたをして焼くのは？ | [faq.pasconet.co.jp](<https://faq.pasconet.co.jp/faq/show/963?category_id=18&return_path=%2Fcategory%2Fshow%2F18%3Fpage%3D1&site_domain=default&site_domain=default&sort=sort_access&sort_order=desc>) |
 | `dish-057` | 缶詰と缶切り、先に登場したのは？ | [smithsonianmag.com](<https://www.smithsonianmag.com/smart-news/why-can-opener-wasnt-invented-until-almost-50-years-after-can-180964590>) ・ [abc.net.au](<https://www.abc.net.au/listen/programs/bydesign/design-files-the-can-opener/5582340>) |
 | `dish-070` | 濃縮還元ジュース、最後に戻すのは？ | [caa.go.jp](<https://www.caa.go.jp/policies/policy/food_labeling/meeting_materials/assets/food_labeling_cms201_250121_04.pdf>) |
-| `green-001` | イチゴ１個、表面のつぶは何個くらい？ | [maff.go.jp](<https://www.maff.go.jp/j/pr/aff/1912/spe1_02.html>) |
 | `green-005` | とうもろこし、ひげ１本がつながるのは？ | [jacom.or.jp](<https://www.jacom.or.jp/articles/190904-39020>) |
 | `green-007` | とうもろこし、縦の列の数はふつう？ | [jacom.or.jp](<https://www.jacom.or.jp/articles/190904-39020>) |
 | `green-010` | ジャガイモの花のあと、実が似ているのは？ | [maff.go.jp](<https://www.maff.go.jp/j/kids/agri/zyaga/z02.html>) |
@@ -676,18 +652,16 @@
 | `green-024` | 枝豆、収穫せずに熟させると？ | [maff.go.jp](<https://www.maff.go.jp/j/heya/kodomo_sodan/0008/05.html>) |
 | `green-029` | バナナの実、育つにつれ先はどっちへ？ | [banana.co.jp](<https://www.banana.co.jp/basic-knowledge/botany>) |
 | `green-030` | バナナの輪切り、真ん中の黒い点は？ | [banana.co.jp](<https://www.banana.co.jp/basic-knowledge/botany>) |
-| `green-031` | パイナップル１個、もとは何輪の花？ | [nagopine.com](<https://www.nagopine.com/project/pineapplesodatekata>) |
+| `green-031` | パイナップル１個、もとになったのは？ | [nagopine.com](<https://www.nagopine.com/project/pineapplesodatekata>) |
 | `green-038` | 気象庁の桜の開花発表、目安は？ | [data.jma.go.jp](<https://www.data.jma.go.jp/tokyo/shosai/kanyoho/sakura/sakura.html>) |
 | `green-040` | 太陽を追いかけるヒマワリ、主にいつ？ | [kotobank.jp](<https://kotobank.jp/word/%E3%81%B2%E3%81%BE%E3%82%8F%E3%82%8A-169018>) |
 | `green-044` | アサガオ、花が開く合図になるのは？ | [sc.niigata-u.ac.jp](<https://www.sc.niigata-u.ac.jp/biologyindex/wada/p21/p21-1-1.html>) ・ [weathernews.jp](<https://weathernews.jp/news/202507/030126>) |
 | `green-053` | 切り口に木の年輪がないのは？ | [rinya.maff.go.jp](<https://www.rinya.maff.go.jp/j/tokuyou/take/seisitu.html>) |
 | `tab-001` | きのことたけのこ、発売が早いのは？ | [qa.meiji.co.jp](<https://qa.meiji.co.jp/faq/show/2034?category_id=653&site_domain=default>) |
-| `tab-002` | チョコの下がクラッカーなのは？ | [meiji.co.jp](<https://www.meiji.co.jp/products/brand/global/choco/ja/kinotake>) |
+| `tab-002` | 定番のチョコ菓子、軸がクラッカーなのは？ | [meiji.co.jp](<https://www.meiji.co.jp/products/brand/global/choco/ja/kinotake>) |
 | `tab-003` | きのこの山、どのお菓子の設備で試作？ | [meiji.co.jp](<https://www.meiji.co.jp/products/brand/kinotake/history>) ・ [meiji.com](<https://www.meiji.com/100th/kinotake.html>) |
 | `tab-004` | チョコが棒の中に入っているのは？ | [lotte.co.jp](<https://www.lotte.co.jp/entertainment/shallwelotte/product/sozai/pretzel>) ・ [glico.com](<https://www.glico.com/jp/product/chocolate/pocky>) |
 | `tab-005` | ポッキーの名前のもとになった音は？ | [glico.com](<https://www.glico.com/jp/customer/qa/2785>) |
-| `tab-006` | 棒のお菓子、先に発売されたのは？ | [glico.com](<https://www.glico.com/jp/product/chocolate/pocky>) ・ [glico.com](<https://www.glico.com/jp/100th_history_contents/highlight/product/005.html>) |
-| `tab-007` | グリコの昔の広告、一粒で何メートル？ | [glico.com](<https://www.glico.com/jp/product/cp_2>) |
 | `tab-008` | 初代のグリコキャラメル、形は？ | [glico.com](<https://www.glico.com/jp/health/contents/bokujoshibori18>) |
 | `tab-009` | コアラのマーチ、箱の底は何角形？ | [lotte.co.jp](<https://www.lotte.co.jp/entertainment/shallwelotte/product/development/koara>) |
 | `tab-010` | コアラのマーチ、幸運の印と噂されたのは？ | [lotte.co.jp](<https://www.lotte.co.jp/entertainment/shallwelotte/product/development/koara>) ・ [lotte.co.jp](<https://www.lotte.co.jp/products/brand/koala/products/chronology.html>) |
@@ -702,22 +676,21 @@
 | `tab-020` | カルビーの「ビー」は何のビー？ | [faq.calbee.co.jp](<https://faq.calbee.co.jp/faq_detail.html?id=19>) |
 | `tab-021` | かっぱえびせん、どうやってサクサクに？ | [calbee.co.jp](<https://www.calbee.co.jp/products/detail?p=20230410102049>) |
 | `tab-022` | かっぱえびせんの「かっぱ」の由来は？ | [faq.calbee.co.jp](<https://faq.calbee.co.jp/faq_detail.html?id=13>) |
-| `tab-024` | ハッピーターンの名前に込めた願いは？ | [kamedaseika.co.jp](<https://www.kamedaseika.co.jp/customer/faq>) |
+| `tab-024` | ハッピーターン、名前に込めた願いは？ | [kamedaseika.co.jp](<https://www.kamedaseika.co.jp/customer/faq>) |
 | `tab-025` | ポン・デ・リング、丸は何個つながる？ | [misterdonut.jp](<https://www.misterdonut.jp/torikumi/wbcfd/donut.html>) |
 | `tab-026` | ポン・デ・リングのお手本は？ | [misterdonut.jp](<https://www.misterdonut.jp/enjoy/trivia>) |
 | `tab-027` | 不二家のペコちゃん、永遠の何歳？ | [fujiya-peko.co.jp](<https://www.fujiya-peko.co.jp/pekoroom/profile>) |
 | `tab-028` | 店頭のペコちゃん人形、舌はどっち側？ | [fujiya-peko.co.jp](<https://www.fujiya-peko.co.jp/pekoroom/profile>) |
-| `tab-029` | 明治のアポロ、名前の由来は？ | [meiji.co.jp](<https://www.meiji.co.jp/sweets/chocolate/apollo/kids_apollo>) |
 | `tab-030` | ピノの定番バニラ、小箱に何粒？ | [pinoice.com](<https://pinoice.com/history>) |
 | `tab-031` | かき氷のサクレ、定番の一枚は？ | [futabafoods.co.jp](<https://www.futabafoods.co.jp/catalog/8444>) |
 | `tab-032` | ガリガリ君、何を片手で食べる発想？ | [newswitch.jp](<https://newswitch.jp/p/20247>) |
 | `tab-033` | カルピスの水玉模様、モチーフは？ | [asahiinryo.co.jp](<https://www.asahiinryo.co.jp/entertainment/asahiinryohistory/pdf/brand/calpis/%E3%82%AB%E3%83%AB%E3%83%94%E3%82%B901_220915.pdf>) |
 | `tab-034` | 炭酸水ウィルキンソン、誕生したのは？ | [asahiinryo.co.jp](<https://www.asahiinryo.co.jp/wilkinson/sp/history>) |
-| `tab-035` | 「お～いお茶」の前の商品名は？ | [itoen.jp](<https://www.itoen.jp/customer/faq/38811>) |
+| `tab-035` | 「お～いお茶」に変わる直前の商品名は？ | [itoen.jp](<https://www.itoen.jp/customer/faq/38811>) |
 | `tab-036` | お茶の伊右衛門、誰の名前？ | [suntory.co.jp](<https://www.suntory.co.jp/customer/faq/001884.html>) |
 | `tab-037` | アクエリアス、何座の名前？ | [coca-cola.com](<https://www.coca-cola.com/jp/ja/brands/aquarius-test>) |
 | `tab-038` | ポカリスエット、開発のヒントは？ | [otsuka.co.jp](<https://www.otsuka.co.jp/business/nutraceutical/rehydration/ionsupply/pocarisweat>) |
-| `tab-039` | ポカリとアクエリアス、先に出たのは？ | [coca-cola.com](<https://www.coca-cola.com/jp/ja/brands/aquarius-test>) ・ [otsuka.co.jp](<https://www.otsuka.co.jp/business/nutraceutical/rehydration/ionsupply/pocarisweat>) |
+| `tab-039` | 日本での発売、スポーツ飲料で先は？ | [coca-cola.com](<https://www.coca-cola.com/jp/ja/brands/aquarius-test>) ・ [otsuka.co.jp](<https://www.otsuka.co.jp/business/nutraceutical/rehydration/ionsupply/pocarisweat>) |
 | `tab-040` | 「ヤクルト」の語源は何を表す言葉？ | [yakult.co.jp](<https://www.yakult.co.jp/maintenance/company/ir/faq>) |
 | `tab-041` | てりやきマックバーガー、何の肉？ | [mcdonalds.co.jp](<https://www.mcdonalds.co.jp/products/1070>) |
 | `tab-042` | ビッグマック、ふつう肉は何枚？ | [mcdonalds.co.jp](<https://www.mcdonalds.co.jp/campaign/thankyou50th/history/funburger/bigmac>) |
@@ -738,7 +711,7 @@
 | `tab-058` | 東京ばな奈の定番、バナナ味の中身は？ | [tokyobanana.jp](<https://www.tokyobanana.jp/products/banana.html>) |
 | `tab-059` | 東京土産の「ひよ子」、生まれたのは？ | [hiyoko.co.jp](<https://www.hiyoko.co.jp/hiyoko>) |
 | `tab-060` | 赤福餅、あんこに入った筋は何本？ | [akafuku.co.jp](<https://www.akafuku.co.jp/product/oribako>) |
-| `tab-061` | 桔梗信玄餅、１包みにお餅は何切れ？ | [honkan.kikyouya.co.jp](<https://honkan.kikyouya.co.jp/products/%E6%A1%94%E6%A2%97%E4%BF%A1%E7%8E%84%E9%A4%85>) |
+| `tab-061` | 桔梗信玄餅、１包みに餅は何切れ？ | [honkan.kikyouya.co.jp](<https://honkan.kikyouya.co.jp/products/%E6%A1%94%E6%A2%97%E4%BF%A1%E7%8E%84%E9%A4%85>) |
 | `tab-062` | うなぎパイ、なぜ「夜のお菓子」？ | [shunkado.co.jp](<https://www.shunkado.co.jp/sweets/unagipai/kobanasi.php>) |
 | `tab-063` | 「あまおう」の「あ」、実は何？ | [maff.go.jp](<https://www.maff.go.jp/kyusyu/keiei/zigyo/attach/pdf/gfpk-R6-34.pdf>) |
 | `tab-064` | 水分の割合、どっちが多い？ | [fooddb.mext.go.jp](<https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=7_07077_7>) ・ [fooddb.mext.go.jp](<https://fooddb.mext.go.jp/details/details.pl?ITEM_NO=6_06065_7&MODE=7>) |
@@ -747,16 +720,16 @@
 | `tab-067` | メロンの網目、何の跡？ | [melox-shizuoka.or.jp](<http://www.melox-shizuoka.or.jp/about.html>) |
 | `tab-068` | マスクメロンの「マスク」、由来は？ | [pref.chiba.lg.jp](<https://www.pref.chiba.lg.jp/ryuhan/pbmgm/zukan/kajitsu/melon.html>) |
 | `tab-069` | みかん、ヘタの裏の点でわかるのは？ | [maff.go.jp](<https://www.maff.go.jp/j/pr/aff/1701/spe1_05.html>) |
-| `tab-070` | りんごの皮のベタベタ、正体は？ | [zennoh.or.jp](<https://www.zennoh.or.jp/am/info/contact/question>) |
+| `tab-070` | りんごが熟すと皮がベタつく。正体は？ | [zennoh.or.jp](<https://www.zennoh.or.jp/am/info/contact/question>) |
 | `tab-071` | キウイをりんごと一緒に袋に入れると？ | [zespri.com](<https://www.zespri.com/ja-JP/blogdetail/choosing>) |
 | `tab-072` | 果物のキウイ、名前の由来は？ | [zespri.com](<https://www.zespri.com/ja-JP/blogdetail/kiwi_basic_product>) |
 | `tab-073` | アボカド、食べ頃に熟すのはいつ？ | [globalfruit.co.jp](<https://globalfruit.co.jp/blogs/knowledge/avocado-mexico>) |
 | `tab-074` | 収穫後もどんどん甘くなるのは？ | [banana.co.jp](<https://www.banana.co.jp/basic-knowledge/import-process>) ・ [ja-owari-chuoh.or.jp](<https://ja-owari-chuoh.or.jp/saibai/%E3%83%91%E3%82%A4%E3%83%8A%E3%83%83%E3%83%97%E3%83%AB%E3%81%AE%E6%A0%BD%E5%9F%B9>) |
-| `tab-075` | 輸入バナナ、日本に着いた時の皮は？ | [banana.co.jp](<https://www.banana.co.jp/database/faq>) |
+| `tab-075` | 輸入バナナ、日本に着いた時の色は？ | [banana.co.jp](<https://www.banana.co.jp/database/faq>) |
 | `tab-076` | 畑のパイナップル、どう実る？ | [nagopine.com](<https://www.nagopine.com/project/pineapplesodatekata>) |
 | `tab-077` | 大根おろし、辛いのはどっち側？ | [maff.go.jp](<https://www.maff.go.jp/j/heya/sodan/2106/01.html>) |
 | `tab-078` | 根っこではなく茎が太ったのは？ | [maff.go.jp](<https://www.maff.go.jp/j/syokuiku/s_edufarm/kyouzai/pdf/sai_k_10.pdf>) |
-| `tab-079` | ズッキーニ、意外にも近いのは？ | [life.ja-group.jp](<https://life.ja-group.jp/food/shun/detail?id=46>) |
+| `tab-079` | ズッキーニはどっちの仲間？ | [life.ja-group.jp](<https://life.ja-group.jp/food/shun/detail?id=46>) |
 | `tab-081` | 芽キャベツ、畑での姿は？ | [maff.go.jp](<https://www.maff.go.jp/j/pr/aff/2301/spe1_01.html>) |
 | `tab-082` | 玉ねぎ、むいてもむいても出てくるのは？ | [hyponex.co.jp](<https://www.hyponex.co.jp/yasai_daijiten/column/column-4223>) |
 | `tab-083` | 「無花果」と書くイチジク。花はどこ？ | [brh.co.jp](<https://www.brh.co.jp/publication/journal/107/rp/research02>) |
@@ -771,7 +744,6 @@
 | `tab-093` | カカオの実、木のどこからぶら下がる？ | [meiji.co.jp](<https://www.meiji.co.jp/hello-chocolate/column/101>) ・ [meiji.co.jp](<https://www.meiji.co.jp/hello-chocolate/column/59>) |
 | `tab-094` | コーヒーの実、熟すと多くは何色？ | [ucc.co.jp](<https://www.ucc.co.jp/enjoy/encyclopedia/plant.html>) |
 | `tab-096` | チョコモナカジャンボ、山の数は？ | [morinaga.co.jp](<https://www.morinaga.co.jp/faq/faq_detail.html?id=4472>) |
-| `tab-097` | 井村屋あずきバー、昔と今で硬いのは？ | [imuraya-cp.jp](<https://imuraya-cp.jp/azuki-bar>) |
 | `tab-098` | 湖池屋ポテトチップス、最初の味は？ | [potatochips.koikeya.co.jp](<https://potatochips.koikeya.co.jp/history.html>) |
 | `tab-099` | 定番のキャラメルコーン、袋の底には？ | [tohato.jp](<https://www.tohato.jp/faq>) |
 | `tab-100` | 筒入りチップスター、赤は何味？ | [yamazaki-biscuits.co.jp](<https://www.yamazaki-biscuits.co.jp/brand_nb/chipstar>) |
@@ -787,7 +759,7 @@
 | `tab-112` | 名古屋の味噌煮込み、ふたの使い道は？ | [yamamotoya.co.jp](<https://yamamotoya.co.jp/about>) |
 | `tab-113` | 北海道の甘いお赤飯、入っているのは？ | [maff.go.jp](<https://www.maff.go.jp/j/keikaku/syokubunka/traditional-foods/menu/sekihan.html>) |
 | `tab-114` | きりたんぽ、棒に巻きつけるのは？ | [maff.go.jp](<https://www.maff.go.jp/j/syokuiku/kodomo_navi/cuisine/cuisine1_5.html>) |
-| `tab-116` | うなぎのかば焼き、背中から開くのは？ | [maff.go.jp](<https://www.maff.go.jp/j/keikaku/syokubunka/k_ryouri/search_menu/menu/34_24_tokyo.html>) |
+| `tab-116` | うなぎのかば焼き、伝統的な背開きは？ | [maff.go.jp](<https://www.maff.go.jp/j/keikaku/syokubunka/k_ryouri/search_menu/menu/34_24_tokyo.html>) |
 | `tab-117` | 名古屋名物の天むす、生まれたのは？ | [tsukanko.jp](<https://tsukanko.jp/spot/s262>) |
 | `tab-118` | 関西で牛肉を卵でとじた丼といえば？ | [news.allabout.co.jp](<https://news.allabout.co.jp/articles/o/47399>) |
 | `tab-119` | チキン南蛮、タルタルの前に何に浸す？ | [maff.go.jp](<https://www.maff.go.jp/j/keikaku/syokubunka/k_ryouri/search_menu/menu/chikin_nanban_miyazaki.html>) |
@@ -806,10 +778,9 @@
 | `tab-132` | 豚トロ、どのあたりの肉？ | [rdish.reload.co.jp](<https://rdish.reload.co.jp/articles/yakiniku-cuts>) |
 | `tab-133` | マルゲリータの緑の葉、定番は？ | [dominos.jp](<https://www.dominos.jp/menu-pizza/1604>) |
 | `tab-135` | アメリカのピザのペパロニって何？ | [media.pizzahut.jp](<https://media.pizzahut.jp/pepperoni-pizza>) |
-| `tab-136` | 横浜発のナポリタン、考案したのは？ | [hotel-newgrand.co.jp](<https://www.hotel-newgrand.co.jp/origin>) |
 | `tab-137` | ペペロンチーノ、イタリア語で何？ | [tomato-and-basil.com](<https://tomato-and-basil.com/columns/knowledge_of_pasta/name_of_pasta_dish>) |
-| `tab-138` | 生のお米から炒めるのはどっち？ | [uchi.tokyo-gas.co.jp](<https://uchi.tokyo-gas.co.jp/topics/4491>) |
-| `tab-139` | 横浜生まれのドリア、最初は誰のため？ | [hotel-newgrand.co.jp](<https://www.hotel-newgrand.co.jp/origin>) |
+| `tab-138` | 基本の作り方、生米を炒めるのは？ | [uchi.tokyo-gas.co.jp](<https://uchi.tokyo-gas.co.jp/topics/4491>) |
+| `tab-139` | ドリア誕生のきっかけはどんなお客さん？ | [hotel-newgrand.co.jp](<https://www.hotel-newgrand.co.jp/origin>) |
 | `tab-140` | 「赤いきつね」、発売前の名前の案は？ | [maruchan.co.jp](<http://www.maruchan.co.jp/customer/faq.html>) |
 | `tab-141` | 中国北部の旧正月、定番の餃子は？ | [nagoya.repo.nii.ac.jp](<https://nagoya.repo.nii.ac.jp/record/2002368/files/jouhunu_5_319.pdf>) |
 | `tab-142` | ゆで卵、殻がむきやすいのは？ | [maff.go.jp](<https://www.maff.go.jp/j/pr/aff/2404/spe1_01.html>) |
@@ -819,7 +790,7 @@
 | `tab-148` | 桜餅、クレープみたいに巻くのは？ | [maff.go.jp](<https://www.maff.go.jp/j/pr/aff/2604/event06.html>) |
 | `tab-149` | 柏餅の柏、古い葉が残るのはいつまで？ | [maff.go.jp](<https://www.maff.go.jp/j/pr/aff/2001/spe2_01.html>) |
 | `tab-150` | 定番の三色団子、串の先は何色？ | [omatsurijapan.com](<https://omatsurijapan.com/blog/sanshokudango>) ・ [maff.go.jp](<https://www.maff.go.jp/tokai/keiei/shokuhin/bunka/attach/pdf/kaihou-66.pdf>) |
-| `tab-151` | たい焼きの「天然もの」、焼き方は？ | [anko.love](<https://anko.love/columns_anko/taiyakitennenyoushoku>) |
+| `tab-151` | たい焼き屋でいう「天然もの」の焼き方は？ | [anko.love](<https://anko.love/columns_anko/taiyakitennenyoushoku>) |
 | `tab-152` | みたらし団子の甘辛いたれ、砂糖と何？ | [kiyasu.jp](<http://www.kiyasu.jp/contents/syouhin/01.html>) |
 | `tab-153` | 京都のみたらし団子、何に見立てた？ | [kotobank.jp](<https://kotobank.jp/word/%E3%81%BF%E3%81%9F%E3%82%89%E3%81%97%E3%81%A0%E3%82%93%E3%81%94-1597554>) |
 | `tab-154` | ようかんの「羊」、もとはどんな料理？ | [toraya-group.co.jp](<https://www.toraya-group.co.jp/wagashi/yokan>) |
@@ -840,12 +811,11 @@
 | `tab-169` | マカロンの生地、卵白と砂糖と何の粉？ | [kotobank.jp](<https://kotobank.jp/word/%E3%81%BE%E3%81%8B%E3%82%8D%E3%82%93-3171018>) |
 | `tab-170` | 工場で板チョコの溝が役立つのは？ | [news.tv-asahi.co.jp](<https://news.tv-asahi.co.jp/news_society/articles/000344546.html>) |
 | `tab-171` | チョコレート、もともとはどっち？ | [meiji.co.jp](<https://www.meiji.co.jp/learned/choco-drink>) |
-| `tab-172` | 働きバチ１匹が一生で作るはちみつは？ | [bee-lab.jp](<https://www.bee-lab.jp/megumi/honey/generation.html>) |
 | `tab-173` | ハチが花の蜜を濃くする技は？ | [bee-lab.jp](<https://www.bee-lab.jp/megumi/honey/generation.html>) |
 | `tab-174` | はちみつの瓶で白く固まるものは？ | [zuishun.net](<https://zuishun.net/wp-content/uploads/2025/02/88f3fa801d31821696ca186c2ae1c7bc.pdf>) |
-| `tab-175` | エスプレッソで作るのはどっち？ | [ucc.co.jp](<https://www.ucc.co.jp/customer/faq/faq013.html>) |
+| `tab-175` | 一般にエスプレッソで作るのは？ | [ucc.co.jp](<https://www.ucc.co.jp/customer/faq/faq013.html>) |
 | `tab-176` | カフェラテの「ラテ」、どんな意味？ | [ucc.co.jp](<https://www.ucc.co.jp/customer/faq/faq013.html>) |
-| `tab-177` | カプチーノの上の泡、何を泡立てる？ | [ucc.co.jp](<https://www.ucc.co.jp/customer/faq/faq013.html>) |
+| `tab-177` | カプチーノのふわふわの泡、何の泡？ | [ucc.co.jp](<https://www.ucc.co.jp/customer/faq/faq013.html>) |
 | `tab-178` | ウインナーコーヒー、上に浮かべるのは？ | [ucc.co.jp](<https://www.ucc.co.jp/enjoy/recipe/arrange_hot/ar25.html>) |
 | `tab-182` | 抹茶の緑を濃くするため、茶畑では？ | [itoen.jp](<https://www.itoen.jp/customer/faq/38996>) |
 | `tab-183` | 伝統のジャスミン茶、香りづけは？ | [itoen.jp](<https://www.itoen.jp/customer/faq/38818>) |
@@ -854,30 +824,27 @@
 | `tab-186` | 炭酸のペットボトル、底が花形なのは？ | [j-sda.or.jp](<https://www.j-sda.or.jp/learning/qa/qa05/qa10.php>) |
 | `tab-187` | スプライト、レモンと何の風味？ | [coca-cola.com](<https://www.coca-cola.com/jp/ja/media-center/news-20230419-11>) |
 | `tab-188` | 絵本でおなじみのチーズ。穴は何の跡？ | [meg-snow.com](<https://www.meg-snow.com/cheeseclub/knowledge/jiten/emmental>) |
-| `tab-191` | パルテノのヨーグルト、濃さの秘密は？ | [morinagamilk.co.jp](<https://www.morinagamilk.co.jp/products/yoghurt/partheno/1015.html>) |
+| `tab-191` | パルテノのヨーグルト、濃厚なのはなぜ？ | [morinagamilk.co.jp](<https://www.morinagamilk.co.jp/products/yoghurt/partheno/1015.html>) |
 | `tab-193` | 「お～いお茶」のラベルに載るのは？ | [itoen.co.jp](<https://www.itoen.co.jp/news/article/94406>) ・ [itoen.co.jp](<https://www.itoen.co.jp/files/user/news/190131Oiocha30th000.pdf>) |
 | `tab-194` | ナタデココ、元になるのは？ | [fujicco.co.jp](<https://www.fujicco.co.jp/customer/faq/detail/343.html>) |
 | `tab-195` | タピオカのつぶ、何のでんぷん？ | [alic.go.jp](<https://www.alic.go.jp/term/starch.html>) |
 | `tab-196` | 本場のナポリピザ、窯で焼く時間は？ | [japan.pizzanapoletana.org](<https://japan.pizzanapoletana.org/file/disciplinare_2025.pdf>) |
-| `tab-197` | カップヌードル誕生のヒントは？ | [nissin.com](<https://www.nissin.com/jp/company/chronicle>) |
+| `tab-197` | カップヌードル、米国で見た何がヒント？ | [nissin.com](<https://www.nissin.com/jp/company/chronicle>) |
 | `tab-199` | からあげクン、通常１箱いくつ入り？ | [lawson.co.jp](<https://www.lawson.co.jp/sp/recommend/original/detail/1390563_2168.html>) |
 | `tab-201` | ローソンのからあげクン、実は何者？ | [lawson.co.jp](<https://www.lawson.co.jp/recommend/safety/deliciousness/karaagekun.html>) ・ [mainichi.jp](<https://mainichi.jp/articles/20170316/gnw/00m/040/005000c>) |
 | `tab-202` | サーティワンのロゴ、数字の色は？ | [31ice.co.jp](<https://www.31ice.co.jp/contents/about>) |
-| `tab-203` | サーティワンの「３１」、何の数から？ | [31ice.co.jp](<https://www.31ice.co.jp/contents/about>) |
+| `tab-203` | サーティワンの「３１」、何を表す？ | [31ice.co.jp](<https://www.31ice.co.jp/contents/about>) |
 | `tab-204` | コメダのシロノワール、白と何色？ | [cocotame.jp](<https://cocotame.jp/series/008933>) |
-| `tab-206` | コメダの朝、ゆで卵の代わりの甘味は？ | [komeda.co.jp](<https://www.komeda.co.jp/menu/morning_komeda.html>) |
 | `tab-207` | ヤマザキ春のパンまつり、白いお皿は？ | [yamazakipan.co.jp](<https://www.yamazakipan.co.jp/campaign/spring/history/index.html>) |
 | `tab-208` | 春のパンまつり、北海道で始まるのは？ | [yamazakipan.co.jp](<https://www.yamazakipan.co.jp/news/pdf/20260116.pdf>) |
 | `tab-209` | バニラのカントリーマアム、隠し味は？ | [fujiya-peko.co.jp](<https://www.fujiya-peko.co.jp/sweets/item/27963.html>) |
 | `tab-210` | カントリーマアム、外と中の生地は？ | [fujiya-peko.co.jp](<https://www.fujiya-peko.co.jp/countrymaam/about>) |
 | `tab-212` | ガリガリ君、実在したパスタ味は？ | [akagi.com](<https://www.akagi.com/news/2016/161027.html>) |
 | `tab-213` | コカ・コーラの瓶、くびれのヒントは？ | [j.cocacola.co.jp](<https://j.cocacola.co.jp/info/faq/detail.htm?faq=17976>) ・ [coca-cola.com](<https://www.coca-cola.com/us/en/about-us/faq/how-did-the-coca-cola-bottle-get-its-contour-shape>) |
-| `tab-214` | お菓子で「ショート」が表す食感は？ | [fujiya-peko.co.jp](<https://www.fujiya-peko.co.jp/contact/faq/faq01/s019.html>) |
-| `tab-215` | 毎月ショートケーキの日は？ | [news.nissyoku.co.jp](<https://news.nissyoku.co.jp/today/638542>) |
-| `tab-216` | ハーゲンダッツの「ハーゲン」はどこから？ | [faq.haagen-dazs.co.jp](<https://faq.haagen-dazs.co.jp/answer/68804e34c5dc471766301e52>) |
+| `tab-215` | 毎月「ショートケーキの日」は何日？ | [news.nissyoku.co.jp](<https://news.nissyoku.co.jp/today/638542>) |
 | `tab-217` | ハーゲンダッツのずっしり感の秘密は？ | [haagen-dazs.co.jp](<https://www.haagen-dazs.co.jp/brand/special/why-haagen-dazs>) |
 | `tab-218` | 焼き芋、甘みを引き出す焼き方は？ | [kurashi-idea.tepco.co.jp](<https://kurashi-idea.tepco.co.jp/entry/20240118/fuyuhonban-01>) |
-| `tab-220` | コンビニのチロル、なぜ大きくした？ | [dailyportalz.jp](<https://dailyportalz.jp/kiji/170802200306>) ・ [sasatto.jp](<https://sasatto.jp/adv/entry-5170.html>) |
+| `tab-220` | コンビニのチロルチョコ、大きくした訳は？ | [dailyportalz.jp](<https://dailyportalz.jp/kiji/170802200306>) ・ [sasatto.jp](<https://sasatto.jp/adv/entry-5170.html>) |
 | `tab-221` | お弁当の緑のギザギザ、名前は？ | [packstyle.jp](<https://www.packstyle.jp/blog/section/tableware/entry-480.html>) |
 | `tab-222` | 崎陽軒のシウマイ、グリーンピースは？ | [amanofoods.jp](<https://www.amanofoods.jp/season/5711>) |
 | `tab-223` | ロイズのポテチ、チョコがかかるのは？ | [royce.com](<https://www.royce.com/contents/potatochip19vd>) ・ [precious.jp](<https://precious.jp/articles/-/21019>) |
@@ -905,8 +872,7 @@
 | `bio-013` | サメの歯が抜けたらどうなる？ | [ocean.si.edu](<https://ocean.si.edu/ocean-life/sharks-rays/sharks>) ・ [nhm.ac.uk](<https://www.nhm.ac.uk/discover/what-can-shark-teeth-tell-us.html>) |
 | `bio-014` | 推定２５０歳を超えた魚はどっちの仲間？ | [oceanservice.noaa.gov](<https://oceanservice.noaa.gov/facts/greenland-shark.html>) |
 | `bio-015` | イルカの赤ちゃん、先に出てくるのは？ | [uk.whales.org](<https://uk.whales.org/whales-dolphins/how-do-dolphins-give-birth>) |
-| `bio-016` | シロナガスクジラが誕生。長いのは？ | [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/giraffe>) ・ [kahaku.go.jp](<https://www.kahaku.go.jp/research/db/zoology/marmam/pictorial_book/b_musculus.html>) |
-| `bio-017` | シロナガスクジラ、心臓だけで何ｋｇ？ | [fisheries.noaa.gov](<https://www.fisheries.noaa.gov/feature-story/big-hearted-blue-whale>) ・ [journal.plastination.org](<https://journal.plastination.org/articles/the-challenges-of-plastinating-a-blue-whale-balaenoptera-musculus-heart>) |
+| `bio-016` | シロナガスクジラ誕生！長いのは？ | [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/giraffe>) ・ [kahaku.go.jp](<https://www.kahaku.go.jp/research/db/zoology/marmam/pictorial_book/b_musculus.html>) |
 | `bio-020` | ラッコが取った貝をしまうポケットは？ | [fws.gov](<https://www.fws.gov/species/southern-sea-otter-enhydra-lutris-nereis>) |
 | `bio-021` | お昼寝するラッコ、流されない工夫は？ | [fws.gov](<https://www.fws.gov/species/southern-sea-otter-enhydra-lutris-nereis>) ・ [aquariumofpacific.org](<https://www.aquariumofpacific.org/onlinelearningcenter/species/southern_sea_otter>) |
 | `bio-022` | 生まれたてのラッコ、海ではどうなる？ | [marinemammalcenter.org](<https://www.marinemammalcenter.org/animal-care/learn-about-marine-mammals/sea-otters>) |
@@ -920,10 +886,10 @@
 | `bio-032` | フクロウの首、片側にどこまで回る？ | [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/owl>) |
 | `bio-033` | フクロウの羽のギザギザ、何のため？ | [netapp.audubon.org](<http://netapp.audubon.org/AudubonAdventures/owl_essay.htm>) |
 | `bio-035` | フクロウが丸のみした獲物の骨や毛は？ | [barnowltrust.org.uk](<https://www.barnowltrust.org.uk/owl-facts-for-kids/owl-pellets>) |
-| `bio-036` | ハチドリの小さな巣をつなぐ糸は？ | [allaboutbirds.org](<https://www.allaboutbirds.org/guide/Ruby-throated_Hummingbird/lifehistory>) |
+| `bio-036` | ノドアカハチドリ、巣をまとめる糸は？ | [allaboutbirds.org](<https://www.allaboutbirds.org/guide/Ruby-throated_Hummingbird/lifehistory>) |
 | `bio-037` | ハトのひな、親からもらう最初の食事は？ | [audubon.org](<https://www.audubon.org/news/pigeon-milk-nutritious-treat-chicks>) |
 | `bio-038` | 実験でカラスが針金を曲げて作ったのは？ | [users.ox.ac.uk](<https://users.ox.ac.uk/~kgroup/tools/tool_manufacture.shtml>) |
-| `bio-039` | 鳥に近い親戚はどっち？ | [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/crocodilian>) |
+| `bio-039` | 進化の上で鳥に近いのはどっち？ | [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/crocodilian>) |
 | `bio-040` | 母ワニが赤ちゃんを水辺へ運ぶ方法は？ | [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/crocodilian>) |
 | `bio-041` | ヘビが舌をチロチロ。何を調べる？ | [nationalzoo.si.edu](<https://nationalzoo.si.edu/animals/news/do-snakes-have-ears-and-other-sensational-serpent-questions>) |
 | `bio-042` | ヘビが寝るときの目は？ | [nhm.ac.uk](<https://www.nhm.ac.uk/discover/snakes-senses-stretchy-jaws-deadly-venom.html>) |
@@ -933,12 +899,12 @@
 | `bio-046` | 夏にセミが大合唱！鳴くのはどっち？ | [kotobank.jp](<https://kotobank.jp/word/%E3%81%9B%E3%81%BF-2055392>) ・ [fng.or.jp](<https://fng.or.jp/shinjuku/wp-content/uploads/2026/08/20260814y13.pdf>) |
 | `bio-047` | セミが鳴くとき震わせるのは？ | [kotobank.jp](<https://kotobank.jp/word/%E3%81%9B%E3%81%BF-2055392>) ・ [fng.or.jp](<https://fng.or.jp/shinjuku/wp-content/uploads/2026/08/20260814y13.pdf>) |
 | `bio-048` | 飛び立つセミからピュッ！あの液体は？ | [fng.or.jp](<https://fng.or.jp/shinjuku/wp-content/uploads/2026/08/20260814y13.pdf>) |
-| `bio-049` | コオロギの鳴くテンポ、速いのは？ | [entomology.unl.edu](<https://entomology.unl.edu/sites/unl.edu.ianr.casnr.entomology/files/media/file/Crickets%20and%20Temperature.pdf>) ・ [noaa.gov](<https://www.noaa.gov/education/explainers/can-crickets-tell-temperature-answer-is-in-their-chirp>) |
+| `bio-049` | 同じ種のコオロギ、鳴くテンポが速いのは？ | [entomology.unl.edu](<https://entomology.unl.edu/sites/unl.edu.ianr.casnr.entomology/files/media/file/Crickets%20and%20Temperature.pdf>) ・ [noaa.gov](<https://www.noaa.gov/education/explainers/can-crickets-tell-temperature-answer-is-in-their-chirp>) |
 | `bio-050` | ゲンジボタル、点滅が速いのはどちら？ | [nhk.or.jp](<https://www.nhk.or.jp/citizenlab/hotaru/kiji_20240513_3.html>) ・ [nacsj.or.jp](<https://www.nacsj.or.jp/magazine/25586>) |
 | `bio-052` | オニヤンマの幼虫、急発進の秘密は？ | [tokyo-zoo.net](<https://www.tokyo-zoo.net/topics/news/tama/4986_22062_2014-01-31.html>) |
 | `bio-054` | カイコの繭１個、糸の長さの目安は？ | [tokyotower.co.jp](<https://www.tokyotower.co.jp/plan/towerpedia>) ・ [britannica.com](<https://www.britannica.com/animal/silkworm-moth>) |
 | `bio-057` | ミツバチが花の模様を見るのに使える光は？ | [biokids.umich.edu](<https://www.biokids.umich.edu/critters/Apis_mellifera>) |
-| `bio-059` | ハキリアリ、葉っぱを運んで何をする？ | [britannica.com](<http://www.britannica.com/animal/leafcutter-ant>) ・ [striresearch.si.edu](<https://striresearch.si.edu/rainforest/how_animals_adapt>) |
+| `bio-059` | ハキリアリ、切った葉で何をする？ | [britannica.com](<http://www.britannica.com/animal/leafcutter-ant>) ・ [striresearch.si.edu](<https://striresearch.si.edu/rainforest/how_animals_adapt>) |
 | `bio-060` | グンタイアリの橋、材料は？ | [princeton.edu](<https://www.princeton.edu/news/2015/11/30/ants-build-living-bridges-their-bodies-speak-volumes-about-group-intelligence>) |
 | `bio-061` | シロアリは実はどっちの仲間？ | [shigei.or.jp](<https://www.shigei.or.jp/ento_museum/sekai12.htm>) |
 | `bio-062` | 子グモが空を旅するときに使うのは？ | [nhm.ac.uk](<https://www.nhm.ac.uk/discover/what-are-spider-webs-made-of.html>) |
@@ -947,7 +913,7 @@
 | `bio-066` | カタツムリの目があるのは？ | [mdc.mo.gov](<https://mdc.mo.gov/discover-nature/field-guide/land-snails-slugs>) |
 | `bio-067` | カタツムリの歯、どちらに近い？ | [mdc.mo.gov](<https://mdc.mo.gov/discover-nature/field-guide/land-snails-slugs>) ・ [kotobank.jp](<https://kotobank.jp/word/%E3%81%8B%E3%81%9F%E3%81%A4%E3%82%80%E3%82%8A-701463>) |
 | `bio-068` | 大人のダンゴムシ、脚は全部で？ | [fieldofmar-e.schools.nsw.gov.au](<https://fieldofmar-e.schools.nsw.gov.au/fact-sheets/invertebrates/pill-bugs-fact-sheet>) ・ [ipm.ucanr.edu](<https://ipm.ucanr.edu/home-and-landscape/pillbugs-and-sowbugs>) |
-| `bio-069` | 身長を測るなら、高めに出やすいのは？ | [pmc.ncbi.nlm.nih.gov](<https://pmc.ncbi.nlm.nih.gov/articles/PMC4296262>) |
+| `bio-069` | 身長が少し高くなりがちなのは？ | [pmc.ncbi.nlm.nih.gov](<https://pmc.ncbi.nlm.nih.gov/articles/PMC4296262>) |
 | `bio-070` | 靴がきつくなりやすいのは？ | [pubmed.ncbi.nlm.nih.gov](<https://pubmed.ncbi.nlm.nih.gov/11686451>) ・ [bmcmusculoskeletdisord.biomedcentral.com](<https://bmcmusculoskeletdisord.biomedcentral.com/articles/10.1186/s12891-024-07971-4>) |
 | `bio-071` | 爪が速く伸びるのはどっち？ | [onlinelibrary.wiley.com](<https://onlinelibrary.wiley.com/doi/full/10.1111/j.1468-3083.2009.03426.x>) |
 | `bio-072` | １か月で長く伸びるのは？ | [onlinelibrary.wiley.com](<https://onlinelibrary.wiley.com/doi/full/10.1111/j.1468-3083.2009.03426.x>) ・ [atsdr.cdc.gov](<https://www.atsdr.cdc.gov/hac/hair_analysis/2.4.html>) |
@@ -963,7 +929,7 @@
 | `bio-088` | アイスで頭がキーン！きっかけは？ | [hopkinsmedicine.org](<https://www.hopkinsmedicine.org/health/conditions-and-diseases/how-to-ease-brain-freeze>) |
 | `bio-089` | 甘さが分かるのは舌のどこ？ | [ncbi.nlm.nih.gov](<https://www.ncbi.nlm.nih.gov/books/NBK279408>) |
 | `bio-091` | 野生で赤道近くにも暮らすのは？ | [worldwildlife.org](<https://www.worldwildlife.org/species/polar-bear>) ・ [britannica.com](<https://www.britannica.com/animal/Galapagos-penguin>) |
-| `bio-092` | 重さで勝つのはどっち？ | [tokyo-zoo.net](<https://www.tokyo-zoo.net/ueno/panda/history/know/index.html>) ・ [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/ostrich>) |
+| `bio-092` | １つの卵と赤ちゃん、重いのは？ | [tokyo-zoo.net](<https://www.tokyo-zoo.net/ueno/panda/history/know/index.html>) ・ [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/ostrich>) |
 | `body-002` | 乳歯が全部生えそろうと何本？ | [bbc.co.uk](<https://www.bbc.co.uk/bitesize/articles/z9yv6rd>) ・ [my.clevelandclinic.org](<https://my.clevelandclinic.org/health/body/24655-teeth>) |
 | `body-005` | 人の体でいちばん硬いのは？ | [my.clevelandclinic.org](<https://my.clevelandclinic.org/health/body/24655-teeth>) ・ [my.clevelandclinic.org](<https://my.clevelandclinic.org/health/body/24798-tooth-enamel>) |
 | `body-009` | 甘味や苦味と同じ「基本の味」は？ | [health.nih.gov](<https://health.nih.gov/health-topics-a-z/smell-and-taste-disorders>) ・ [ncbi.nlm.nih.gov](<https://www.ncbi.nlm.nih.gov/books/NBK279408>) |
@@ -991,7 +957,7 @@
 | `ocean-024` | バンドウイルカ、名前代わりの音は？ | [pnas.org](<https://www.pnas.org/doi/full/10.1073/pnas.1304459110>) ・ [pnas.org](<http://www.pnas.org/content/103/21/8293.full>) |
 | `ocean-027` | クジラの「潮吹き」、吹き出すのは？ | [ocean.si.edu](<https://ocean.si.edu/ocean-life/marine-mammals/whales>) |
 | `ocean-028` | クジラに近い親戚はどっち？ | [evolution.berkeley.edu](<https://evolution.berkeley.edu/what-are-evograms/the-evolution-of-whales>) |
-| `ocean-029` | アザラシがひげで感じる魚の手がかりは？ | [science.org](<https://www.science.org/doi/10.1126/science.1060514>) ・ [journals.biologists.com](<https://journals.biologists.com/jeb/article/210/5/781/17300/Tracking-of-biogenic-hydrodynamic-trails-in>) |
+| `ocean-029` | アザラシのひげ、泳ぐ魚の何を感じる？ | [science.org](<https://www.science.org/doi/10.1126/science.1060514>) ・ [journals.biologists.com](<https://journals.biologists.com/jeb/article/210/5/781/17300/Tracking-of-biogenic-hydrodynamic-trails-in>) |
 | `ocean-030` | 外から耳たぶのようなものが見えるのは？ | [fisheries.noaa.gov](<https://www.fisheries.noaa.gov/seals-sea-lions>) ・ [fisheries.noaa.gov](<https://www.fisheries.noaa.gov/feature-story/it-seal-or-sea-lion>) |
 | `ocean-032` | アオウミガメ、卵が温かいと増えるのは？ | [ocean.si.edu](<https://ocean.si.edu/ocean-life/reptiles/sea-turtles>) ・ [oceanservice.noaa.gov](<https://oceanservice.noaa.gov/facts/temperature-dependent.html>) |
 | `ocean-033` | カメの甲羅の一部になっているのは？ | [ocean.si.edu](<https://ocean.si.edu/ocean-life/reptiles/sea-turtles>) |
@@ -1007,14 +973,14 @@
 | `ocean-047` | チョウが葉を味見できる意外な場所は？ | [amnh.org](<https://www.amnh.org/exhibitions/butterflies/anatomy>) ・ [ias.ac.in](<https://www.ias.ac.in/article/fulltext/reso/005/08/0004-0012>) |
 | `ocean-048` | チョウの羽の粉の正体は？ | [amnh.org](<https://www.amnh.org/exhibitions/butterflies/anatomy>) ・ [loc.gov](<https://www.loc.gov/everyday-mysteries/browse-all-questions/item/how-can-you-tell-the-difference-between-a-butterfly-and-a-moth>) |
 | `ocean-050` | ミツバチ、仲間に遠くの花畑を教えるには？ | [content.ces.ncsu.edu](<https://content.ces.ncsu.edu/honey-bee-dance-language>) |
-| `ocean-051` | ミツバチの女王、幼虫の食事は？ | [genent.cals.ncsu.edu](<https://genent.cals.ncsu.edu/bug-bytes/social-insects/social-bees>) |
+| `ocean-051` | 女王バチになるミツバチの幼虫、食事は？ | [genent.cals.ncsu.edu](<https://genent.cals.ncsu.edu/bug-bytes/social-insects/social-bees>) |
 | `ocean-052` | アリに近い親戚はどっち？ | [ant.miyakyo-u.ac.jp](<http://ant.miyakyo-u.ac.jp/QJ/index.html>) |
 | `ocean-053` | アリの行列、道しるべは？ | [cdn.environment.sa.gov.au](<https://cdn.environment.sa.gov.au/greenadelaide/images/Ants-teacher-information-pack.pdf>) |
 | `ocean-056` | 丸いクモの巣、ベタベタする糸は？ | [nhm.ac.uk](<https://www.nhm.ac.uk/discover/spider-webs.html>) |
 | `ocean-057` | ゲンジボタル、幼虫時代のすみかは？ | [city.kurashiki.okayama.jp](<https://www.city.kurashiki.okayama.jp/kurashi/kankyo/1003374/1003417/1012554/1010531.html>) |
 | `ocean-058` | ゲンジボタル、いつから光れる？ | [town.tatsuno.lg.jp](<https://www.town.tatsuno.lg.jp/gyosei/soshiki/sangyoshinkoka/kankosite/1/1208.html>) |
 | `ocean-059` | コオロギ、何をこすって鳴らす？ | [entomology.unl.edu](<https://entomology.unl.edu/sites/unl.edu.ianr.casnr.entomology/files/media/file/Crickets%20and%20Temperature.pdf>) |
-| `ocean-060` | オタマジャクシのしっぽ、最後は？ | [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/frog-and-toad>) |
+| `ocean-060` | カエルになるとき、しっぽはどうなる？ | [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/frog-and-toad>) |
 | `pet-001` | 遠くのゾウの声、耳以外でも感じるのは？ | [zooatlanta.org](<https://zooatlanta.org/animal/african-elephant>) |
 | `pet-002` | キリンが出産するときの姿勢は？ | [marwell.org.uk](<https://www.marwell.org.uk/animals/giraffe>) ・ [columbuszoo.org](<http://www.columbuszoo.org/animals/giraffe>) |
 | `pet-003` | 生まれたてのキリンの背丈は？ | [marwell.org.uk](<https://www.marwell.org.uk/animals/giraffe>) |
@@ -1024,7 +990,7 @@
 | `pet-008` | 川の中を進むカバ、どうやって？ | [sdzwildlifeexplorers.org](<https://sdzwildlifeexplorers.org/animals/river-hippo>) |
 | `pet-010` | シマウマ、しま模様の毛の下の肌は？ | [nationalzoo.si.edu](<https://www.nationalzoo.si.edu/animals/news/7-facts-celebrate-international-zebra-day>) |
 | `pet-011` | シマウマの赤ちゃん、しまは何色？ | [londonzoo.org](<https://www.londonzoo.org/zoo-stories/blog/10-things-you-didnt-know-about-zebras>) |
-| `pet-012` | 牛にシマウマ柄を描くと、寄る虫は？ | [pref.aichi.jp](<https://www.pref.aichi.jp/soshiki/nososi/zebralikestripingcow.html>) ・ [journals.plos.org](<https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0223447>) |
+| `pet-012` | 実験で牛にしま模様。寄ってくる虫は？ | [pref.aichi.jp](<https://www.pref.aichi.jp/soshiki/nososi/zebralikestripingcow.html>) ・ [journals.plos.org](<https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0223447>) |
 | `pet-013` | 和牛の登録で指紋代わりに使うのは？ | [maff.go.jp](<https://www.maff.go.jp/j/pr/aff/1608/spe1_04.html>) |
 | `pet-014` | 生まれたばかりのラクダのこぶは？ | [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/camel>) |
 | `pet-016` | コアラの前足、片方に親指役は何本？ | [taronga.org.au](<https://www.taronga.org.au/wildlife-and-conservation/animals/detail/koala>) |
@@ -1037,7 +1003,7 @@
 | `pet-025` | トラの写真、１頭ずつ見分ける決め手は？ | [nationalzoo.si.edu](<https://nationalzoo.si.edu/animals/tiger>) |
 | `pet-026` | タヌキのトイレの使い方は？ | [city.kochi.kochi.jp](<https://www.city.kochi.kochi.jp/deeps/17/1712/animal/news/news104_s.pdf>) |
 | `pet-027` | より高い音まで聞こえるのは？ | [lsu.edu](<https://www.lsu.edu/vetmed/deafness/hearingrange.php>) |
-| `pet-028` | 犬が汗でぬらす意外な場所は？ | [akc.org](<https://www.akc.org/expert-advice/health/do-dogs-sweat>) |
+| `pet-028` | 犬が汗をかく意外な場所は？ | [akc.org](<https://www.akc.org/expert-advice/health/do-dogs-sweat>) |
 | `pet-029` | 犬が水を飲むとき、舌先はどう曲がる？ | [news.vt.edu](<https://news.vt.edu/articles/2015/12/121515-engineering-dogresearch.html>) |
 | `pet-031` | 忠犬ハチ公、何犬だった？ | [city.odate.lg.jp](<https://www.city.odate.lg.jp/city/kankou/highlight/animal/p4808>) |
 | `pet-032` | ダックスフンドの名前に隠れた動物は？ | [akc.org](<https://www.akc.org/expert-advice/lifestyle/fun-facts-dachshund/>) |
@@ -1048,27 +1014,27 @@
 | `pet-038` | ウサギが空中でひねりジャンプ！気分は？ | [rspca.org.uk](<https://www.rspca.org.uk/adviceandwelfare/pets/rabbits/behaviour>) |
 | `pet-039` | ウサギの「足ダン」、踏み鳴らすのは？ | [rspca.org.uk](<https://www.rspca.org.uk/adviceandwelfare/pets/rabbits/behaviour>) |
 | `pet-041` | ハムスターのほお袋、どこまで伸びる？ | [merckvetmanual.com](<https://www.merckvetmanual.com/exotic-and-laboratory-animals/rodents/hamsters>) |
-| `pet-043` | 妊娠期間が短いペットは？ | [merckvetmanual.com](<https://www.merckvetmanual.com/all-other-pets/hamsters/breeding-and-reproduction-of-hamsters>) ・ [novascotia.ca](<https://novascotia.ca/thinkfarm/documents/Manual-Rabbit.pdf>) |
+| `pet-043` | 妊娠期間が短いのは？ | [merckvetmanual.com](<https://www.merckvetmanual.com/all-other-pets/hamsters/breeding-and-reproduction-of-hamsters>) ・ [novascotia.ca](<https://novascotia.ca/thinkfarm/documents/Manual-Rabbit.pdf>) |
 | `pet-044` | 生まれたてのキリンの角は？ | [marwell.org.uk](<https://www.marwell.org.uk/animals/giraffe>) ・ [assets.speakcdn.com](<https://assets.speakcdn.com/assets/2332/aza_giraffe_care_manual.pdf>) |
 | `pet-045` | 伊豆のカピバラ風呂、誕生のきっかけは？ | [izushaboten.com](<https://izushaboten.com/animal/kapibara/kapiroten>) |
 | `pet-046` | 南極で生き抜いた犬、タロとジロの関係は？ | [nipr-blog.nipr.ac.jp](<https://nipr-blog.nipr.ac.jp/science-museum/cat-4/1959114-2d10.html>) |
-| `rain-001` | 夜空に虹を作れるのは？ | [weather.metoffice.gov.uk](<https://weather.metoffice.gov.uk/learn-about/weather/optical-effects/rainbows>) |
+| `rain-001` | 夜に虹が出た！光のもとは？ | [weather.metoffice.gov.uk](<https://weather.metoffice.gov.uk/learn-about/weather/optical-effects/rainbows>) |
 | `rain-002` | 空の８割が雲。天気の判定は？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/faq/faq13.html>) |
 | `rain-003` | 「富士山が笠をかぶると」何の前触れ？ | [cbr.mlit.go.jp](<https://www.cbr.mlit.go.jp/fujisabo/bosai/fuji_info/chisiki/b05>) |
 | `rain-004` | 晴れているのに雨。「何の嫁入り」？ | [weathernews.jp](<https://weathernews.jp/s/topics/202107/120285>) |
 | `rain-005` | 降り始めの雨のにおい、主にどこから？ | [metoffice.gov.uk](<https://www.metoffice.gov.uk/weather/learn-about/weather/types-of-weather/rain/petrichor>) ・ [weather.metoffice.gov.uk](<https://weather.metoffice.gov.uk/learn-about/weather/types-of-weather/rain>) |
-| `rain-006` | 天気予報、降ったりやんだりは？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/kurashi/yoho.html>) |
+| `rain-006` | 天気予報、雨が何度も降ったりやんだりは？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/kurashi/yoho.html>) |
 | `rain-007` | 気象庁の「夕方」、何時から？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/kurashi/yoho.html>) |
 | `rain-008` | 予報で雨脚が強いのはどっち？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/yougo_hp/amehyo.html>) |
 | `rain-009` | 発達した入道雲、てっぺんの高さは？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/tenki_chuui/tenki_chuui_p2.html>) |
-| `rain-010` | スカイツリーで観測された雷の向きは？ | [criepi.denken.or.jp](<https://criepi.denken.or.jp/hokokusho/pb/reportDetail?reportNoUkCode=H14015>) |
+| `rain-010` | スカイツリーで観測した雷の方向は？ | [criepi.denken.or.jp](<https://criepi.denken.or.jp/hokokusho/pb/reportDetail?reportNoUkCode=H14015>) |
 | `rain-011` | 砂浜に落雷！砂が変身するのは？ | [geology.utah.gov](<https://geology.utah.gov/map-pub/survey-notes/glad-you-asked/what-are-fulgurites-and-where-can-they-be-found>) ・ [britannica.com](<https://www.britannica.com/science/fulgurite>) |
 | `rain-012` | 「春一番」はどっちから吹く？ | [jma.go.jp](<https://www.jma.go.jp/jma/kids/kids/faq/a3_05.html>) |
-| `rain-014` | 台風が弱まって復活！番号はどうなる？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/typhoon/1-5.html>) |
+| `rain-014` | 台風が熱帯低気圧を経て復活。番号は？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/typhoon/1-5.html>) |
 | `rain-017` | 最高気温４０度以上。気象庁の呼び名は？ | [jma.go.jp](<https://www.jma.go.jp/jma/press/2604/17a/40degree_name.html>) |
 | `rain-018` | 熱帯夜、夜の最低気温が何度以上？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/yougo_hp/kion.html>) |
 | `rain-020` | 雪が積もると静か。音を吸いやすいのは？ | [nsidc.org](<https://nsidc.org/learn/parts-cryosphere/snow/quick-facts-about-snow>) |
-| `rain-021` | 「氷山の一角」、水面の上は何割ほど？ | [ocean.si.edu](<https://ocean.si.edu/ecosystems/poles/arctic-and-antarctic>) |
+| `rain-021` | 氷山の体積、水面の上は何割ほど？ | [ocean.si.edu](<https://ocean.si.edu/ecosystems/poles/arctic-and-antarctic>) |
 | `rain-022` | 北海道に来る流氷、何が凍ったもの？ | [giza-ryuhyo.com](<https://giza-ryuhyo.com/seaice>) ・ [okhotsk.pref.hokkaido.lg.jp](<https://www.okhotsk.pref.hokkaido.lg.jp/fs/1/0/9/7/3/4/6/9/_/%E6%B5%81%E6%B0%B7%E3%81%8C%E3%81%A7%E3%81%8D%E3%82%8B%E3%81%BE%E3%81%A7%E3%83%BB%E5%BD%B9%E5%89%B2%E3%81%A8%E3%82%81%E3%81%90%E3%81%BF.pdf>) |
 | `rain-023` | 高さと深さ、距離が大きいのは？ | [gsi.go.jp](<https://www.gsi.go.jp/WNEW/PRESS-RELEASE/keikaku61003.html>) ・ [oceanservice.noaa.gov](<https://oceanservice.noaa.gov/facts/oceandepth.html>) |
 | `rain-025` | 南の島の白い砂、意外な材料は？ | [manoa.hawaii.edu](<https://manoa.hawaii.edu/exploringourfluidearth/physical/coastal-interactions/beaches-and-sand/weird-science-parrotfish-and-sand>) ・ [oceanservice.noaa.gov](<https://oceanservice.noaa.gov/facts/sand.html>) |
@@ -1078,17 +1044,17 @@
 | `sky-002` | 二重の虹、外側の色の順番は？ | [weather.metoffice.gov.uk](<https://weather.metoffice.gov.uk/learn-about/weather/optical-effects/rainbows>) |
 | `sky-004` | 飛行機から虹が丸ごと見えたら、形は？ | [weather.metoffice.gov.uk](<https://weather.metoffice.gov.uk/learn-about/weather/optical-effects/rainbows>) |
 | `sky-009` | 「霧」と「もや」、見通しが悪いのは？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/yougo_hp/kori.html>) |
-| `sky-020` | 天気予報で「北の風」、北はどっち？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html>) |
+| `sky-020` | 天気予報で「北の風」、どっちが北？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/amedas/kaisetsu.html>) |
 | `sky-022` | 雪の結晶、基本の形はどっち？ | [weather.metoffice.gov.uk](<https://weather.metoffice.gov.uk/learn-about/weather/types-of-weather/snow/snowflake>) |
 | `sky-023` | 暖かい日陰、長持ちする雪だるまは？ | [niusteam.niu.edu](<https://niusteam.niu.edu/snowman-science-investigations>) ・ [assets.ctfassets.net](<https://assets.ctfassets.net/pc40tpn1u6ef/file-74892/f77ebd8279b489a4a2c0df1e69a45ca2/Teachers__notes>) |
 | `sky-024` | 「ひょう」と「あられ」、大粒なのは？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/yougo_hp/kousui.html>) |
-| `sky-033` | 「真夏日」、最高気温が何度から？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/yougo_hp/kion.html>) |
+| `sky-033` | 気象庁の「真夏日」、最高気温は何度以上？ | [jma.go.jp](<https://www.jma.go.jp/jma/kishou/know/yougo_hp/kion.html>) |
 | `sky-044` | 同じ大きさの塊、重いのは？ | [tanaka.co.jp](<https://www.tanaka.co.jp/company/assets/pdf/group_guide.pdf>) |
 | `wild-001` | 妊娠期間が長いのは？ | [tokyo-zoo.net](<https://www.tokyo-zoo.net/tama/encyclopedia/african-bush-elephant/index.html>) ・ [tokyo-zoo.net](<https://www.tokyo-zoo.net/tama/encyclopedia/giraffe/index.html>) |
 | `wild-002` | キリンが水を飲むとき、前脚は？ | [britannica.com](<https://www.britannica.com/animal/giraffe>) ・ [kotobank.jp](<https://kotobank.jp/word/%E3%81%8D%E3%82%8A%E3%82%93-705027>) |
 | `wild-003` | ゾウの牙、もともとは？ | [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/elephant>) ・ [zooatlanta.org](<https://zooatlanta.org/animal/african-elephant>) |
 | `wild-005` | ゾウが耳をパタパタ。暑い日の効果は？ | [sanparks.org](<https://www.sanparks.org/conservation/parks/kruger/letaba-elephant-hall/about-elephants/african-elephant-biology>) |
-| `wild-006` | ゾウの奥歯、どこから生え替わる？ | [sanparks.org](<https://www.sanparks.org/conservation/parks/kruger/letaba-elephant-hall/about-elephants/african-elephant-biology>) |
+| `wild-006` | アフリカゾウの奥歯、生え替わる向きは？ | [sanparks.org](<https://www.sanparks.org/conservation/parks/kruger/letaba-elephant-hall/about-elephants/african-elephant-biology>) |
 | `wild-014` | ヒツジの瞳、明るい所ではどんな形？ | [science.org](<https://www.science.org/doi/10.1126/sciadv.1500391>) ・ [news.berkeley.edu](<https://news.berkeley.edu/2015/08/07/pupil-shape-and-ecological-niche>) |
 | `wild-016` | 牛の胃、いくつの部屋に分かれる？ | [extension.umn.edu](<https://extension.umn.edu/agriculture/animals-and-livestock/dairy/the-ruminant-digestive-system>) |
 | `wild-019` | 砂嵐でラクダが閉じられるのは？ | [animals.sandiegozoo.org](<https://animals.sandiegozoo.org/animals/camel>) ・ [nhm.ac.uk](<https://www.nhm.ac.uk/discover/how-do-camels-survive-in-deserts.html>) |
@@ -1112,7 +1078,6 @@
 | `wild-051` | タヌキ、どっちの仲間？ | [biodiversity.pref.fukuoka.lg.jp](<https://biodiversity.pref.fukuoka.lg.jp/futsushu/picturebook/tanuki.html>) |
 | `wild-052` | 「たぬき寝入り」のもとになった行動は？ | [kotobank.jp](<https://kotobank.jp/word/%E3%81%9F%E3%81%AC%E3%81%8D-720364>) |
 | `wild-053` | 泳ぐホッキョクグマ、水をかくのは？ | [polarbearsinternational.org](<https://polarbearsinternational.org/news-media/articles/surprising-facts-about-polar-bears>) |
-| `wild-054` | ホッキョクグマの上毛、１本だけ見ると？ | [polarbearsinternational.org](<https://polarbearsinternational.org/polar-bears/polar-bear-facts/adaptations-characteristics>) |
 | `wild-057` | イタチの仲間なのは？ | [doi.gov](<http://www.doi.gov/blog/12-facts-about-otters-sea-otter-awareness-week>) |
 | `wild-058` | ラッコが毛づくろいで毛の間にためるのは？ | [aquariumofpacific.org](<https://www.aquariumofpacific.org/exhibits/otters/southern_sea_otter>) |
 
@@ -1140,9 +1105,9 @@
 | `cu-monuments` | 完成を祝う式典が先に開かれたのは？ | 自由の女神 | [米国立公園局の自由の女神の記録](https://www.nps.gov/stli/learn/statue-of-liberty-facts.htm) ／ [米国立公園局の像の骨組みの解説](https://www.nps.gov/stli/learn/historyculture/places_creating_statue.htm) ／ [エッフェル塔公式の完成式の記録](https://www.toureiffel.paris/en/news/history-and-culture/133-years-and-1083-feet) |
 | `cu-pavilion` | 今の建物がより古いのはどっち？ | 銀閣 | [文化遺産オンラインの銀閣](https://online.bunka.go.jp/heritages/detail/189483) ／ [京都市の鹿苑寺の解説](https://www.city.kyoto.lg.jp/bunshi/page/0000005633.html) ／ [文化庁の金閣再建記録](https://kunishitei.bunka.go.jp/bsys/maindetails/911/16) |
 | `cu-penny` | 世界初の郵便切手になかった表示は？ | 国名 | [郵政博物館の世界最初の郵便切手の解説](https://www.postalmuseum.jp/column/collection/first-stamp.html) |
-| `cu-photo-finish` | １００ｍ走、ゴールを決める部位は？ | 胴体 | [日本陸上競技連盟のフィニッシュ判定](https://www.jaaf.or.jp/guide/rule?category=1) |
+| `cu-photo-finish` | １００ｍ走のゴール、先着を決めるのは？ | 胴体 | [日本陸上競技連盟のフィニッシュ判定](https://www.jaaf.or.jp/guide/rule?category=1) |
 | `cu-piano-hammer` | グランドピアノの中で弦をどう鳴らす？ | ハンマーで打つ | [ヤマハのピアノの仕組み](https://www.yamaha.com/ja/musical_instrument_guide/piano/mechanism/mechanism002.html) ／ [ヤマハのチェンバロの解説](https://www.yamaha.com/ja/musical_instrument_guide/piano/structure) |
-| `cu-poplar` | モナ・リザ、何に描いた？ | 木の板 | [ルーヴル美術館のモナ・リザの解説](https://www.louvre.fr/en/explore/the-palace/from-the-mona-lisa-to-the-wedding-feast-at-cana) |
+| `cu-poplar` | 『モナ・リザ』が描かれたのは？ | 木の板 | [ルーヴル美術館のモナ・リザの解説](https://www.louvre.fr/en/explore/the-palace/from-the-mona-lisa-to-the-wedding-feast-at-cana) |
 | `cu-silver` | 第１回近代五輪の優勝メダルは？ | 銀メダル | [アテネ大会公式報告書](https://stillmed.olympic.org/Documents/Reports/Official%20Past%20Games%20Reports/Summer/1896/ENG/1896-RO-S-Athens_II.pdf) ／ [オリンピック研究センターのメダル史](https://library.olympics.com/digitalCollection/DigitalCollectionAttachmentDownloadHandler.ashx?documentId=208676&parentDocumentId=161820&skipCopyright=true&skipWatermark=true) |
 | `cu-songkran` | タイの水かけ祭りは何のお祝い？ | お正月 | [タイ国政府観光庁の祭り紹介](https://www.thailandtravel.or.jp/thai-festival-01) ／ [ユネスコの無形文化遺産の解説](https://ich.unesco.org/en/RL/songkran-in-thailand-traditional-thai-new-year-festival-01719) |
 | `cu-sumo-roof` | 両国国技館の土俵の屋根、支え方は？ | 天井からつる | [日本相撲協会の沿革](https://www.sumo.or.jp/IrohaKyokai/history) ／ [読売新聞のつり屋根の解説](https://www.yomiuri.co.jp/sports/sumo/20230525-OYT1T50028) |
@@ -1164,19 +1129,19 @@
 | `noodles` | 博多ラーメン、麺が硬いのは？ | はりがね | [福岡の麺の硬さ](https://marugoto-fukuoka.com/ramen-firmness)、[高松食堂の解説](https://www.takamatsushokudou.com/news/1584) |
 | `nozomi` | 「のぞみ」が停まる駅は？ | 品川駅 | [JR東海](https://saiyo.jr-central.co.jp/company/business/shinkansen.html)、[JR東海 停車駅](https://travel.jr-central.co.jp/plan/tokushu/shinkansen/station) |
 | `panda` | パンダのしっぽ、何色だっけ？ | 白 | [王子動物園](https://www.kobe-ojizoo.jp/animal/panda) |
-| `patrol` | 大阪府警で台数が多いのは？ | パトカー | [大阪府警](https://www.police.pref.osaka.lg.jp/sogo/oshirase/koho/kidscorner/guidance/question/jiten/2491.html) |
-| `post` | 郵便番号、ハイフンの前は何桁？ | ３桁 | [日本郵便](https://www.post.japanpost.jp/service/search/zipcode/zipmanual/p05.html) |
-| `roe` | おせちの数の子、親はどっち？ | ニシン | [農林水産省](https://www.maff.go.jp/j/pr/aff/2003/spe2_02.html)、[水産庁](https://www.jfa.maff.go.jp/j/koho/aff/pdf/201901.pdf) |
+| `patrol` | ２０２６年４月、大阪府警で多いのは？ | パトカー | [大阪府警](https://www.police.pref.osaka.lg.jp/sogo/oshirase/koho/kidscorner/guidance/question/jiten/2491.html) |
+| `post` | 日本の郵便番号、ハイフンの前は何桁？ | ３桁 | [日本郵便](https://www.post.japanpost.jp/service/search/zipcode/zipmanual/p05.html) |
+| `roe` | おせちの数の子、何の卵？ | ニシン | [農林水産省](https://www.maff.go.jp/j/pr/aff/2003/spe2_02.html)、[水産庁](https://www.jfa.maff.go.jp/j/koho/aff/pdf/201901.pdf) |
 | `ryugu` | 浦島太郎を竜宮城で迎えたのは？ | おとひめ | [政府広報](https://www.gov-online.go.jp/eng/publicity/book/hlj/html/201407/201407_09_jp.html)、[コトバンク](https://kotobank.jp/word/%E4%B9%99%E5%A7%AB-40752) |
-| `sausage` | 人工の皮なら、太いソーセージは？ | フランクフルト | [農林水産省 JAS 0411](https://www.maff.go.jp/j/jas/jas_standard/attach/pdf/index-400.pdf)、[農林水産省の解説](https://www.maff.go.jp/j/pr/aff/2009/spe1_01.html) |
-| `sc-banana` | バナナの「木」、実はどっち？ | 草 | [バナナ大学の多年草と仮茎の説明](https://www.banana.co.jp/basic-knowledge/botany) |
+| `sausage` | 人工の皮の場合、太いソーセージは？ | フランクフルト | [農林水産省 JAS 0411](https://www.maff.go.jp/j/jas/jas_standard/attach/pdf/index-400.pdf)、[農林水産省の解説](https://www.maff.go.jp/j/pr/aff/2009/spe1_01.html) |
+| `sc-banana` | バナナが実るのは、木と草どっち？ | 草 | [バナナ大学の多年草と仮茎の説明](https://www.banana.co.jp/basic-knowledge/botany) |
 | `sc-broccoli` | ブロッコリーの先のつぶつぶは？ | つぼみ | [農畜産業振興機構のブロッコリーの花蕾と開花](https://www.alic.go.jp/koho/kikaku03_001534.html) |
 | `sc-camel` | ラクダのこぶにたまっているのは？ | 脂肪 | [サンディエゴ動物園のラクダのこぶと脂肪](https://animals.sandiegozoo.org/animals/camel) |
 | `sc-cone` | 松ぼっくり、雨にぬれると？ | かさが閉じる | [北海道大学の松ぼっくりの開閉実験](https://costep.open-ed.hokudai.ac.jp/like_hokudai/article/11687)、[日本植物生理学会のまつかさの解説](https://jspp.org/hiroba/q_and_a/detail.html?id=1378) |
 | `sc-cricket` | エンマコオロギの耳はどこ？ | 前足 | [浜松科学館のコオロギの前脚にある鼓膜の解説](https://hamamatsu-sci-museum.note.jp/n/neb3381c0fb8c) |
 | `sc-digest` | 人の腸、長いのは？ | 小腸 | [東京大学健康と医学の博物館の解剖学上の長さ](https://mhm.m.u-tokyo.ac.jp/pdf/MHM_Catalog09.pdf)、[岐阜大学医学部附属病院の小腸の説明](https://www.hosp.gifu-u.ac.jp/guide/ubune/2026/11/04/post_43.html) |
 | `sc-flamingo` | フラミンゴの脚、曲がって見えるのは？ | 足首 | [スミソニアン国立動物園のフラミンゴの足首とひざの解説](https://nationalzoo.si.edu/animals/news/why-are-flamingos-pink-and-other-flamingo-facts) |
-| `sc-hand-foot` | 骨が１本だけ多いのは？ | 片手 | [獨協医科大学の手根骨・足根骨と手足の骨数の内訳](https://dept.dokkyomed.ac.jp/dep-m/macro/etc/locomo/loco_b1.htm)、[ＮＣＢＩ掲載の手根骨と手の骨の内訳](https://www.ncbi.nlm.nih.gov/books/NBK279362/)、[英国の公的医療機関の足の骨の内訳](https://www.nhsaaa.net/musculoskeletal-msk-service-patient-portal/foot-and-ankle-msk-patient-portal/foot-and-ankle-anatomy-msk-patient-portal) |
+| `sc-hand-foot` | ふつう、骨が１個だけ多いのは？ | 片手 | [獨協医科大学の手根骨・足根骨と手足の骨数の内訳](https://dept.dokkyomed.ac.jp/dep-m/macro/etc/locomo/loco_b1.htm)、[ＮＣＢＩ掲載の手根骨と手の骨の内訳](https://www.ncbi.nlm.nih.gov/books/NBK279362/)、[英国の公的医療機関の足の骨の内訳](https://www.nhsaaa.net/musculoskeletal-msk-service-patient-portal/foot-and-ankle-msk-patient-portal/foot-and-ankle-anatomy-msk-patient-portal) |
 | `sc-jelly` | ゼラチンが固まりにくいゼリーは？ | 生のパイン入り | [森永製菓のゼラチンと生果実](https://www.morinaga.co.jp/faq/faq_detail.html?id=85)、[新田ゼラチンの加熱による酵素の失活と缶詰の説明](https://www.nitta-gelatin.co.jp/ja/labo/gelatin/12.html) |
 | `sc-pepper` | 実の皮をむいて作るこしょうは？ | 白こしょう | [エスビー食品の黒こしょうと白こしょうの製法](https://www.sbfoods.co.jp/spice-herb/trivia/002.html) |
 | `sc-polar-bear` | ホッキョクグマ、毛の下の肌は何色？ | 黒 | [ナショナルジオグラフィックのホッキョクグマの毛と皮膚](https://education.nationalgeographic.org/resource/animals-101-polar-bears)、[トロント動物園の皮膚と毛の解説](https://www.torontozoo.com/animals/Polar%20bear) |
@@ -1199,9 +1164,8 @@
 | `wd-drum` | てんてこ舞いの「てんてこ」は何の音？ | 太鼓 | [コトバンク「天手古舞」](https://kotobank.jp/word/%E5%A4%A9%E6%89%8B%E5%8F%A4%E8%88%9E-578548) |
 | `wd-easy` | 本来の「気が置けない」相手は？ | 遠慮がいらない | [文化庁「慣用句等の認知・使用と理解」](https://www.bunka.go.jp/tokei_hakusho_shuppan/tokeichosa/kokugo_yoronchosa/h14/sanko5.html)、[文化庁「気が置けない」](https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/kotoba_shokudo/pdf/kotoba_5.pdf)、[コトバンク「気を置く」](https://kotobank.jp/word/%E6%B0%97%E3%82%92%E7%BD%AE%E3%81%8F-2026644) |
 | `wd-hair` | 四字熟語「危機いっぱつ」は？ | 危機一髪 | [漢字ペディア「キキイッパツ」](https://www.kanjipedia.jp/kotoba/0001182600) |
-| `wd-kara` | カラオケの「カラ」、漢字で書くと？ | 空 | [コトバンク「空オケ」](https://kotobank.jp/word/%E7%A9%BA%E3%81%8A%E3%81%91-3209432) |
 | `wd-laugh` | 「失笑した」とは、本来どっち？ | 思わず笑った | [文化庁「失笑する」](https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/kotoba_shokudo/pdf/kotoba_18.pdf) |
-| `wd-plug` | 英語の「ＣＯＮＳＥＮＴ」の意味は？ | 同意 | [Cambridge英和 consent](https://dictionary.cambridge.org/dictionary/english-japanese/consent)、[コトバンク「コンセント」](https://kotobank.jp/word/%E3%81%93%E3%82%93%E3%81%9B%E3%82%93%E3%81%A8-3152275)、[Cambridge英和 outlet](https://dictionary.cambridge.org/dictionary/english-japanese/outlet) |
+| `wd-plug` | 英語の「ｃｏｎｓｅｎｔ」の意味は？ | 同意 | [Cambridge英和 consent](https://dictionary.cambridge.org/dictionary/english-japanese/consent)、[コトバンク「コンセント」](https://kotobank.jp/word/%E3%81%93%E3%82%93%E3%81%9B%E3%82%93%E3%81%A8-3152275)、[Cambridge英和 outlet](https://dictionary.cambridge.org/dictionary/english-japanese/outlet) |
 | `wd-role` | 「役不足」の本来の意味は？ | 役が軽すぎる | [文化庁「慣用句等の認知・使用と理解」](https://www.bunka.go.jp/tokei_hakusho_shuppan/tokeichosa/kokugo_yoronchosa/h14/sanko5.html)、[文化庁「役不足」](https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/kotoba_shokudo/pdf/kotoba_1.pdf) |
 | `wd-sewing` | 「ミシン」と同じ英語から来たのは？ | マシン | [コトバンク「ミシン」](https://kotobank.jp/word/%E3%81%BF%E3%81%97%E3%82%93-3172091)、[コトバンク「machine」](https://kotobank.jp/ejword/machine)、[三省堂「ミッション」](https://dictionary.sanseido-publ.co.jp/column/%E7%AC%AC33%E5%9B%9E-%E3%83%9F%E3%83%83%E3%82%B7%E3%83%A7%E3%83%B3) |
 | `wd-shirt` | ワイシャツの「ワイ」の由来は？ | 白を表す英語 | [コトバンク「ワイシャツ」](https://kotobank.jp/word/%E3%82%8F%E3%81%84%E3%81%97%E3%82%84%E3%81%A4-3176701) |
@@ -1216,8 +1180,282 @@
 |---|---|
 | `custom-003`、`custom-004`、`custom-005`、`custom-010`、`custom-011`、`custom-012`、`custom-014`、`custom-018`、`custom-020`、`custom-026`、`custom-029`、`custom-033`、`custom-038`、`custom-040`、`custom-047`、`custom-049`、`custom-053`、`custom-056`、`custom-057` | [行事食](<https://www.maff.go.jp/j/syokuiku/kodomo_navi/learn/event.html>)、[正月](<https://www.ndl.go.jp/imagebank/column/mutsuki>) |
 | `art-001`、`art-003`、`art-006`、`art-007`、`art-009`、`art-019`、`art-021`、`art-024`、`art-037`、`art-039`、`art-042` | [楽器解体全書](<https://www.yamaha.com/ja/musical_instrument_guide>)、[オーボエ](<https://www.yamaha.com/ja/musical_instrument_guide/oboe/trivia>) |
-| `tech-033`、`tech-034`、`tech-038`、`tech-044`、`tech-046`、`tech-047`、`tech-048`、`tech-049`、`tech-050`、`tech-051`、`tech-054` | [硬貨のデザイン](<https://www.mint.go.jp/kids/know/know_01>)、[線路の幅](<https://www.mintetsu.or.jp/knowledge/faq/19.html>)、[銀行券と貨幣](<https://www.boj.or.jp/note_tfjgs/note/valid/issue.htm>)、[新千円札](<https://www.npb.go.jp/ja/n_banknote/design01>) |
+| `tech-033` | [トンボ鉛筆・色鉛筆の丸軸](https://www.tombow.com/mamechishiki/p23) |
+| `tech-034` | [オルガン針・糸穴と針先](https://organ.ne.jp/nuimate/collection/1256) |
+| `tech-038` | [ニチバン・セロテープの原料](https://www.nichiban.co.jp/qa/stationery/cellotape) |
+| `tech-044` | [郵便の豆知識・〒マークの由来](https://www.schoolpost.jp/lesson/knowledge/knowledge01) |
+| `tech-046`、`tech-047`、`tech-048`、`tech-049`、`tech-050`、`tech-051`、`tech-054` | [硬貨のデザイン](<https://www.mint.go.jp/kids/know/know_01>)、[銀行券と貨幣](<https://www.boj.or.jp/note_tfjgs/note/valid/issue.htm>)、[新千円札](<https://www.npb.go.jp/ja/n_banknote/design01>) |
 | `time-005`、`time-020`、`time-024` | [日本銀行](<https://www.boj.or.jp/about/outline/history/his_1850.htm>)、[鉄道](<https://www.mlit.go.jp/common/000227427.pdf>)、[郵便制度](<https://www.archives.go.jp/ayumi/kobetsu/m04_1871_01.html>)、[カップ麺](<https://www.nissin.com/jp/about/history/topics/575>)、[沖縄の本土復帰](<https://www.archives.go.jp/ayumi/kobetsu/s47_1972_02.html>) |
 | `phrase-001`、`phrase-003`、`phrase-005`、`phrase-009`、`phrase-011`、`phrase-012`、`phrase-032`、`phrase-040` | [ことば食堂](<https://www.bunka.go.jp/seisaku/kokugo_nihongo/kokugo_shisaku/kotoba_shokudo/index.html>)、[国語に関する世論調査](<https://www.bunka.go.jp/koho_hodo_oshirase/hodohappyo/pdf/94441001_01.pdf>) |
-| `kanji-018`、`kanji-019`、`kanji-033` | [蛸](<https://www.kanjipedia.jp/kanji/0003431700>)、[心太](<https://www.kanjipedia.jp/kotoba/0003582800>)、[率先](<https://www.kanjipedia.jp/kotoba/0004370400>) |
+| `kanji-018`、`kanji-019`、`kanji-033` | [木耳](https://www.kanjipedia.jp/kotoba/0006472500)、[南瓜](https://www.kanjipedia.jp/kanji/0000640200)、[雰囲気](https://www.kanjipedia.jp/kotoba/0006167500) |
 | `names-001`、`names-006`、`names-008`、`names-015`、`names-017`、`names-018`、`names-030`、`names-031`、`names-034`、`names-038`、`names-040`、`names-042`、`names-044`、`names-045` | [日本語の初出・語源](<https://ndlsearch.ndl.go.jp/rnavi/humanities/etymology-origin>)、[カステラ](<https://crd.ndl.go.jp/reference/entry/index.php?id=1000077165&page=ref_view>)、[単位](<https://unit.aist.go.jp/nmij/library/si-units>) |
+
+## 三択の題材から確認資料を探す
+
+同じ題材や関連する事実の確認に使える上記の資料を、三択の問題ID順に引くための索引。右欄のIDはこの文書内の資料の検索用で、出題時のIDや正答を共有するものではない。
+
+| 三択のID | 上の表の関連項目 |
+|---|---|
+| `tri-acorn` | `day-leaf` |
+| `tri-adult-teeth` | `teeth`、`wild-047` |
+| `tri-agari` | `agari` |
+| `tri-almond` | `tab-086` |
+| `tri-answer` | `wd-yes` |
+| `tri-arches` | `mall-004` |
+| `tri-archosaur` | `bio-039` |
+| `tri-area` | `versus-008`、`versus-007` |
+| `tri-asakusa` | `ride-010` |
+| `tri-athens` | `cu-silver` |
+| `tri-baby-teeth` | `body-002` |
+| `tri-backpack` | `names-017` |
+| `tri-bag` | `wd-bag` |
+| `tri-banknote` | `cu-banknote` |
+| `tri-baran` | `tab-221` |
+| `tri-bathboat` | `era-018` |
+| `tri-bean` | `green-024` |
+| `tri-bear` | `sc-polar-bear` |
+| `tri-bee-dance` | `ocean-050` |
+| `tri-beppu` | `tour-052` |
+| `tri-bindweed` | `green-012` |
+| `tri-bird-nest` | `bio-036` |
+| `tri-blackbox` | `ride-025` |
+| `tri-block` | `pet-018` |
+| `tri-blood` | `ocean-002` |
+| `tri-book` | `books-005` |
+| `tri-bottles` | `item-014` |
+| `tri-bow` | `art-007` |
+| `tri-bremen` | `fable-009` |
+| `tri-bridge` | `ride-021` |
+| `tri-bud` | `green-044` |
+| `tri-burger` | `buns` |
+| `tri-bus-train` | `ride-056` |
+| `tri-butterfly` | `play-055` |
+| `tri-button` | `screen-013` |
+| `tri-cake` | `tab-203` |
+| `tri-calpis` | `tab-033` |
+| `tri-cards` | `game-020` |
+| `tri-cash` | `namecall-004` |
+| `tri-chime` | `season-013` |
+| `tri-choux` | `tab-164` |
+| `tri-chuck` | `closet-004` |
+| `tri-claw` | `sc-rhino` |
+| `tri-clockwise` | `ball-040` |
+| `tri-coin` | `tech-050` |
+| `tri-consent` | `wd-plug` |
+| `tri-cookie` | `tab-209` |
+| `tri-corn` | `green-005` |
+| `tri-cousin` | `wild-051` |
+| `tri-cousins` | `ocean-028` |
+| `tri-cow-nose` | `pet-013` |
+| `tri-cow-stripes` | `pet-012` |
+| `tri-cricket` | `sc-cricket` |
+| `tri-crystal` | `sky-022` |
+| `tri-cup` | `ball-052` |
+| `tri-cupnoodles` | `tab-049` |
+| `tri-currency` | `tech-048` |
+| `tri-curry` | `tab-052` |
+| `tri-cutter` | `desk-015` |
+| `tri-dad` | `ocean-036` |
+| `tri-dance` | `cu-tap` |
+| `tri-datemaki` | `custom-005` |
+| `tri-dates` | `tab-215` |
+| `tri-diameter` | `play-036` |
+| `tri-dome` | `ride-009` |
+| `tri-early` | `expedition` |
+| `tri-eclair` | `tab-165` |
+| `tri-egg-dent` | `tab-145` |
+| `tri-egg-pack` | `match-013` |
+| `tri-elephant` | `sc-trunk` |
+| `tri-ema` | `custom-033` |
+| `tri-enamel` | `body-005` |
+| `tri-encore-bansan` | `encore-bansan` |
+| `tri-encore-benji` | `encore-benji` |
+| `tri-encore-dry` | `encore-dry` |
+| `tri-encore-future` | `song-015` |
+| `tri-encore-iris` | `encore-iris` |
+| `tri-encore-kabuto` | `encore-kabuto` |
+| `tri-encore-kaiju` | `encore-kaiju` |
+| `tri-encore-march` | `encore-march` |
+| `tri-encore-official` | `song-003` |
+| `tri-encore-sakura` | `encore-sakura` |
+| `tri-encore-usse` | `encore-usse` |
+| `tri-encore-xmas` | `encore-xmas` |
+| `tri-engawa` | `tab-122` |
+| `tri-famicom` | `game-002` |
+| `tri-father` | `bio-010` |
+| `tri-feathers` | `play-033` |
+| `tri-first-ad` | `tube-013` |
+| `tri-fishwindow` | `tour-023` |
+| `tri-flamingo` | `ocean-040` |
+| `tri-fox` | `rain-004` |
+| `tri-friction` | `desk-005` |
+| `tri-friend` | `wd-easy` |
+| `tri-frog` | `bio-044` |
+| `tri-fruit` | `tab-075` |
+| `tri-fuel` | `ride-037` |
+| `tri-game` | `game-007` |
+| `tri-gameboy` | `game-004` |
+| `tri-gelatin` | `sc-jelly` |
+| `tri-genji` | `ocean-057` |
+| `tri-ghost` | `season-015` |
+| `tri-giraffe` | `pet-004` |
+| `tri-giveup` | `tab-109` |
+| `tri-glue` | `desk-002` |
+| `tri-goldleaf` | `tour-071`、`play-046` |
+| `tri-gon` | `books-004` |
+| `tri-grimm-shoe` | `fable-001` |
+| `tri-gut-string` | `listen-006` |
+| `tri-hatenko` | `phrase-012` |
+| `tri-heat` | `sky-033` |
+| `tri-height` | `tower` |
+| `tri-hiccup` | `body-023` |
+| `tri-hiyaatsu` | `dish-009` |
+| `tri-hokusai` | `art-037` |
+| `tri-hover` | `ocean-043` |
+| `tri-hump` | `sc-camel` |
+| `tri-icepop` | `tab-212` |
+| `tri-ichihime` | `ear-003` |
+| `tri-instant` | `tab-054`、`tab-229` |
+| `tri-inventor` | `item-012` |
+| `tri-ivory` | `wild-003` |
+| `tri-karaoke` | `namecall-001` |
+| `tri-karuta` | `custom-057` |
+| `tri-kazunoko` | `roe` |
+| `tri-ken` | `wd-hair` |
+| `tri-koharu` | `wd-spring` |
+| `tri-kokera` | `wd-chips` |
+| `tri-kouhaku` | `tube-001` |
+| `tri-kuroneko` | `shop-016` |
+| `tri-latte` | `tab-176` |
+| `tri-lava` | `local-025` |
+| `tri-leafcutter` | `bio-059` |
+| `tri-lotte` | `tab-228` |
+| `tri-low` | `cu-lowest` |
+| `tri-lucky` | `season-005` |
+| `tri-lucky-koala` | `tab-010` |
+| `tri-lunch` | `then-011` |
+| `tri-matcha` | `tab-182` |
+| `tri-mawashi` | `play-049` |
+| `tri-mirror-van` | `recall-012` |
+| `tri-mistake` | `wd-laugh` |
+| `tri-monalisa` | `cu-poplar` |
+| `tri-moneyfiber` | `found-006` |
+| `tri-mud-boat` | `mud-boat` |
+| `tri-mustache` | `game-015` |
+| `tri-nagano` | `play-065` |
+| `tri-nepal` | `world-057` |
+| `tri-nintendo` | `game-003` |
+| `tri-notch` | `milk` |
+| `tri-oboe` | `listen-005` |
+| `tri-octopus-brain` | `bio-001` |
+| `tri-ogre` | `tale-010` |
+| `tri-ohako` | `namecall-008` |
+| `tri-old-olympic` | `cu-tug` |
+| `tri-olympic` | `cu-silver` |
+| `tri-othello` | `game-009` |
+| `tri-other-rice` | `tab-118` |
+| `tri-otter-nap` | `bio-021` |
+| `tri-palette` | `station-006` |
+| `tri-panda-thumb` | `wild-023` |
+| `tri-peach-basket` | `play-024` |
+| `tri-pendulum` | `tour-032` |
+| `tri-peppercorn` | `sc-pepper` |
+| `tri-pepperoni` | `tab-135` |
+| `tri-pine` | `tab-076` |
+| `tri-pinecone` | `sc-cone` |
+| `tri-pino` | `tab-015` |
+| `tri-pitch` | `close-001` |
+| `tri-pitcher` | `play-015` |
+| `tri-pizza` | `tab-133` |
+| `tri-plant` | `sc-broccoli` |
+| `tri-pocket` | `closet-002` |
+| `tri-poke` | `tab-005` |
+| `tri-postage` | `names-045` |
+| `tri-postnum` | `post` |
+| `tri-potato-fruit` | `green-010` |
+| `tri-protein` | `sc-yolk` |
+| `tri-puffer` | `bio-008` |
+| `tri-rabbit-jump` | `pet-038` |
+| `tri-rabbit-teeth` | `wild-049` |
+| `tri-rainflag` | `sky-004` |
+| `tri-redhood` | `fable-002` |
+| `tri-rhythm` | `wd-drum` |
+| `tri-rich` | `play-026` |
+| `tri-rockpaper` | `wild-033` |
+| `tri-roof` | `cu-sumo-roof` |
+| `tri-ruby` | `rain-028` |
+| `tri-runway-number` | `ride-032` |
+| `tri-sand` | `tab-130` |
+| `tri-sapling` | `tech-046` |
+| `tri-school-map` | `recall-004` |
+| `tri-seal` | `ocean-029` |
+| `tri-seams` | `ball-022` |
+| `tri-seat` | `tech-003` |
+| `tri-shackles` | `world-025` |
+| `tri-shop` | `shop-004` |
+| `tri-showa` | `era-007` |
+| `tri-shrimp` | `tab-021` |
+| `tri-signal` | `recall-009` |
+| `tri-silvervine` | `pet-035` |
+| `tri-skater` | `play-078` |
+| `tri-skewer` | `tab-153` |
+| `tri-sleeve` | `desk-004` |
+| `tri-slide` | `ride-004` |
+| `tri-sloth` | `pet-021` |
+| `tri-slow` | `ear-005` |
+| `tri-smell` | `ocean-053` |
+| `tri-snack` | `tab-019` |
+| `tri-snail` | `ear-013` |
+| `tri-snail-tool` | `bio-067` |
+| `tri-songkran` | `cu-songkran` |
+| `tri-souseki` | `books-008` |
+| `tri-sphinx` | `tour-056` |
+| `tri-springwind` | `rain-012` |
+| `tri-stamps` | `cu-penny` |
+| `tri-staple` | `station-004` |
+| `tri-starbucks` | `shop-007` |
+| `tri-steam-train` | `tech-009` |
+| `tri-stirrup` | `body-032` |
+| `tri-stop` | `ride-042` |
+| `tri-story` | `phrase-009` |
+| `tri-strings` | `art-006` |
+| `tri-subsea` | `rain-027` |
+| `tri-subway` | `tech-007` |
+| `tri-summit` | `tour-013` |
+| `tri-suzushiro` | `custom-011` |
+| `tri-swim` | `ocean-022` |
+| `tri-tail` | `panda` |
+| `tri-taiwan-ramen` | `dish-006` |
+| `tri-tall` | `tour-005` |
+| `tri-tamagotchi` | `toys-007` |
+| `tri-tanabata` | `season-010` |
+| `tri-tapioca` | `tab-195` |
+| `tri-tazukuri` | `custom-004` |
+| `tri-ten-yen` | `tech-049` |
+| `tri-thinker` | `cu-thinker` |
+| `tri-three-point` | `ball-037` |
+| `tri-throw-in` | `cu-corner` |
+| `tri-tokoroten` | `kanji-019` |
+| `tri-tokyo-medal` | `play-068` |
+| `tri-towerball` | `tour-002` |
+| `tri-tsumaru` | `phrase-003` |
+| `tri-turmeric` | `tab-147` |
+| `tri-typhoon` | `rain-030` |
+| `tri-ugatsu` | `ear-009` |
+| `tri-uno` | `game-012` |
+| `tri-upper` | `lights` |
+| `tri-vangogh` | `arts-003` |
+| `tri-vanilla` | `tab-092` |
+| `tri-video` | `then-013` |
+| `tri-vienna` | `tour-066` |
+| `tri-vienna-coffee` | `tab-178` |
+| `tri-vitamin` | `sc-vitamin` |
+| `tri-volcano` | `tour-053` |
+| `tri-witch` | `fable-006` |
+| `tri-wombat` | `pet-019` |
+| `tri-yakubusoku` | `wd-role` |
+| `tri-yam` | `tab-078` |
+| `tri-yellow-card` | `play-009` |
+| `tri-yokan` | `tab-154` |
+| `tri-yolk` | `dish-045` |
+| `tri-yoshinobu` | `era-017` |

@@ -1,5 +1,6 @@
 """Run the local live clock smoke and 4.6-second telemetry window on Chromium.
-Start a static server at 127.0.0.1:3022. No diagnostic globals are shipped.
+Start a static server at 127.0.0.1:3022. Pass three to test the centre
+answer or pc to use a desktop viewport. No diagnostic globals are shipped.
 """
 import json
 import re,sys
@@ -16,6 +17,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(executable_path='/usr/bin/chromium',
         args=['--enable-unsafe-swiftshader','--enable-precise-memory-info'])
     width,height=(1366,768) if 'pc' in sys.argv else (390,844)
+    triple='three' in sys.argv
     pg=b.new_page(viewport=dict(width=width,height=height),locale='ja-JP',has_touch=width==390,is_mobile=width==390)
     errors=[]
     pg.on('pageerror',lambda e:errors.append(str(e)))
@@ -35,16 +37,17 @@ with sync_playwright() as p:
     # frames. A rAF skipped by the GL fence is not a draw.
     pg.evaluate("""()=>{
       // Watch what the player actually sees, independent of the game's
-      // manual clock. Once the last digit has gone, both inputs stay live.
+      // manual clock. Once the last digit has gone, all inputs stay live.
       const app=document.getElementById('app'), timer=document.getElementById('timer')
-      const left=document.getElementById('left'), right=document.getElementById('right')
+      const buttons=[...document.querySelectorAll('#controls button')]
       window.counts=[]
       const observer=new MutationObserver(()=>{
         const phase=app.dataset.scene
         if(phase!=='ANSWERING' && phase!=='ANSWER_LOCKED')return
         const key=phase==='ANSWER_LOCKED' ? 'timeout' : timer.hidden ? 'buzz' : timer.textContent
         if(counts.at(-1)?.key===key)return
-        counts.push({key,at:performance.now(),open:!left.disabled && !right.disabled})
+        const active=buttons.filter(b=>!b.hidden)
+        counts.push({key,at:performance.now(),n:active.length,open:active.every(b=>!b.disabled)})
         if(key==='timeout')observer.disconnect()
       })
       observer.observe(timer,{childList:true,attributes:true,attributeFilter:['hidden']})
@@ -76,6 +79,7 @@ with sync_playwright() as p:
     }""")
     if pg.locator('#wake').is_visible(): pg.locator('#wake').click()
     pg.wait_for_selector('#start:visible',timeout=60000)
+    if triple: pg.locator('[name=mode][value=three]').click()
     pg.locator('#start').press('Enter',timeout=60000)
     pg.wait_for_selector('#left:enabled',timeout=30000)
     # Keep the whole 4.6 s window in the questionnaire. The first input now
@@ -87,32 +91,33 @@ with sync_playwright() as p:
     assert pg.locator('#result h2').inner_text()=='時間切れ'
     counts=pg.evaluate('window.counts')
     assert [row['key'] for row in counts]==['5','4','3','2','1','buzz','timeout'],counts
+    assert all(row['n']==(3 if triple else 2) for row in counts),counts
     assert all(row['open'] for row in counts[:-1]) and not counts[-1]['open'],counts
     print('Count transitions (ms)',{r['key']:round(r['at']-counts[0]['at']) for r in counts},flush=True)
     # On a busy software renderer a Playwright round trip can consume
     # several seconds. Try the first available frame on desktop, and the
     # first frame of the buzzer on mobile. Attempt to switch immediately.
-    pg.evaluate("""duringBuzz=>{
+    pg.evaluate("""([duringBuzz,triple])=>{
         const app=document.getElementById('app')
-        const left=document.getElementById('left'), right=document.getElementById('right')
+        const choice=document.getElementById(triple?'middle':'left'), right=document.getElementById('right')
         const timer=document.getElementById('timer')
         const observer=new MutationObserver(()=>{
-          if(app.dataset.scene!=='ANSWERING'||left.disabled||right.disabled||timer.hidden!==duringBuzz)return
+          if(app.dataset.scene!=='ANSWERING'||choice.disabled||right.disabled||timer.hidden!==duringBuzz)return
           observer.disconnect()
-          window.keyResults=['ArrowLeft','ArrowRight'].map(code=>{
+          window.keyResults=[triple?'ArrowUp':'ArrowLeft','ArrowRight'].map(code=>{
             window.dispatchEvent(new KeyboardEvent('keydown',{key:code,code,bubbles:true,cancelable:true}))
-            return [app.dataset.scene,timer.hidden,left.getAttribute('aria-pressed'),
+            return [app.dataset.scene,timer.hidden,choice.getAttribute('aria-pressed'),
                     right.getAttribute('aria-pressed')]
           })
         })
         observer.observe(app,{attributes:true,attributeFilter:['data-scene']})
         observer.observe(timer,{attributes:true,attributeFilter:['hidden']})
-    }""",width==390)
+    }""",[width==390,triple])
     pg.locator('#retry').press('Enter')
     pg.wait_for_function('!!window.keyResults',timeout=30000)
-    left,right=pg.evaluate('window.keyResults')
-    assert left==['ANSWER_LOCKED',True,'true','false'],left
-    assert right==left,right
+    first,second=pg.evaluate('window.keyResults')
+    assert first==['ANSWER_LOCKED',True,'true','false'],first
+    assert second==first,second
     pg.wait_for_function("['CORRECT','WRONG','RESULT','TRANSITION'].includes(document.getElementById('app').dataset.scene)",timeout=30000)
     assert not errors,errors
     print('PASS real-time')

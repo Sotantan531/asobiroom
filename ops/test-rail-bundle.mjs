@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
-import { bank, choose } from '../treasure-rail/quiz.mjs'
+import { bank, tripleBank, choose } from '../treasure-rail/quiz.mjs'
 const [bundle, rev, target, previewAudio] = process.argv.slice(2)
 const worker = (await import(pathToFileURL(bundle))).default
 const files = JSON.parse(fs.readFileSync(bundle, 'utf8').split('\n')[1].slice('const files='.length, -1))
@@ -19,7 +19,7 @@ if (previewAudio) {
 }
 // No orphan art or missing comparison cards, including the SVG diagrams.
 const expectedArt = new Set()
-for (const row of bank.flat()) {
+for (const row of [...bank, ...tripleBank].flat()) {
   for (const src of choose([row]).images || []) {
     const key = new URL(src, base).pathname
     expectedArt.add(key)
@@ -27,7 +27,7 @@ for (const row of bank.flat()) {
   }
 }
 assert.deepEqual(new Set(Object.keys(files).filter((name) => name.startsWith('/answers/'))), expectedArt)
-for (const name of ['/timbering.js', '/comparisons.mjs', '/ui/correct.svg']) {
+for (const name of ['/timbering.js', '/comparisons.mjs', '/ui/correct.svg', '/ui/logo-three.webp', '/triples.mjs', '/choices.mjs']) {
   assert(files[name], name)
 }
 for (const name of ['/ui/correct.webp', '/win.mp3']) {
@@ -78,6 +78,7 @@ const root = await worker.fetch(new Request(base))
 const html = await root.text()
 assert(html.includes('<title>2択ラッシュ | asobiroom DEV</title>'))
 assert(html.includes('alt="2択ラッシュ"'))
+assert(html.includes('alt="3択ラッシュ"') && html.includes('id="middle"'))
 assert(html.includes('<img src="./ui/correct.svg" alt="正解"'))
 assert(html.includes('id="explanation" role="status"'))
 assert(!html.includes('トロッコアドベンチャー'))

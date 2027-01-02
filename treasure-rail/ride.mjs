@@ -1,3 +1,5 @@
+import { lanes } from './choices.mjs'
+export { CENTER, direction } from './choices.mjs'
 export { choose } from './quiz.mjs'
 export const zones = ['洞窟 1', '洞窟 2', '密林 1', '密林 2', '神殿']
 // The title is timed from the first visible view down the track. The plate,
@@ -153,7 +155,12 @@ export class Round {
   // [start, end), and fixes the choice, verdict and bonus in a single step.
   lock(time, side = 0) {
     if (this.locked || !Number.isFinite(time) || time < this.start) return false
-    if (side === 0 ? time < this.end : (side !== -1 && side !== 1) || time >= this.end) return false
+    if (
+      side === 0
+        ? time < this.end
+        : !lanes(this.question.options?.length === 3).includes(side) || time >= this.end
+    )
+      return false
     this.locked = true
     this.side = side
     this.at = side ? time : this.end
@@ -374,6 +381,7 @@ export class Journey {
     this.chooseQuestion = chooseQuestion
     this.phase = 'HOME'
     this.ice = false
+    this.triple = false
     this.stage = 0
     this.since = 0
     this.routes = []
@@ -384,9 +392,10 @@ export class Journey {
     this.phase = phase
     this.onChange(phase)
   }
-  start(time, i = 0, practice = false, ice = !practice && Math.random() < 0.5) {
+  start(time, i = 0, practice = false, ice = !practice && Math.random() < 0.5, triple = false) {
     // Decide once per adventure, before either fork can reveal the next bank.
     this.ice = ice
+    this.triple = triple
     this.cut = 0
     this.practice = practice
     this.routes = []
@@ -398,7 +407,7 @@ export class Journey {
     this.enter(i ? 'RUNNING' : 'INTRO', time)
   }
   select(side, time) {
-    if (this.phase !== 'ANSWERING' || (side !== -1 && side !== 1)) return false
+    if (this.phase !== 'ANSWERING' || !lanes(this.triple).includes(side)) return false
     return this.#lock(side, time)
   }
   #lock(side, time) {
@@ -510,6 +519,7 @@ export class Journey {
       phase,
       stage,
       ice: this.ice,
+      triple: this.triple,
       age,
       routes: this.routes,
       // pose() enters the fixed approach at leg.lock even for an early choice.

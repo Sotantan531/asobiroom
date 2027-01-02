@@ -541,23 +541,25 @@ export function terminus() {
   return g.geometry()
 }
 
-// The nave narrows to the width of a carriage before the fork. Both passages
+// The nave narrows to the width of a carriage before the fork. All passages
 // are lofted on the exact rail integration table. The inner banks begin where
 // the two clearances stop overlapping, leaving a solid wedge between routes.
-export function crossing({ entry, start, run, end, turn, pose }) {
+export function crossing({ entry, start, run, end, turn, pose, triple = false }) {
   const g = new Carving()
   const width = 2.67,
     ceiling = 4.46
   const sconces = [],
     eaves = []
-  function frame(t) {
-    const { x, z, yaw } = pose(t)
+  function frame(t, straight = false) {
+    const { x, z, yaw } = pose(straight ? 0 : t)
     const c = cos(yaw),
       s = sin(yaw)
     const a = x,
       b = start - t + z
     const w = width + (3.56 - width) * Math.max(0, t / (start - entry)) ** 2
-    const left = Math.max(-w, -a / c)
+    // Measure clearance normal to each adjacent track. The straight
+    // needs one more clearance between a curved wall and the midline.
+    const left = straight ? -w : Math.max(-w, -a / (c + Number(triple)))
     return {
       x: a,
       z: b,
@@ -579,16 +581,17 @@ export function crossing({ entry, start, run, end, turn, pose }) {
   // endcap here must be shared, otherwise brass mouldings intersect.
   let lo = 0,
     hi = turn
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < (triple ? 25 : 18); i++) {
     const t = (lo + hi) / 2
     const f = frame(t)
     if (f.left === -f.w) hi = t
     else lo = t
   }
   const nose = frame(hi)
+  const dividerZ = nose.z - nose.s * width
   const rows = [first, 0, hi, last]
   for (let t = first + 0.58; t < last - 0.1; t += 0.58) rows.push(t)
-  const path = rows.sort((a, b) => a - b).map(frame)
+  const path = rows.sort((a, b) => a - b).map((t) => frame(t))
   const front = path[0].w
   const arms = {}
   function relief(f, side, wall) {
@@ -618,23 +621,41 @@ export function crossing({ entry, start, run, end, turn, pose }) {
   g.block(0, 7.73, entry - 0.53, 16.17, 6.55, 1.06, stone, 0.103, 0.83)
   g.block(0, 4.73, entry + 0.022, 8.93, 0.567, 0.74, bronze)
   g.block(0, 4.5, entry + 0.23, 8.68, 0.121, 0.41, gold)
-  for (const side of [-1, 1]) {
+  let straightStart = Infinity
+  for (const arm of triple ? [-1, 1, 0] : [-1, 1]) {
     const section = g.index.length
-    g.block(side * (front + 8) * 0.5, 2, entry - 0.55, 8 - front, 5.5, 1.1, stone, 0.073)
-    for (const x of [front + 0.12, front + 0.61, 7.24]) {
-      g.block(side * x, 5, entry + 0.18, 0.37, 10.5, 0.45, bronze)
-      g.block(side * x, 5, entry + 0.44, 0.19, 10.48, 0.084, gold)
+    const straight = arm === 0
+    if (straight) straightStart = g.position.length
+    const side = arm || 1
+    const startWall = straight ? start - dividerZ : hi
+    const sample = (t) => frame(t, straight)
+    const gallery = straight ? [sample(startWall), sample(last)] : path
+    if (!straight) {
+      g.block(side * (front + 8) * 0.5, 2, entry - 0.55, 8 - front, 5.5, 1.1, stone, 0.073)
+      for (const x of [front + 0.12, front + 0.61, 7.24]) {
+        g.block(side * x, 5, entry + 0.18, 0.37, 10.5, 0.45, bronze)
+        g.block(side * x, 5, entry + 0.44, 0.19, 10.48, 0.084, gold)
+      }
+      for (const y of [5.38, 9.68]) g.block(side * 2.53, y, entry + 0.15, 5.06, 0.22, 0.34, gold)
     }
-    for (const y of [5.38, 9.68]) g.block(side * 2.53, y, entry + 0.15, 5.06, 0.22, 0.34, gold)
-    for (let i = 1; i < path.length; i++) {
-      const A = path[i - 1],
-        B = path[i]
+    for (let i = 1; i < gallery.length; i++) {
+      const A = gallery[i - 1],
+        B = gallery[i]
       const edge = (q, h, wall) => q.at(side, wall > 0 ? q.w : q.left, h)
-      const deck = (h, m, ao) => g.face([edge(A, h, -1), edge(B, h, -1), edge(B, h, 1), edge(A, h, 1)], m, ao)
+      const deck = (h, m, ao) => {
+        const row = [edge(A, h, -1), edge(B, h, -1), edge(B, h, 1), edge(A, h, 1)]
+        if (!straight) return g.face(row, m, ao)
+        // The lighting coordinate is a distance from the nearest rail
+        // axis. Split the centre deck there to keep contact shadows.
+        const p = A.at(side, 0, h),
+          q = B.at(side, 0, h)
+        g.face([row[0], row[1], q, p], m, ao)
+        g.face([p, q, row[2], row[3]], m, ao)
+      }
       deck(-0.23, pavement, 0.84)
       deck(ceiling, stone, 0.52)
       for (const wall of [-1, 1]) {
-        if (wall < 0 && B.left > -B.w) continue
+        if (wall < 0 && (triple ? A.t < startWall : B.left > -B.w)) continue
         const trim = (lo, hi, m, inset, ao) => {
           const pt = (q, y) => q.at(side, (wall > 0 ? q.w : q.left) - wall * inset, y)
           g.face([pt(A, lo), pt(B, lo), pt(B, hi), pt(A, hi)], m, ao)
@@ -649,15 +670,16 @@ export function crossing({ entry, start, run, end, turn, pose }) {
     }
     for (let k = -Math.floor(-first / 3.28); 1 + k * 3.28 < last - 0.8; k++) {
       const t = 1 + k * 3.28
-      const f = frame(t)
+      if (straight && t < startWall + 0.8) continue
+      const f = sample(t)
       // A series of mitred ribs crosses each vault. The split and its
       // corbels use the same basis as the sleepers beneath them.
       const base = g.position.length
-      const left = f.left > -f.w ? f.left : -f.w
+      const left = triple && t < hi ? -f.x / f.c : f.left
       const w = f.w - left
       eaves.push({ from: f.at(side, left, 4.18), to: f.at(side, f.w, 4.18) })
       for (const wall of [-1, 1]) {
-        if (wall < 0 && t < hi + 0.8) continue
+        if (wall < 0 && t < startWall + 0.8) continue
         const x = wall * f.w
         corbel(g, x, wall, 0, 4.227, 1.05, k % 2 === 0)
         g.block(x, 2.19, 0, 0.469, 4.983, 0.489, bronze, 0.049)
@@ -692,7 +714,7 @@ export function crossing({ entry, start, run, end, turn, pose }) {
       }
       g.block(left + w * 0.5, 4.334, 0, w, 0.324, 0.516, bronze)
       g.block(left + w * 0.5, 4.172, 0, w, 0.069, 0.19, gold, 0.016)
-      if (t > hi + 0.8 && !(k % 2)) {
+      if (t > startWall + 0.8 && !(k % 2)) {
         g.block(0, 4.049, 0, 0.68, 0.362, 0.61, bronze, 0.062)
         g.sun(0, 4.06, 0.309, 0.344, 0, 10)
       }
@@ -703,36 +725,57 @@ export function crossing({ entry, start, run, end, turn, pose }) {
         g.position[i + 2] = p[2]
       }
       if (t > 2.9) {
-        const mid = frame(t - 1.64)
-        relief(mid, side, 1)
-        if (mid.t > hi + 1.3) relief(mid, side, -1)
+        const mid = sample(t - 1.64)
+        if (!straight || mid.t > startWall + 1.3) relief(mid, side, 1)
+        if (mid.t > startWall + 1.3) relief(mid, side, -1)
       }
     }
-    arms[side] = { start: section, count: g.index.length - section }
+    arms[arm] = { start: section, count: g.index.length - section }
   }
-  {
-    const z = nose.z - nose.s * width
-    g.block(0, 2.095, z, 0.436, 4.778, 0.541, bronze, 0.087)
-    g.block(0, 2.095, z + 0.264, 0.243, 4.758, 0.139, gold)
-    for (const y of [0.18, 0.561, 3.71, 4.08]) g.block(0, y, z, 0.64, 0.209, 0.723, gold)
-    g.sun(0, 2.16, z + 0.361, 0.583, 0, 12)
+  // Share the inner edges of the two bent decks through the fan.
+  // Each divider meets a corner of the straight passage exactly.
+  if (triple)
+    for (let i = 1; i < path.length && path[i].t <= hi; i++) {
+      const a = path[i - 1],
+        b = path[i]
+      if (b.t <= 0) continue
+      for (const [h, m, ao] of [
+        [-0.23, pavement, 0.84],
+        [ceiling, stone, 0.52],
+      ]) {
+        for (const side of [-1, 1]) {
+          const p = a.at(side, a.left, h),
+            q = b.at(side, b.left, h)
+          const points = [p, q, [0, h, q[2]]]
+          if (a.t > 0) points.push([0, h, p[2]])
+          g.face(points, m, ao)
+        }
+      }
+    }
+  for (const x of triple ? [-width, width] : [0]) {
+    g.block(x, 2.095, dividerZ, 0.436, 4.778, 0.541, bronze, 0.087)
+    g.block(x, 2.095, dividerZ + 0.264, 0.243, 4.758, 0.139, gold)
+    for (const y of [0.18, 0.561, 3.71, 4.08]) g.block(x, y, dividerZ, 0.64, 0.209, 0.723, gold)
+    g.sun(x, 2.16, dividerZ + 0.361, 0.583, 0, 12)
   }
   g.sun(0, 7.46, entry + 0.18, 1.983, 0, 24)
   // Carry rail-relative coordinates into the material so the contact shade
   // and pools of light follow the curve instead of projecting straight ahead.
   const uv = []
+  // Adjacent vertices follow the gallery. Walk the ordered samples
+  // from the last closest one instead of scanning three entire aisles.
+  let at = 0
   for (let i = 0; i < g.position.length; i += 3) {
     const x = Math.abs(g.position[i]),
       z = g.position[i + 2]
-    let closest = Infinity,
-      near
-    for (const f of path) {
-      const d = (x - f.x) ** 2 + (z - f.z) ** 2
-      if (d < closest) {
-        closest = d
-        near = f
-      }
+    if (i >= straightStart) {
+      uv.push(x, 12.12 + start - z)
+      continue
     }
+    const square = (f) => (x - f.x) ** 2 + (z - f.z) ** 2
+    while (at && square(path[at - 1]) <= square(path[at])) at--
+    while (at + 1 < path.length && square(path[at + 1]) < square(path[at])) at++
+    const near = path[at]
     const dx = x - near.x,
       dz = z - near.z
     // The first pair of lamps sits at t = 1. Add two lamp periods so

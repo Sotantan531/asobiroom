@@ -14,6 +14,7 @@ import {
 } from './sound-fx.js'
 import {
   clamp,
+  direction,
   crest,
   cues,
   buzzer,
@@ -533,7 +534,7 @@ export function createAudio() {
   function railContact({ phase, side, age }) {
     const elapsed = age - tuning.rollIn
     const exit = tuning.arcTime
-    if (phase !== 'SUSPENSE' || !side) {
+    if (phase !== 'SUSPENSE' || !direction(side)) {
       // Also cancel a pending start if the player abandons this run.
       if (rubbing && ctx.currentTime < rubbing.end) rubbing.source.stop(ctx.currentTime)
       rubbing = null
@@ -628,7 +629,7 @@ export function createAudio() {
         }
       }
       if (phase === 'ANSWERING') scheduleCountdown(frame)
-      if (phase === 'ANSWER_LOCKED' && side) play('lock', side)
+      if (phase === 'ANSWER_LOCKED' && side) play('lock', direction(side))
       // Schedule takeoff and touchdown together. Both outcomes of question
       // four already fell in PLUNGE, so its WRONG phase is only resurfacing.
       const dropping = phase === 'PLUNGE' || (phase === 'WRONG' && stage !== 3)
@@ -714,8 +715,8 @@ export function createAudio() {
       // Trigger on the actual switch, not a guessed delay from the panel animation.
       // Only the chosen side affects this sound. Both outcomes travel the same route.
       const { fork, straight } = legs[stage]
-      if (side && d >= fork && d < fork + 4 && (enter || last.d < fork)) play('splice', side)
-      if (side && d >= straight && d < straight + 4 && (enter || last.d < straight)) play('splice', side)
+      if (side && d >= fork && d < fork + 4 && (enter || last.d < fork)) play('splice', direction(side))
+      if (direction(side) && d >= straight && d < straight + 4 && (enter || last.d < straight)) play('splice', side)
       if (beats.some((t) => crossed(t) && age - t < 0.14)) play('heart')
     }
     if (phase === 'CROSSING') {
