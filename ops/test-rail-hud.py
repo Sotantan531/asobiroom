@@ -159,13 +159,45 @@ async () => {
     check(!question.hidden && question.textContent===s.q.q, 'question text')
     display({age:2.319})
     check(controls.hidden && timer.hidden, 'reading interval')
-    display({age:2.45})
-    const early = left.getBoundingClientRect()
+    display({age:3.12})
+    const fixed = ['#left','#right'].map(id=>bounds(id))
+    function approach(age) {
+      display({age})
+      for (const [i,id] of ['#left','#right'].entries()) {
+        const r = bounds(id), end = fixed[i]
+        const transform = getComputedStyle(document.querySelector(id)).transform
+        const m = new DOMMatrix(transform==='none' ? undefined : transform)
+        check(m.is2D && !m.b && !m.c && m.a===m.d && m.a>0, 'faces straight ahead '+id)
+        check(Math.abs(r.left+r.right-end.left-end.right)<.1 &&
+              Math.abs(r.top+r.bottom-end.top-end.bottom)<.1, 'fixed centre '+id)
+      }
+      return bounds('#left')
+    }
+    const early = approach(2.42)
     check(!controls.hidden && left.disabled && timer.hidden,'approaching panels')
-    display({age:2.849})
-    const late = left.getBoundingClientRect()
-    if (!practice) check(early.width<late.width*.5 && early.left>late.left, 'perspective expansion')
+    const alpha = Number(left.style.opacity)
+    const middle = approach(2.72)
+    const approaching = approach(2.85)
+    check(left.disabled && timer.hidden, 'no input at the former deadline')
+    const late = approach(3.12)
+    if (!practice) {
+      check(early.width<late.width*.12 && alpha>.4,
+            'both cards visible at a distance')
+      check(middle.width>late.width*.46 && middle.width<late.width*.55 &&
+            middle.width<approaching.width && approaching.width<late.width*.8 &&
+            early.left>middle.left && middle.left>late.left, 'gradual approach')
+    } else {
+      check(early.width===late.width && early.left===late.left && alpha<.1, 'fade only')
+    }
+    check(approach(3.179).left===late.left, 'settled for 60 ms')
     check(left.disabled && left.style.opacity==='1' && timer.hidden, 'settled before countdown')
+    for (const ice of [false,true]) {
+      display({stage:4,ice,age:4.789})
+      check(controls.hidden && timer.hidden, 'parcel opens first')
+      for (const age of [4.89,5.165,5.54]) approach(age)
+      check(left.disabled && timer.hidden, 'parcel reveal before countdown')
+    }
+    display({stage:0,ice:false,age:3.179})
     for (let i=0; i<5; i++) {
       for (const fraction of [0,.025,.07,.25,.5,.75,.85,.91,.95,.98,.999]) {
         display({phase:'ANSWERING',age:(i+fraction)*1.5,remain:(5-i-fraction)*1.5})

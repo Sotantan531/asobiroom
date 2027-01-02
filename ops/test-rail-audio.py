@@ -30,10 +30,10 @@ shell = '''<!doctype html><html><head><link rel="icon" href="data:,"></head>
 # recordings must decode only once even when several input gestures unlock it.
 start = '''async () => {
   const {createAudio} = await import('./audio.js')
-  const {Journey,legs,tuning,launchTime,contactTime} = await import('./ride.mjs')
+  const {Journey,legs,tuning,launchTime,contactTime,boardTime} = await import('./ride.mjs')
   const {lens,routeFrame} = await import('./course.js')
   const {PerspectiveCamera} = await import('../billiards/vendor/three.module.min.js')
-  window.game = {createAudio,Journey,legs,tuning,launchTime,contactTime,lens,routeFrame,PerspectiveCamera}
+  window.game = {createAudio,Journey,legs,tuning,launchTime,contactTime,boardTime,lens,routeFrame,PerspectiveCamera}
   const decode = OfflineAudioContext.prototype.decodeAudioData
   window.clips = []
   OfflineAudioContext.prototype.decodeAudioData = async function(bytes) {
@@ -569,7 +569,7 @@ mix = '''async ({mode,route}) => {
   for (const {onset,stage} of timeline.filter(p=>p.phase==='QUESTION_INTRO')) {
     const times=[0,.42,.64,.82,2.32]
     if(stage===4) times.push(4.16,4.47,4.79)
-    const clips=eventsPlayed.filter(e=>!e.loop && e.when>=onset && e.when<onset+(stage===4?5.6:2.85) && (e.duration<1 || e.quiz))
+    const clips=eventsPlayed.filter(e=>!e.loop && e.when>=onset && e.when<onset+game.boardTime(stage) && (e.duration<1 || e.quiz))
     if(clips.length!==times.length) throw Error('Missing or duplicate question cue '+JSON.stringify(clips))
     if(stage===4 && Math.abs(clips[6].duration-(winter?.72:.66))>1/rate)
       throw Error('Lid or breaking snow expected')
@@ -894,7 +894,7 @@ with sync_playwright() as pw:
             print('Intro monitoring', result['opening'], flush=True)
             assert result['phases'] == ['INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING']
             print('Question cues', result['signs'], flush=True)
-            for event, onset in zip(result['timeline'], (0, 9.25, 10.05, 12.9), strict=True):
+            for event, onset in zip(result['timeline'], (0, 9.25, 10.05, 13.23), strict=True):
                 assert abs(event['onset'] - onset) < 1e-6, event
             platform, mouth, descent, peak, quiz = result['opening']
             assert not any(p['birds'] for p in result['opening'])
@@ -906,7 +906,7 @@ with sync_playwright() as pw:
                 save_mix(page, args.opening, seconds)
         if mode == 'skip':
             assert result['phases'] == ['HOME', 'INTRO', 'RUNNING', 'QUESTION_INTRO', 'ANSWERING']
-            assert result['timeline'][-1]['onset'] < 6
+            assert abs(result['timeline'][-1]['onset'] - result['timeline'][2]['onset'] - 3.98) < 1e-6
         if mode in ('score', 'clear'):
             assert result['phases'].count('FINISH') == 1
             assert len(result['peaks']) == 5

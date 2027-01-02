@@ -457,19 +457,19 @@ test('the dark approach leads to a 93.4 m drop with a fast, level runout', () =>
     near(first.remaining, 7.5)
     near(first.speed, pace)
     near(first.d, legs[0].ask)
-    near(first.d, 5.4 + 3.65 * pace)
+    near(first.d, 5.4 + 3.98 * pace)
   }
 })
 
 test('the board holds for a full 1.5 seconds of reading before the choices and timer', () => {
   assert.deepEqual(cues, { chain: 0, board: 0.42, slam: 0.64, text: 0.82, choices: 2.32 })
   near(cues.choices - cues.text, 1.5)
-  near(tuning.board, 2.85)
+  near(tuning.board, 3.18)
   for (const stage of zones.keys()) {
     const j = new Journey(undefined, () => ({ right: 1 }))
     j.start(0, stage, true)
     const intro = stage === 0 ? 10050 : 800
-    for (const ms of [0, 420, 640, 820, 2319, 2320, 2849]) {
+    for (const ms of [0, 420, 640, 820, 2319, 2320, 2850, 3120]) {
       j.tick(intro + ms)
       assert.equal(j.phase, 'QUESTION_INTRO')
       assert(!j.select(1, intro + ms))
@@ -522,10 +522,10 @@ test('only a correct fourth ice dive cracks the surface, both icy misses settle 
     for (const side of [-1, 1]) {
       const game = new Journey(undefined, () => ({ right: 1 }))
       game.start(0, 3, true, ice)
-      game.tick(3650)
-      assert(game.select(side, 3650))
+      game.tick(promptMs)
+      assert(game.select(side, promptMs))
       for (const age of [2859, 2860, 2930, 3119, 3120, 4580, 5480]) {
-        const ms = 13650 + age
+        const ms = promptMs + 10000 + age
         game.tick(ms)
         const f = game.frame(ms)
         assert.equal(f.breakIce, ice && side === 1 && age >= 2860 && age < 3120)

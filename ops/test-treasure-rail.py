@@ -186,7 +186,7 @@ with sync_playwright() as p:
                 press(-1)
                 assert state()['side']==0
                 snap(('ice' if state()['ice'] else 'chest')+'-parcel-'+str(ms))
-        finish_phase(5599 if stage==4 else 2849,'QUESTION_INTRO')
+        finish_phase(5599 if stage==4 else 3179,'QUESTION_INTRO')
         assert pg.locator('#left').is_visible() and pg.locator('#timer').is_hidden()
         press(1)
         assert state()['phase']=='QUESTION_INTRO' and state()['side']==0

@@ -66,7 +66,7 @@ with sync_playwright() as p:
    shot('last-sealed')
    step(570,'QUESTION_INTRO')
    shot('last-open')
-  state=step(750 if not i else 1360 if i==4 else 4090,'ANSWERING')
+  state=step(1080 if not i else 1360 if i==4 else 4420,'ANSWERING')
   assert i==state['stage'],state
   shot('q'+str(i+1))
   choose(state,state['right'])
@@ -132,7 +132,7 @@ with sync_playwright() as p:
    step(700,'RUNNING')
   else:step(3140,'RUNNING')
  pg.locator('#retry').press('Enter')
- s=step(4050,'ANSWERING')
+ s=step(4380,'ANSWERING')
  choose(s,-s['right'])
  step(10100,'WRONG')
  shot('edge')

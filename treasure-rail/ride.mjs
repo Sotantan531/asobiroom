@@ -68,7 +68,7 @@ export const lavaPits = caveFlights.map((flight) => {
 export const tuning = {
   intro: 9.25,
   run: 0.8,
-  board: 2.85,
+  board: seconds(cues.choices + 0.8 + 0.06),
   beat,
   grace: seconds(buzzer.starts.at(-1) + buzzer.length),
   answer: 5 * beat,

@@ -235,18 +235,21 @@ function drawBoard(intro, age, reduced) {
   $('question').style.transform = reduced || !pop ? '' : 'scale(' + (1 + 0.045 * pop) + ')'
 }
 
-function drawChoice(phase, stage, ice, side, age, reduced) {
+function drawChoice(phase, stage, side, age, reduced) {
   const intro = phase === 'QUESTION_INTRO'
   const locked = phase === 'ANSWER_LOCKED'
   drawBoard(intro, age, reduced)
   const last = stage === 4
   const start = last ? finalCue.reveal : cues.choices
   show('controls', !intro || age >= start)
-  // Let both panels settle before the countdown and input become active.
-  const arrive = intro ? smooth((age - start) / (boardTime(stage) - start - 0.06)) : 1
+  // Show the small cards early, then leave 60 ms at full size before the first beat.
+  const flight = intro ? unit((age - start) / (boardTime(stage) - start - 0.06)) : 1
+  const arrive = smooth(flight)
+  const visible = reduced ? arrive : smooth(flight / (last ? 0.55 : 0.24))
   const depart = locked ? smooth(age / 0.34) : 0
   const fade = locked ? smooth((age - panelTime(side) + 0.17) / 0.17) : 0
-  const depth = reduced ? 0 : 1 - arrive
+  // Scale each face about its own centre. Only a committed choice moves sideways.
+  const scale = 1 - (1 - arrive) * (last ? 0.91 : 0.94) - fade * 0.18
   $('prompt').style.opacity = 1 - fade
 
   for (const [i, id] of answerIds.entries()) {
@@ -257,16 +260,9 @@ function drawChoice(phase, stage, ice, side, age, reduced) {
     const disabled = phase !== 'ANSWERING'
     if (button.disabled !== disabled) button.disabled = disabled
     const amount = picked ? 1 - depart : 1 + (reduced ? 0 : depart * 2)
-    const sign = i * 2 - 1
-    button.style.setProperty('--shift', sign * amount * (last ? 1 : 1 - depth * 0.825))
-    button.style.opacity = arrive * (1 - (picked ? fade : depart))
-    // A committed card travels horizontally. Keep the same frame, height
-    // and scale until both it and the question leave for the switch.
-    const zoom = 1 - 0.86 * depth - fade * 0.18
-    const drop = depth * (last ? (ice ? 5 : 18) : 14)
-    button.style.transform = reduced
-      ? ''
-      : `translateY(${drop}%) perspective(120cqh) scale(${zoom}) rotateY(${sign * depth * (last ? 9 : 36)}deg) rotateX(${last && !ice ? -depth * 42 : 0}deg)`
+    button.style.setProperty('--shift', (i * 2 - 1) * amount)
+    button.style.opacity = visible * (1 - (picked ? fade : depart))
+    button.style.transform = reduced || scale === 1 ? '' : `scale(${scale})`
   }
 }
 
@@ -557,7 +553,6 @@ export function createHud(zones) {
   function draw({
     phase,
     stage,
-    ice,
     practice,
     age,
     remain,
@@ -636,7 +631,7 @@ export function createHud(zones) {
     }
     const parcels = phase === 'QUESTION_INTRO' && stage === 4 && age >= cues.choices
     show('parcels', parcels)
-    if (panels && (phase !== 'ANSWERING' || changed)) drawChoice(phase, stage, ice, side, age, reduced)
+    if (panels && (phase !== 'ANSWERING' || changed)) drawChoice(phase, stage, side, age, reduced)
     const counting = phase === 'ANSWERING' && remain > 0
     const exiting = phase === 'ANSWER_LOCKED' && lockedRemain > 0 && !reduced && age < 0.18
     show('timer', counting)
