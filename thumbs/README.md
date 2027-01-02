@@ -30,6 +30,7 @@ node ops/test-covers.mjs
 ```
 
 - ゲームIDを省くと全作品を更新します。Playwright管理のChromiumを使う場合は `--browser` を省けます。`--port` でポートを変更できます。
+- 「俺は回転寿司。」は `python ops/capture-covers.py --browser /usr/bin/chromium ore-sushi` で、客の手が皿に届く直前をゲーム本体の3D描画から撮影します。タイトルは横長では左中央、縦長では右上に配置し、お気に入り、動画、閉じるボタンと重ならないようにしています。ローカルサーバーへの接続も不要です。
 - ヨットは専用の構図とロゴを使うため、事前に `yacht/` で `npm ci` を実行してください。共通コマンドから `yacht/art/covers.py` を呼び出し、指定した撮影先の `yacht/` に保存します。
 - 再撮影の回数を抑えるには `--scenes /tmp/asobi-scenes --only capture` で元画面を保存し、同じフォルダを指定して `--only export` で書き出します。`--output /tmp/asobi-review` で確認用の出力先を変更できます。生のキャプチャはコミットしません。
 - 既存のCDNのローカルミラーを使う場合は、`three@0.170.0/build/` などがある親ディレクトリを `--cache` で指定します。撮影用タブはAPIへの送信とソケット接続を止めています。

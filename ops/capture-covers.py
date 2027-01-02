@@ -75,7 +75,7 @@ SCENES = {
         portrait_css='#startModal #ship {width:42%;margin-bottom:185px}',
     ),
 }
-FEATURES = {'bowling', 'crystal-pop', 'zero-dive', 'homerun-impact', 'kyudo', 'sector-02', 'sector-03', 'billiards', 'yacht'}
+FEATURES = {'bowling', 'crystal-pop', 'zero-dive', 'homerun-impact', 'kyudo', 'sector-02', 'sector-03', 'billiards', 'yacht', 'ore-sushi'}
 
 
 def guard(context, base, cache):
@@ -200,6 +200,92 @@ def yacht_covers(folder, args, chromium):
         write_covers(args.output, 'yacht', data)
 
 
+def sushi_covers(folder, args, browser):
+    # Run the actual game renderer in a private tab. Never load profile, tracking or ads.
+    shots = folder / 'ore-sushi'
+    shapes = {'tile': (640, 360), 'portrait': (600, 800), 'landscape': (1280, 720), 'feature': (1344, 756)}
+    if args.only != 'export':
+        shots.mkdir(exist_ok=True)
+        page = browser.new_page(locale='ja-JP', service_workers='block')
+        page.set_default_timeout(120000)
+
+        def files_only(route):
+            uri = urlsplit(route.request.url)
+            path = uri.path.lstrip('/')
+            target = (ROOT / path).resolve()
+            if uri.netloc != 'localhost' or route.request.method != 'GET':
+                route.abort()
+            elif path == 'ore-sushi/':
+                route.fulfill(content_type='text/html', body="""<!doctype html><meta charset="utf-8">
+<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style>
+<canvas></canvas><img id="logo" src="logo.webp" hidden>
+<script type="module">
+import { DefaultLoadingManager as loader } from '../billiards/vendor/three.module.min.js'
+import { Run } from './rules.js'
+import { makeScene } from './scene.js'
+const shot = document.querySelector('canvas'), view = makeScene(shot, {quality:'high'})
+const logo = document.getElementById('logo')
+view.select(0)
+loader.onLoad = async () => {
+  await logo.decode()
+  window.photo = (shape, width, height) => {
+    view.resize()
+    const run = new Run(0, undefined, 47)
+    const tall = shape === 'portrait'
+    const reference = new Run(0, undefined, 47)
+    while (!reference.caught && reference.ticks < 600) reference.step(0)
+    if (!reference.caught || reference.caught.side !== 1) throw Error('Expected the right-hand reach')
+    const tick = reference.ticks - (tall ? 10 : 13)
+    while (run.ticks < tick && !run.caught) run.step(0)
+    if (run.caught) throw Error('Capture must show a playable warning')
+    view.draw(run,run.ticks/120,.5)
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const g = canvas.getContext('2d')
+    g.drawImage(shot,0,0,width,height)
+    if (shape !== 'feature') {
+      // The wide shelf has badges at the top and video controls below.
+      // In the tall detail art, keep the upper left clear for the close button.
+      const x = width * (tall ? .275 : .012), y = height * (tall ? -.013 : .264)
+      const w = width * (tall ? .71 : .49)
+      const shade = g.createLinearGradient(0,0,tall ? 0 : width*.60,tall ? height*.28 : 0)
+      shade.addColorStop(0,'#24080077')
+      shade.addColorStop(1,'#24080000')
+      g.fillStyle = shade
+      g.fillRect(0,0,width,height)
+      g.shadowColor = '#220600'
+      g.shadowBlur = width*.01
+      g.shadowOffsetY = height*.008
+      g.drawImage(logo,x,y,w,w*logo.naturalHeight/logo.naturalWidth)
+    }
+    return canvas.toDataURL('image/webp',.91).split(',')[1]
+  }
+}
+</script>""")
+            elif path.startswith(('ore-sushi/', 'billiards/vendor/')) and target.is_relative_to(ROOT):
+                route.fulfill(path=target)
+            else:
+                route.abort()
+
+        try:
+            page.route('**/*', files_only)
+            page.goto('http://localhost/ore-sushi/')
+            page.wait_for_function('!!window.photo')
+            for shape, (w, h) in shapes.items():
+                scale = 2 if w <= 640 else 1
+                page.set_viewport_size({'width': w * scale, 'height': h * scale})
+                encoded = page.evaluate('args => photo(...args)', [shape, w, h])
+                (shots / f'{shape}.webp').write_bytes(base64.b64decode(encoded))
+        finally:
+            page.close()
+    if args.only != 'capture':
+        write_covers(args.output, 'ore-sushi', {
+            shape: base64.b64encode((shots / f'{shape}.webp').read_bytes()).decode('ascii')
+            for shape in shapes
+        })
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('games', nargs='*', help='Game ids (all by default)')
@@ -210,7 +296,7 @@ def main():
     parser.add_argument('--output', type=Path, default=ROOT, help='Output site root')
     parser.add_argument('--only', choices=['capture', 'export'])
     args = parser.parse_args()
-    known = [*SCENES, 'yacht']
+    known = [*SCENES, 'yacht', 'ore-sushi']
     games = args.games or known
     if (set(games) - set(known)) or (set(CATALOG) != set(known)):
         parser.error('Catalog and scenes differ or an unknown id was supplied')
@@ -223,6 +309,9 @@ def main():
             '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage',
         ])
         for gid in games:
+            if gid == 'ore-sushi':
+                sushi_covers(folder, args, browser)
+                continue
             if gid == 'yacht':
                 yacht_covers(folder, args, args.browser or pw.chromium.executable_path)
                 continue

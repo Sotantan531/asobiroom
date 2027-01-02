@@ -39,6 +39,7 @@ const ORDERS = new Map([
 // Keep the filter available even on an empty day or during an outage.
 // The first sector continues to use its original wire ID.
 export const HISTORY_GAMES = {
+  'ore-sushi': '俺は回転寿司。',
   yacht: 'ヨット',
   'otoshidama-gacha': 'お年玉ガチャ',
   'new-year-jump': '年越しジャンプ 2027',

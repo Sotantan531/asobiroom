@@ -124,12 +124,18 @@
     return c.selectGames(games, { sort: 'popular', counts: s.counts });
   }
   const scoreBoards = {
+    'ore-sushi': ['俺は回転寿司。 · 全ネタ', '/api/ore-sushi?period=all&fish=-1'],
     bowling: ['ボウリング · 本番', '/api/sports-ranks?board=bowling-standard-v1'],
     impact: ['ホームラン · 通常', '/api/sports-ranks?board=impact-normal-v1'],
     impactHard: ['ホームラン · ハード', '/api/sports-ranks?board=impact-hard-v1'],
     zero: ['深海ゼロダイブ', '/api/zero-ranking'],
     yacht: ['ヨット · ひとりで遊ぶ', '/api/sports-ranks?board=yacht-solo-v1'],
   };
+  // A tie shares the same position as on the game's own national board.
+  function scorePosition(row, index) {
+    if (rankBoard !== 'ore-sushi') return index + 1;
+    return rankData.findIndex((r) => r.score === row.score) + 1;
+  }
   function rankHtml(s) {
     const buttons =
       '<div class="lib-chips">' +
@@ -193,7 +199,7 @@
                 .map(
                   (r, i) =>
                     '<div class="lib-rank-row"><b>' +
-                    (i + 1) +
+                    scorePosition(r, i) +
                     '</b><span>' +
                     esc(p.publicName(r.name)) +
                     '</span><small>' +
@@ -207,21 +213,40 @@
       '<p class="lib-note">ほかのゲームのランキングは各ゲーム画面で確認できます。</p>'
     );
   }
+  async function scoreRows(board) {
+    const r = await fetch(window.asobiApi(scoreBoards[board][1]), {
+      cache: 'no-store',
+      credentials: 'omit',
+    });
+    if (!r.ok) throw Error();
+    const data = await r.json();
+    const rows = board === 'ore-sushi' ? data?.rows : data;
+    if (!Array.isArray(rows)) throw Error();
+    return rows.filter((x) => x && typeof x.name === 'string' && Number.isFinite(x.score)).slice(0, 20);
+  }
+  // Match the game's short memory cache. Switching tabs while a request
+  // is in flight reuses it. Never cache errors or write names to storage.
+  let sushiBoard;
+  function scores(board) {
+    if (board !== 'ore-sushi') return scoreRows(board);
+    const now = Date.now();
+    if (sushiBoard && now < sushiBoard.until) return sushiBoard.rows;
+    const rows = scoreRows(board).catch((error) => {
+      if (sushiBoard?.rows === rows) sushiBoard = null;
+      throw error;
+    });
+    sushiBoard = { rows, until: now + 15000 };
+    return rows;
+  }
   async function loadRank() {
     const n = ++rankSeq;
     rankData = null;
     rankStatus = '取得中…';
     render();
     try {
-      const r = await fetch(window.asobiApi(scoreBoards[rankBoard][1]), {
-        cache: 'no-store',
-        credentials: 'omit',
-      });
-      if (!r.ok) throw Error();
-      const a = await r.json();
+      const rows = await scores(rankBoard);
       if (n !== rankSeq) return;
-      if (!Array.isArray(a)) throw Error();
-      rankData = a.filter((x) => x && typeof x.name === 'string' && Number.isFinite(x.score)).slice(0, 20);
+      rankData = rows;
       rankStatus = '上位20件';
     } catch {
       if (n !== rankSeq) return;
@@ -258,7 +283,7 @@
         tip: steps?.[2],
         guide,
         practice: exercises.has(guide + '#practice') ? guide + '#practice' : null,
-        board: { yacht: 'yacht', bowling: 'bowling', 'homerun-impact': 'impact', 'zero-dive': 'zero' }[g.id],
+        board: { 'ore-sushi': 'ore-sushi', yacht: 'yacht', bowling: 'bowling', 'homerun-impact': 'impact', 'zero-dive': 'zero' }[g.id],
       };
     },
     link(board) {
@@ -357,7 +382,11 @@
     if (tab === 'home' || tab === 'library') render();
   });
   addEventListener('pageshow', (e) => {
-    if (e.persisted) render();
+    if (e.persisted) {
+      sushiBoard = null;
+      if (tab === 'ranking' && rankMode === 'score' && rankBoard === 'ore-sushi') loadRank();
+      else render();
+    }
   });
   for (const x of allOriginal) x.hidden = true;
   document.documentElement.setAttribute('data-library-ready', '');

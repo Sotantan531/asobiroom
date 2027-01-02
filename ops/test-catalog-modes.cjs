@@ -56,14 +56,14 @@ test('the silent warehouse is a solo horror game with a guide and a dated releas
   assert.equal(isNew(warehouse, released), true);
   assert.equal(isNew(warehouse, released + 14 * 86400000), false);
   // Yacht was added later on the same day and wins the stable tie.
-  assert.equal(selectGames(games, {sort: 'newest'})[1], warehouse);
+  assert.equal(selectGames(games, {sort: 'newest'})[2], warehouse);
 });
 
 test('Yacht is a new 1–4 player release with truly local and remote instructions', () => {
   const yacht = games.find(game => game.id === 'yacht');
   assert.equal(yacht.title, 'ヨット');
   assert.equal(yacht.href, '/yacht/');
-  assert.equal(selectGames(games, {sort: 'newest'})[0], yacht);
+  assert.equal(selectGames(games, {sort: 'newest'})[1], yacht);
   assert(isNew(yacht, Date.parse('2026-12-28T00:00:00+09:00')));
   for (const query of ['ヨット 4人', 'ボードゲーム ダイス', 'yacht オンライン', 'サイコロ 1台'])
     assert.deepEqual(results(query), ['yacht'], query);
@@ -71,4 +71,25 @@ test('Yacht is a new 1–4 player release with truly local and remote instructio
   assert.match(body, /class="local".*みんなで遊ぶ/);
   assert.match(body, /class="online".*8文字.*コードで参加/);
   assert.match(body, /href="\/guides\/yacht\/"/);
+});
+
+test('Ore Sushi is a solo action game with a public guide and a dated release', () => {
+  const sushi = games.find(game => game.id === 'ore-sushi');
+  assert.equal(sushi.title, '俺は回転寿司。');
+  assert.equal(sushi.href, '/ore-sushi/');
+  assert.equal(sushi.genre, 'アクション・反射神経');
+  assert.equal(selectGames(games, { sort: 'newest' })[0], sushi);
+  const released = Date.parse('2027-01-02T00:00:00+09:00');
+  assert.equal(isNew(sushi, released - 1), false);
+  assert.equal(isNew(sushi, released), true);
+  assert.equal(isNew(sushi, released + 14 * 86400000), false);
+  for (const query of ['寿司 反射神経', '回転ずし ボス', 'すし カスタム', 'sushi １人', 'サーモン ３Ｄ'])
+    assert.deepEqual(results(query), ['ore-sushi'], query);
+  for (const query of ['寿司 友達', '寿司 1台', '寿司 オンライン', '寿司 練習'])
+    assert.deepEqual(results(query), [], query);
+  const body = cards.find(([, id]) => id === sushi.id)[2];
+  assert.match(body, /href="\/guides\/ore-sushi\/"/);
+  assert.match(body, /4周ごと/);
+  assert.doesNotMatch(body, /開発中|DEV|練習/);
+  assert.equal(games.some(game => game.id === 'choice-ten'), false);
 });

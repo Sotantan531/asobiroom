@@ -428,6 +428,13 @@ html[data-play-home] body > header.ap-header {
     0 12px 30px -21px #1a3aab77;
   margin: 0 0 30px;
 }
+.ap-feature[data-id='ore-sushi'] {
+  --ap-hue: #a42917;
+  --ap-shade: #491513;
+}
+.ap-feature[data-id='ore-sushi'] .ap-banner::before {
+  background: repeating-radial-gradient(circle at 19% 122%, transparent 0 32px, #ffda8d12 33px 35px, transparent 36px 44px);
+}
 .ap-feature[data-id='bowling'] .ap-picture img {
   object-position: 50% 62%;
 }
