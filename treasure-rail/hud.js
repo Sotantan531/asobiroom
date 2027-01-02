@@ -509,13 +509,14 @@ export function createHud(zones) {
     open('ranks')
   }
 
-  function result({ name, practice, score, best, clears, record, history }) {
+  function result({ name, stage, practice, score, best, clears, record, history }) {
     const count = history.filter((q) => q.ok).length
     const won = !!history.at(-1)?.ok
     $('player').textContent = practice ? '練習' : (name || '探検家') + ' の冒険記録'
+    const practiceTitle = stage === 4 ? '練習結果' : '正解！'
     $('result').querySelector('h2').textContent = practice
       ? won
-        ? '正解！'
+        ? practiceTitle
         : 'もう一息！'
       : won
         ? '完全クリア！'
@@ -579,9 +580,10 @@ export function createHud(zones) {
       show('game', playing)
       show('prompt', panels)
       if (!panels) show('controls', false)
-      const secured = correct || phase === 'TRANSITION' || phase === 'FINISH'
+      const treasure = phase === 'VAULT' || phase === 'FINISH'
+      const secured = correct || phase === 'TRANSITION' || treasure
       show('hud', playing && (panels || phase === 'RUNNING' || secured))
-      show('goal', !practice)
+      show('goal', !practice && !treasure)
       show('practiceTag', practice)
       show('reveal', false)
       show('stamp', correct)
@@ -638,6 +640,10 @@ export function createHud(zones) {
     show('countExit', exiting)
     if (counting) drawTime($('timer'), remain, reduced)
     if (exiting) drawTime($('countExit'), lockedRemain, false, age / 0.18)
+    if (correct || phase === 'VAULT') {
+      const light = reduced ? 0 : 1 - smooth(age / 0.44)
+      plates[stage].style.filter = light ? 'brightness(' + (1 + 1.4 * light) + ')' : ''
+    }
     if (
       correct ||
       phase === 'FINISH' ||
@@ -654,12 +660,7 @@ export function createHud(zones) {
       }
       if (fail) failureLetters(time, reduced)
       if (clear) clearLetters(time, reduced)
-      if (correct) {
-        // The new lamp flashes once on the same clock as the verdict.
-        const light = reduced ? 0 : 1 - smooth(time / 0.44)
-        plates[stage].style.filter = light ? 'brightness(' + (1 + 1.4 * light) + ')' : ''
-        drawVerdict(time, reduced)
-      }
+      if (correct) drawVerdict(time, reduced)
       const style = $('reveal').style
       style.opacity = correct ? 1 : smooth(time / 0.065)
       const timeout = !correct && !clear && !fail && !reduced

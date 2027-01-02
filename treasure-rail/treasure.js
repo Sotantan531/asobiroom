@@ -147,7 +147,7 @@ function scatter(i, rand) {
   const impactSpeed = Math.sqrt(vy * vy + 2 * gravity * (y - ground - radius))
   const flight = (vy + impactSpeed) / gravity
   const bounce = (2 * impactSpeed * (0.2 + rand() * 0.18)) / gravity
-  const launch = (i < 64 ? 2.96 : tuning.lastRun) + rand() ** 1.7 * 0.59
+  const launch = (i < 64 ? tuning.coins : tuning.lastRun) + rand() ** 1.7 * 0.59
   return {
     x,
     y,

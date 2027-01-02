@@ -1,6 +1,6 @@
 // Refresh only the authenticated rail preview and its DEV listing.
 export function updateRail(source, build, bytes, updated) {
-  const previous = '5ec9cf410dcc1e13b90af83928052ee62d4f16e0'
+  const previous = '4fc36e43802918aa159bf55b598c01b3bb3e34b4'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -29,9 +29,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2027-01-02T03:11:46.000Z',
-    '左右の選択肢が正面を向いたまま、奥からまっすぐゆっくり大きくなります。札が止まってから5カウントが始まります。',
-    8910599,
+    '2027-01-02T04:22:54.000Z',
+    '急降下から第1問へ曲がつながり、正解を重ねるごとに演奏が盛り上がります。判定の直前に最後の連打が響きます。',
+    9487587,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -42,7 +42,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        '急降下から第1問へ曲がつながり、正解を重ねるごとに演奏が盛り上がります。判定の直前に最後の連打が響きます。',
+        '最後の橋を渡ると宝物庫の扉が開き、宝箱から「CLEARED」が飛び出します。第5問の解説は結果画面で読めます。',
         bytes,
         build,
       ),

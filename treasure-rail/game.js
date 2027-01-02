@@ -34,7 +34,7 @@ function vibrate(n) {
 }
 const journey = new Journey(
   (phase) => {
-    if (phase === 'CORRECT') vibrate(35)
+    if (phase === 'CORRECT' || phase === 'VAULT') vibrate(35)
     if (phase === 'WRONG' && journey.stage === 4) vibrate([40, 35, 66])
     if (phase === 'RESULT') {
       ui.result(record(journey, at))

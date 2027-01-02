@@ -383,7 +383,9 @@ async () => {
     for(const stage of zoneNames.keys()){
       display({phase:'ANSWER_LOCKED',age:.8,side:-1,practice,stage})
       check(!progress.hidden && !tallyDone().includes(stage+1), 'no reveal at lock '+stage)
-      display({phase:'CORRECT',age:.12,reduced:practice,comfort:false})
+      display({phase:stage===4?'VAULT':'CORRECT',age:.12,reduced:practice,comfort:false})
+      check(banner.hidden===(stage===4) && document.querySelector('#stamp').hidden===(stage===4),
+            'only the first four questions have a verdict stamp')
       const filter = () => tally.children[stage].style.filter
       const light = filter()
       check(practice ? !light : light.includes('brightness'), 'new lamp respects reduced motion')
@@ -398,7 +400,14 @@ async () => {
             'correct digit turns red')
     }
   }
+  for (const age of [0,.14,1.659,1.66,2.96,4.249]) {
+    display({phase:'VAULT',stage:4,practice:false,age})
+    check(banner.hidden && facts.hidden && document.querySelector('#goal').hidden,
+          'no prompt, stamp or facts over the treasure')
+  }
   display({phase:'FINISH',stage:4,practice:false})
+  check(!banner.hidden && banner.querySelector('strong').textContent==='CLEARED' &&
+        banner.querySelector('#stamp').hidden && facts.hidden, 'only CLEARED at the end')
   check(!progress.hidden && tallyDone().length===5, 'all five visible at the treasure')
   display({phase:'RUNNING',stage:0})
   check(tallyDone().length===0, 'fresh tally on replay')
@@ -488,7 +497,7 @@ async () => {
   check(banner.hidden && !facts.hidden,'explanation replaces verdict')
   display({phase:'RUNNING',age:0,comfort:false})
   check(facts.hidden,'explanation ends before next prompt')
-  display({phase:'FINISH',age:.4})
+  display({phase:'FINISH',stage:4,age:.4})
   check(banner.querySelector('strong').textContent==='CLEARED','clear text after a failure')
   check(banner.querySelectorAll('strong i').length===7, 'one gold letter per die')
   display({age:2.1})
@@ -502,6 +511,7 @@ async () => {
       const summary = document.querySelector('#summary')
       hud.result({practice:true,stage:4,history:[history[0]]})
       check(summary.hidden && !summary.textContent, 'practice result banner')
+      check(document.querySelector('#result h2').textContent==='練習結果','no second verdict after practice clear')
       check(document.querySelector('#log small')?.textContent===history[0].note, 'practice explanation')
       hud.close()
       hud.result({name:'探検家',practice:false,stage:4,score:8544,best:8544,clears:1,history})

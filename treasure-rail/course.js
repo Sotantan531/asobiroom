@@ -300,13 +300,7 @@ export function lens(cam) {
     frame.bank = bank
     // Leave room for the gold lettering without covering the rising jewel.
     const vault =
-      stage === 4 && !frame.practice
-        ? phase === 'FINISH'
-          ? 1
-          : phase === 'TRANSITION'
-            ? smooth((age + tuning.correct - tuning.lastRun + 1.03) / 1.03)
-            : 0
-        : 0
+      phase === 'FINISH' ? 1 : phase === 'VAULT' ? smooth((age - tuning.lastRun + 1.03) / 1.03) : 0
     cam.rotateX(0.205 * vault)
     const target =
       tuning.cruise +

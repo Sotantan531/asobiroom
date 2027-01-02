@@ -86,6 +86,7 @@ export const tuning = {
   arrival: 3,
   bridgePace: 4.5,
   easeIn: 0.8,
+  coins: 2.96,
   lastRun: 4.25,
   rolling,
   sight: 19,
@@ -179,9 +180,6 @@ function travel(keys, time) {
 }
 const t = tuning
 const answerWindow = t.answer + t.grace
-// The dive precedes the verdict. Leave a complete reading interval in
-// the temple too, without changing either the speed or the catch.
-export const transitionTime = (stage) => (stage === 4 ? t.lastRun - t.correct : t.transition)
 // Let gravity take over after the first trestle. Ramp the acceleration
 // at the crest and on the pull-out, with one continuous gain in between.
 // Integrate it exactly so the wheel joints, wind and camera cannot drift.
@@ -259,6 +257,7 @@ for (let i = 0; i < 5; i++) {
     verdict = lock + pace * (t.lock + hold)
   const takeoff = verdict + (i === 3 ? pace * t.plunge : final ? travel(crossing, t.crossing).distance : 0)
   const success = takeoff + (final ? t.arrival * t.bridgePace : i === 3 ? t.rescue * pace : 0)
+  const runTime = final ? t.lastRun : t.correct + t.transition
   const sprint = final
     ? [
         [0, t.bridgePace],
@@ -267,7 +266,7 @@ for (let i = 0; i < 5; i++) {
       ]
     : [
         [0, pace],
-        [t.correct + transitionTime(i), pace],
+        [runTime, pace],
       ]
   legs.push({
     opening,
@@ -282,7 +281,7 @@ for (let i = 0; i < 5; i++) {
     takeoff,
     success,
     sprint,
-    end: success + travel(sprint, t.correct + transitionTime(i)).distance,
+    end: success + travel(sprint, runTime).distance,
   })
 }
 export const gate = legs[4].success + 3.4
@@ -361,8 +360,10 @@ export function pose(stage, phase, age, duration = answerWindow) {
       return m(l.takeoff, riverMiss, age)
     }
     case 'CORRECT':
+    case 'VAULT':
+      return m(l.success, l.sprint, age)
     case 'TRANSITION':
-      return m(l.success, l.sprint, age + (phase === 'CORRECT' ? 0 : t.correct))
+      return m(l.success, l.sprint, age + t.correct)
     default:
       return { d: l.end, speed: 0 }
   }
@@ -415,7 +416,7 @@ export class Journey {
   next(time) {
     const p = this.phase,
       r = this.round
-    if (p === 'INTRO' || (p === 'TRANSITION' && this.stage < 4)) {
+    if (p === 'INTRO' || p === 'TRANSITION') {
       if (p === 'TRANSITION') {
         if (this.practice) return this.enter('RESULT', time)
         this.stage++
@@ -440,10 +441,13 @@ export class Journey {
     if (['SUSPENSE', 'PLUNGE', 'RESCUE', 'CROSSING', 'ARRIVAL'].includes(p)) {
       this.history.push({ ...r.question, side: r.side, ok: r.ok })
       this.score += r.points
-      return this.enter(r.ok ? 'CORRECT' : 'WRONG', time)
+      if (!r.ok) return this.enter('WRONG', time)
+      // At the last gate the doors and treasure are the reveal. Keep the
+      // whole approach on one clock, without a quiz stamp or fact panel.
+      return this.enter(p === 'ARRIVAL' ? 'VAULT' : 'CORRECT', time)
     }
     if (p === 'CORRECT') return this.enter('TRANSITION', time)
-    if (p === 'TRANSITION' && !this.practice) return this.enter('FINISH', time)
+    if (p === 'VAULT') return this.enter('FINISH', time)
     this.enter('RESULT', time)
   }
   limit() {
@@ -471,7 +475,9 @@ export class Journey {
       case 'CORRECT':
         return t.correct
       case 'TRANSITION':
-        return transitionTime(this.stage)
+        return t.transition
+      case 'VAULT':
+        return t.lastRun
       case 'WRONG':
         return lossDuration(this.stage)
       case 'FINISH':

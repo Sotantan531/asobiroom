@@ -414,7 +414,7 @@ with sync_playwright() as p:
                     if ms==1500:
                         snap(key+'-arrival')
         assert pg.locator('#explanation').is_hidden()
-        result = step(1,'CORRECT' if success else 'WRONG')
+        result = step(1,('VAULT' if stage==4 else 'CORRECT') if success else 'WRONG')
         assert result['win']==success and result['cliff']==(not success),result
         assert (result['score']>s['score'] if success else result['score']==s['score']),result
         if not args.dom:
@@ -436,7 +436,32 @@ with sync_playwright() as p:
                 print(key,'ice impact at 2860 ms,','ice palace 3120 ms, correct 5480 ms' if success else 'ice landing at 3120 ms',flush=True)
             else:
                 print(key,'splash at 2860 ms,','catch 3120 ms, rock hit 4580 ms, correct 5480 ms' if success else 'river loss at 3120 ms',flush=True)
-        if success:
+        if success and stage==4:
+            for ms in (0,140,460,1659,1660,2020,2960,4249):
+                vault = finish_phase(ms,'VAULT')
+                assert pg.locator('#stamp').is_hidden() and pg.locator('#reveal').is_hidden()
+                assert pg.locator('#goal').is_hidden() and pg.locator('#explanation').is_hidden()
+                assert vault['score']==result['score'] and vault['win']
+                if ms==460:
+                    snap(key+'-gate')
+                    tap('#pause')
+                    assert step(2400,'VAULT')['age']==vault['age'] and state()['paused']
+                    tap('#break [data-close]')
+                if ms==2960: snap(key+'-treasure')
+            step(1,'FINISH')
+            step(900,'FINISH')
+            assert pg.locator('#reveal strong').text_content()=='CLEARED'
+            assert pg.locator('#stamp').is_hidden() and pg.locator('#explanation').is_hidden()
+            assert pg.locator('#progress .done').count()==(1 if s['practice'] else 5)
+            snap(key+'-clear' if s['practice'] else 'finish')
+            if s['practice']:
+                tap('#skip')
+                assert pg.locator('#result h2').inner_text()=='練習結果'
+            else:
+                finish_phase(2500,'RESULT')
+            assert state()['phase']=='RESULT' and state()['score']==result['score']
+            assert pg.locator('#log small').last.text_content()==s['q']['note']
+        elif success:
             step(460,'CORRECT')
             assert pg.locator('#stamp').is_visible()
             if not args.dom:
@@ -456,14 +481,7 @@ with sync_playwright() as p:
             if stage==3:
                 finish_phase(1200,'TRANSITION')
                 snap(key+'-temple-approach')
-            if stage==4:
-                finish_phase(2590,'FINISH')
-                step(900,'FINISH')
-                assert pg.locator('#reveal strong').text_content()=='CLEARED'
-                snap('finish')
-                finish_phase(2500,'RESULT')
-            else:
-                finish_phase(3540,'RESULT' if s['practice'] else 'RUNNING')
+            finish_phase(3540,'RESULT' if s['practice'] else 'RUNNING')
             assert pg.locator('#explanation').is_hidden()
         else:
             delay = [1570,1850,1520,0,0][stage]
@@ -676,6 +694,15 @@ with sync_playwright() as p:
         choose(-s['right'],['tap','click','screen','swipe','arrow'][i])
         reveal(i,False)
         assert '未選択' not in pg.locator('#log').inner_text()
+        tap('#result [data-home]')
+        step(1650,'HOME')
+        assert pg.locator('#best').inner_text()==best
+    for ice in (False,True):
+        tap('#practice')
+        tap('#stages [data-stage="4"]'+('[data-ice]' if ice else ':not([data-ice])'))
+        s = ask(4,True)
+        choose(s['right'],'tap')
+        reveal(4,True)
         tap('#result [data-home]')
         step(1650,'HOME')
         assert pg.locator('#best').inner_text()==best

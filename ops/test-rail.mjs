@@ -35,7 +35,6 @@ import {
   mouth,
   pose,
   riverRail,
-  transitionTime,
   waterDepth,
   tuning,
   valley,
@@ -326,7 +325,15 @@ test('one fair draw covers both middle questions, including their forks and the 
     assert.equal(dice.mock.callCount(), index + 1)
     for (const i of [2, 3]) assert(phases.some(([stage, p]) => stage === i && p === 'SUSPENSE'))
     assert(phases.some(([stage, p]) => stage === 3 && p === 'RESCUE'))
-    assert.equal(phases.at(-1)[1], 'FINISH')
+    assert.deepEqual(
+      phases.filter(([, p]) => p === 'CORRECT').map(([i]) => i),
+      [0, 1, 2, 3],
+    )
+    assert.deepEqual(phases.slice(-3), [
+      [4, 'ARRIVAL'],
+      [4, 'VAULT'],
+      [4, 'FINISH'],
+    ])
   }
   for (const stage of [2, 3])
     for (const ice of [false, true]) {
@@ -1182,8 +1189,14 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
         assert(j.frame(t - 1).d > shrine)
       }
     }
-    if (phase === 'CORRECT' || phase === 'WRONG') {
-      assert.equal(phase === 'CORRECT', expected)
+    if (phase === 'CORRECT' || phase === 'VAULT' || phase === 'WRONG') {
+      assert.equal(phase, expected ? (stage === 4 ? 'VAULT' : 'CORRECT') : 'WRONG')
+      if (phase === 'VAULT') {
+        assert.equal(duration, 4250)
+        assert.equal(log.at(-2), 'ARRIVAL')
+        near(j.frame(since).speed, tuning.bridgePace)
+        near(j.frame(t).speed, 0)
+      }
       assert.equal(j.frame(since).cliff, !expected)
       const result = j.history.at(-1)
       assert.equal(result.id, j.q.id)
@@ -1207,7 +1220,10 @@ function journey({ miss = -1, empty = false, practice = -1 }) {
   assert.equal(j.score, score)
   assert.equal(j.history.length, practice >= 0 ? 1 : miss < 0 ? 5 : miss + 1)
   assert.equal(j.history.length, answers)
-  assert.equal(log.filter((p) => p === 'FINISH').length, practice < 0 && miss < 0 ? 1 : 0)
+  const cleared = (practice < 0 || practice === 4) && miss < 0
+  assert.equal(log.filter((p) => p === 'FINISH').length, Number(cleared))
+  assert.equal(log.filter((p) => p === 'VAULT').length, Number(cleared))
+  if (cleared) assert.deepEqual(log.slice(-4), ['ARRIVAL', 'VAULT', 'FINISH', 'RESULT'])
   assert.equal(log.filter((p) => p === 'WRONG').length, miss < 0 ? 0 : 1)
   assert.equal(
     log.filter((p) => p === 'PLUNGE').length,
@@ -1305,7 +1321,7 @@ test('first-person lens stays at rider height, keeps a steady field of view at s
     near(cam.position.distanceTo(center(f.d)), tuning.eye)
     const base = cam.fov
     assert(base >= 60 && base < 75)
-    frame('CORRECT', 1.2)
+    frame(stage === 4 ? 'VAULT' : 'CORRECT', 1.2)
     if (stage !== 4) near(cam.fov, base)
     else assert(cam.fov < base)
     const loss = frame(stage === 3 ? 'PLUNGE' : 'WRONG', stage < 4 ? 1.74 : 1.3)
@@ -1387,8 +1403,7 @@ for (const side of [-1, 1]) {
           ['PLUNGE', tuning.plunge],
           ['RESCUE', 2.36],
           ['WRONG', lossDuration(stage)],
-          ['CORRECT', 1.66],
-          ['TRANSITION', transitionTime(stage)],
+          ...successPhases(stage),
         ]) {
           if ((phase === 'PLUNGE' || phase === 'RESCUE') && stage !== 3) continue
           for (let i = 0; i / 40 < span; i++) {
@@ -1525,7 +1540,7 @@ test('Q5 decelerates once at the bridge, rolls slowly to the vault and stops at 
     near(pose(4, 'ARRIVAL', age).d, leg.takeoff + 4.5 * age)
     assert(pose(4, 'WRONG', age).d < gate - 13)
   }
-  near(pose(4, 'TRANSITION', 2.59).speed, 0)
+  near(pose(4, 'VAULT', 4.25).speed, 0)
   near(pose(4, 'WRONG', 1.42).speed, 0)
 })
 
@@ -1564,7 +1579,7 @@ test('after lock, every ride turns for 3.5 s then runs straight for 1.5 s before
       }
       near(leg.straight, leg.fork + 78.75)
       assert(at(4501, 'SUSPENSE').d > leg.straight)
-      const verdict = success ? 'CORRECT' : 'WRONG'
+      const verdict = success ? (stage === 4 ? 'VAULT' : 'CORRECT') : 'WRONG'
       at(5999, 'SUSPENSE')
       if (stage === 3) {
         near(at(6000, 'PLUNGE').age, 0)
@@ -1735,6 +1750,15 @@ test('the rider banks early, relaxes through the bend and levels before the stra
   }
 })
 
+function successPhases(stage) {
+  return stage === 4
+    ? [['VAULT', tuning.lastRun]]
+    : [
+        ['CORRECT', tuning.correct],
+        ['TRANSITION', tuning.transition],
+      ]
+}
+
 // Start after the verdict. Q4 looks down during the plunge, but
 // must have settled by CORRECT. Include every seam through the next prompt.
 function* afterCorrect(stage, step) {
@@ -1747,8 +1771,7 @@ function* afterCorrect(stage, step) {
       ]
   let elapsed = 0
   for (const [zone, phase, duration] of [
-    [stage, 'CORRECT', tuning.correct],
-    [stage, 'TRANSITION', transitionTime(stage)],
+    ...successPhases(stage).map(([phase, span]) => [stage, phase, span]),
     ...onward,
   ]) {
     const count = Math.ceil(duration / step)
@@ -1784,8 +1807,8 @@ test('all 32 wins hold the selected heading with the suspension applied about th
             stage === 4
               ? shot.phase === 'FINISH'
                 ? 1
-                : shot.phase === 'TRANSITION'
-                  ? smooth((shot.age - 1.56) / 1.03)
+                : shot.phase === 'VAULT'
+                  ? smooth((shot.age - 3.22) / 1.03)
                   : 0
               : 0
           const tilt = 0.042 + 0.205 * vault
@@ -1984,9 +2007,8 @@ test('the 19 m headlight never gives away a verdict, and the submerged curve get
       ['SUSPENSE', legs[stage].hold],
       ['PLUNGE', tuning.plunge],
       ['RESCUE', tuning.rescue],
-      ['CORRECT', tuning.correct],
+      ...successPhases(stage),
       ['WRONG', lossDuration(stage)],
-      ['TRANSITION', transitionTime(stage)],
       ['FINISH', tuning.finish],
       ['RESULT', 4],
     ]) {

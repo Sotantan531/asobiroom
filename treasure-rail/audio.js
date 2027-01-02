@@ -661,12 +661,11 @@ export function createAudio() {
           play('breach', 0, hit - 0.102)
         }
       }
-      if (phase === 'CORRECT') {
-        foley('rightBell', age - verdictCue.hit)
-        if (stage === 4) {
-          play('gate')
-          play('victory')
-        }
+      if (phase === 'CORRECT') foley('rightBell', age - verdictCue.hit)
+      if (phase === 'VAULT') {
+        play('gate')
+        play('victory')
+        foley('scatter', age - tuning.coins)
       }
       if (phase === 'WRONG') {
         const impact = age - contactTime(stage)
@@ -696,10 +695,7 @@ export function createAudio() {
           }
         }
       }
-      if (phase === 'TRANSITION') {
-        foley('facts', age - verdictCue.bell)
-        if (stage === 4) foley('scatter', age - (2.96 - tuning.correct))
-      }
+      if (phase === 'TRANSITION') foley('facts', age - verdictCue.bell)
       if (phase === 'FINISH') {
         play('open')
         foley('shower', age)
@@ -788,7 +784,7 @@ export function createAudio() {
     const lock = phase === 'ANSWER_LOCKED'
     const bridge = phase === 'CROSSING',
       arrival = phase === 'ARRIVAL'
-    const slow = bridge || arrival || (stage === 4 && (wrong || sprint))
+    const slow = bridge || arrival || phase === 'VAULT' || (stage === 4 && wrong)
     const quiet = rescue
       ? 1 - 0.77 * smooth((age - tuning.rescue + 0.51) / 0.29)
       : hold && stage !== 4

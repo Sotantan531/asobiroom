@@ -101,32 +101,35 @@ with sync_playwright() as p:
    step(410,'CORRECT')
    shot('shrine-correct')
    step(1250,'TRANSITION')
-  elif i in [0,4]:
-   if i==4:
-    for ms,name in [(800,'bridge-start'),(2000,'bridge'),(1799,'bridge-end')]:
-     span=step(ms,'CROSSING')
-     assert span['speed']==4.5 and not span['win'] and span['score']==state['score'],span
-     shot(name)
-    near=step(1501,'ARRIVAL')
-    assert near['speed']==4.5 and not near['win'] and near['score']==state['score'],near
-    shot('arrival')
-    result=step(1500,'CORRECT')
-    assert result['win'] and result['score']>state['score'],result
+  elif i==4:
+   for ms,name in [(800,'bridge-start'),(2000,'bridge'),(1799,'bridge-end')]:
+    span=step(ms,'CROSSING')
+    assert span['speed']==4.5 and not span['win'] and span['score']==state['score'],span
+    shot(name)
+   near=step(1501,'ARRIVAL')
+   assert near['speed']==4.5 and not near['win'] and near['score']==state['score'],near
+   shot('arrival')
+   result=step(1500,'VAULT')
+   assert result['win'] and result['score']>state['score'],result
+   for ms,name in [(360,'gate'),(1700,'treasure'),(3040,'clear')]:
+    step(ms,'VAULT' if name!='clear' else 'FINISH')
+    assert pg.locator('#stamp').is_hidden() and pg.locator('#explanation').is_hidden()
+    assert pg.locator('#reveal').is_visible()==(name=='clear')
+    shot(name)
+   assert pg.locator('#reveal strong').text_content()=='CLEARED'
+   state=step(1650,'RESULT')
+   assert state['score']>=5000
+   shot('result')
+   continue
+  elif i==0:
    step(360,'CORRECT')
-   shot('gate' if i else 'correct')
+   shot('correct')
    step(1300,'TRANSITION')
   else:step(1660,'TRANSITION')
   step(400,'TRANSITION')
   assert pg.locator('#explanation').is_visible() and pg.locator('#stamp').is_hidden()
   shot('explanation'+str(i+1))
-  if i==4:
-   step(3040,'FINISH')
-   assert pg.locator('#reveal strong').text_content()=='CLEARED'
-   shot('clear')
-   state=step(1650,'RESULT')
-   assert state['score']>=5000
-   shot('result')
-  elif i in (1,3):
+  if i in (1,3):
    step(2440,'TRANSITION')
    shot('daylight' if i==1 else 'shrine')
    step(700,'RUNNING')

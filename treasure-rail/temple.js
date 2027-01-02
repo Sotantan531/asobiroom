@@ -215,12 +215,12 @@ export function createTemple() {
   function update({ s, time, phase, age, reduced, comfort, ice, forkSide = 0 }) {
     uniforms.winter.value = ice ? 1 : 0
     if (s < -40) phase = 'APPROACH'
-    const won = phase === 'TRANSITION' || phase === 'FINISH' || s > 0
-    const opening = won ? 1 : phase === 'CORRECT' ? ease((age - 0.04) / 0.563) : 0
+    const won = phase === 'FINISH' || s > 0
+    const opening = won ? 1 : phase === 'VAULT' ? ease((age - 0.04) / 0.563) : 0
     const stroke =
       phase === 'ARRIVAL'
         ? ease((age - tuning.arrival + 0.55) / 0.55)
-        : phase === 'CORRECT'
+        : phase === 'VAULT'
           ? 1 - ease(age * 2.98)
           : 0
     const drop = phase === 'WRONG' ? age : 0
@@ -347,7 +347,7 @@ export function createTemple() {
     gem.position.y = 2.849 + reveal * (0.953 + (steady ? 0 : 0.099 * Math.sin(time * 2.93)))
     gem.rotation.y = steady ? 0.25 : time * 1.06
     gem.scale.setScalar(Math.max(0.0001, reveal))
-    reward.update(age + (phase === 'FINISH' ? tuning.lastRun : tuning.correct), steady)
+    reward.update(age + (phase === 'FINISH' ? tuning.lastRun : 0), steady)
   }
   function dispose() {
     disposed = true

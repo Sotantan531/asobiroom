@@ -513,10 +513,12 @@ mix = '''async ({mode,route}) => {
   if(rollShots.length!==score.filter(s=>s.gap!=null).length)
     throw Error('Duplicate or unexpected drum roll')
   const victories=eventsPlayed.filter(e=>!e.loop&&e.offset===17.92)
-  const finalStamp=timeline.find(p=>p.phase==='CORRECT'&&p.stage===4)
-  if(victories.length!==Number(!!finalStamp) ||
-     (finalStamp && Math.abs(victories[0].when-finalStamp.time)>1/rate))
-    throw Error('Victory must start with final stamp')
+  if(timeline.some(p=>p.stage===4 && ['CORRECT','TRANSITION'].includes(p.phase)))
+    throw Error('The final must not play the quiz bell or explanation')
+  const vault=timeline.find(p=>p.phase==='VAULT')
+  if(victories.length!==Number(!!vault) ||
+     (vault && Math.abs(victories[0].when-vault.time)>1/rate))
+    throw Error('Victory must start with the vault doors')
   const peaks=[]
   const peak=(start,end)=>{
     let p=0
@@ -553,7 +555,7 @@ mix = '''async ({mode,route}) => {
       return sum/((b-a)*energy(a,b))
     }
     for(const {part,when,end,hit:recorded} of score){
-      const stamp=timeline.find(p=>p.phase==='CORRECT' && p.stage===part)
+      const stamp=timeline.find(p=>p.phase===(part===4?'VAULT':'CORRECT') && p.stage===part)
       if(!stamp || peak(when+.05,when+.9)<.04 || peak(end-.22,end-.12)<.018 ||
           peak(end+.012,stamp.time-.002)>.00001 || peak(stamp.time,stamp.time+.6)<.04)
         throw Error('Missing phrase, accent, silence or restart '+JSON.stringify({part,when,end,stamp}))
@@ -570,7 +572,7 @@ mix = '''async ({mode,route}) => {
     }
   }
   for(const {phase,time,stage,onset} of timeline) {
-    if(phase==='CORRECT'||phase==='WRONG') {
+    if(phase==='CORRECT'||phase==='VAULT'||phase==='WRONG') {
       // A failed fourth ice dive has already hit the surface once. The
       // camera comes up quietly. Its next accent belongs to the letters.
       const mark=winter && stage===3 && phase==='WRONG' ? onset+tuning.gameOver : time
@@ -581,7 +583,7 @@ mix = '''async ({mode,route}) => {
   // New arrivals must be silent on the wrong path. Compare sample launch
   // times (including any offset for a late frame) to the simulation clock.
   for (const [duration,stage,phase,delay] of [
-    [.91,3,'RESCUE',winter?.037:tuning.rockHit], [1.27,4,'TRANSITION',2.96-tuning.correct], [1.89,4,'FINISH',0],
+    [.91,3,'RESCUE',winter?.037:tuning.rockHit], [1.27,4,'VAULT',2.96], [1.89,4,'FINISH',0],
   ]) {
     const markers=timeline.filter(p=>p.phase===phase && p.stage===stage)
     const clips=eventsPlayed.filter(e=>!e.loop && Math.abs(e.duration-duration)<.0001)
@@ -819,8 +821,10 @@ mix = '''async ({mode,route}) => {
     final={start,verdict,wood:wood.length,iron:iron.length,crack:crack.length,
            before:previous.gain,onBridge:slow.at(-1).gain}
     if(mode==='win') {
-      if(crack.length||Math.abs(at('CORRECT')-verdict-3)>1e-6||!at('CORRECT'))
+      if(crack.length||Math.abs(at('VAULT')-verdict-3)>1e-6||!at('VAULT'))
         throw Error('Bridge success should cross slowly for 3 more seconds')
+      if(!at('FINISH')||Math.abs(at('FINISH')-at('VAULT')-4.25)>1e-6)
+        throw Error('Treasure should play straight through to CLEARED')
       window.bridgeControl=[0,1].map(c=>output.getChannelData(c).slice())
     } else {
       if(crack.length!==1 || Math.abs(crack[0].when-verdict)>.017 || at('ARRIVAL'))
