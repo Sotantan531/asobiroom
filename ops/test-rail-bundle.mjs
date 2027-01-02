@@ -1,14 +1,22 @@
 // Verify that the private Worker returns the exact build assets, no real traffic.
-// node ops/test-rail-bundle.mjs <bundle.mjs> <git revision> [local staging folder]
+// node ops/test-rail-bundle.mjs <bundle.mjs> <git revision> [local staging folder] [private audio folder]
 import fs from 'node:fs'
 import path from 'node:path'
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { bank, choose } from '../treasure-rail/quiz.mjs'
-const [bundle, rev, target] = process.argv.slice(2)
+const [bundle, rev, target, previewAudio] = process.argv.slice(2)
 const worker = (await import(pathToFileURL(bundle))).default
 const files = JSON.parse(fs.readFileSync(bundle, 'utf8').split('\n')[1].slice('const files='.length, -1))
 const base = 'https://rail-assets.invalid'
+const overrides = new Map()
+if (previewAudio) {
+  overrides.set('/score.js', 'ops/rail-preview/score.js')
+  for (const name of ['expedition.mp3', 'roll.mp3']) {
+    overrides.set('/' + name, path.join(previewAudio, name))
+  }
+  for (const name of overrides.keys()) assert(files[name], name)
+}
 // No orphan art or missing comparison cards, including the SVG diagrams.
 const expectedArt = new Set()
 for (const row of bank.flat()) {
@@ -33,13 +41,12 @@ for (const name of Object.keys(files)) {
   assert.match(res.headers.get('Cache-Control'), /no-store/)
   assert.match(res.headers.get('X-Robots-Tag'), /noindex/)
   const data = Buffer.from(await res.arrayBuffer())
-  const ref = fs.readFileSync(
-    name === '/asobi-runtime.js'
-      ? 'asobi-runtime.js'
-      : name.startsWith('/vendor/')
-        ? 'billiards' + name
-        : 'treasure-rail' + name,
-  )
+  const local = name === '/asobi-runtime.js'
+    ? 'asobi-runtime.js'
+    : name.startsWith('/vendor/')
+      ? 'billiards' + name
+      : 'treasure-rail' + name
+  const ref = fs.readFileSync(overrides.get(name) ?? local)
   const content = name.endsWith('.js')
     ? Buffer.from(ref.toString().replaceAll('../billiards/vendor/', './vendor/'))
     : name.endsWith('.html')

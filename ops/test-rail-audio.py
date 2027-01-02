@@ -18,28 +18,32 @@ parser.add_argument('--dive', type=Path, help='Export the fourth practice dive a
 parser.add_argument('--bridge', type=Path, help='Export the fifth right-turn win and loss to a folder')
 parser.add_argument('--gameover', type=Path, help='Export right-turn lava, river and dungeon losses up to the results screen')
 parser.add_argument('--port', type=int, default=3022)
+parser.add_argument('--preview', action='store_true', help='Test the unpacked private DEV build at /dev/treasure-rail/')
 parser.add_argument('--route', default='LRLRL', help='Five correct sides, in order (L or R)')
 args = parser.parse_args()
 if len(args.route) != 5 or set(args.route) - set('LR'):
     parser.error('--route requires five letters, each L or R')
-base = f'http://127.0.0.1:{args.port}/treasure-rail/'
+base = f'http://127.0.0.1:{args.port}/' + ('dev/' if args.preview else '') + 'treasure-rail/'
 shell = '''<!doctype html><html><head><link rel="icon" href="data:,"></head>
 <body><script src="../asobi-runtime.js"></script></body></html>'''
 
-# Exercise the real shared mixer in an isolated page. The eight original
+if args.preview:
+    shell = shell.replace('../asobi-runtime.js', './asobi-runtime.js')
+
+# Exercise the real shared mixer in an isolated page. The eight
 # recordings must decode only once even when several input gestures unlock it.
 start = '''async () => {
   const {createAudio} = await import('./audio.js')
   const {Journey,legs,tuning,launchTime,contactTime,boardTime} = await import('./ride.mjs')
   const {lens,routeFrame} = await import('./course.js')
-  const {PerspectiveCamera} = await import('../billiards/vendor/three.module.min.js')
+  const {PerspectiveCamera} = await import(preview?'./vendor/three.module.min.js':'../billiards/vendor/three.module.min.js')
   window.game = {createAudio,Journey,legs,tuning,launchTime,contactTime,boardTime,lens,routeFrame,PerspectiveCamera}
   const decode = OfflineAudioContext.prototype.decodeAudioData
   window.clips = []
   OfflineAudioContext.prototype.decodeAudioData = async function(bytes) {
     const result = await decode.call(this,bytes)
     if (Math.abs(result.duration - 4.4)<.1) window.wheelBuffer=result
-    if (Math.abs(result.duration - 3.5)<.05) window.rollBuffer=result
+    if (Math.abs(result.duration - (preview?10.04:3.5))<.05) window.rollBuffer=result
     if (Math.abs(result.duration - 2.6)<.05) window.jingleBuffer=result
     clips.push(result.duration)
     return result
@@ -88,8 +92,9 @@ start = '''async () => {
       shots.set(this,shot)
     }
     if(window.musicSources && this.buffer?.duration>50) {
-      if(!this.loop || this.loopEnd-this.loopStart!==12 || offset!==this.loopStart)
-        throw Error('Each stage must loop its eight bars')
+      if(!this.loop || (preview ? this.loopEnd-this.loopStart<11 || this.loopEnd>this.buffer.duration ||
+          offset>this.loopStart : this.loopEnd-this.loopStart!==12 || offset!==this.loopStart))
+        throw Error('Incorrect stage loop or pickup')
       const cue={source:this,gain:gains.get(this),when,offset}
       musicSources.push(cue)
       shots.set(this,cue)
@@ -100,7 +105,7 @@ start = '''async () => {
       shots.set(this,shot)
     }
     if(this.buffer && this.buffer===window.rollBuffer) {
-      if(this.loop || this.playbackRate.value!==1) throw Error('Drum roll must play once at 160 BPM')
+      if(this.loop || this.playbackRate.value!==1) throw Error('Closing cue must play once at normal speed')
       const shot={when,offset}
       rollShots.push(shot)
       shots.set(this,shot)
@@ -254,8 +259,9 @@ late_score = '''async () => {
     const drums=rollShots.slice(before)
     if(drums.length!==Number(mode==='leave'||mode==='join'))
       throw Error('Unexpected late drum count '+mode)
+    const tail=preview?9.22:3.245
     if(mode==='join' && (drums[0].offset<1 || drums[0].when!==now ||
-        Math.abs(now-drums[0].offset+3.245-stop)>1/32000))
+        Math.abs(now-drums[0].offset+tail-stop)>(preview ? .095 : 1/32000)))
       throw Error('Late roll played from the beginning')
     if(mode==='leave' ? !(cue.end<=now+.041) : cue.end!==stop)
       throw Error('Score stopped at the wrong time '+mode)
@@ -264,6 +270,27 @@ late_score = '''async () => {
        !data.subarray(Math.floor((cue.end-.32)*32000)).some(x=>Math.abs(x)>.015))
       throw Error('Missing accent or trailing audio '+mode)
     results.push([mode,cue.end])
+  }
+  if(preview) {
+    // The cold download may finish after the planned crossfade. Exercise
+    // the first two movements without a pre-loop pickup on a real decoder.
+    for(const stage of [0,1]) {
+      const ctx=new OfflineAudioContext(2,32000*3,32000)
+      const play=scorePlayer(ctx,ctx.destination)
+      const before=rollShots.length
+      const late={...frame(4.35),stage}
+      play(late,null,.58,rollBuffer)
+      play(late,tune,.58,rollBuffer)
+      play(late,tune,.58,rollBuffer)
+      const data=(await ctx.startRendering()).getChannelData(0)
+      const [close]=rollShots.slice(before)
+      if(rollShots.length!==before+1 || !close || close.when!==0 || close.offset<7 ||
+        !(close.end>=1.309 && close.end<=1.501) || close.end!==musicSources.at(-1).end ||
+        !data.subarray(3200,38000).some(x=>Math.abs(x)>.08) ||
+        data.subarray(49000).some(x=>x!==0))
+        throw Error('A delayed main cue missed the verdict in movement '+stage)
+      results.push(['cold '+stage,close.end])
+    }
   }
   return results
 }'''
@@ -437,22 +464,43 @@ mix = '''async ({mode,route}) => {
         throw Error('Cue ringing past lock '+JSON.stringify({cue,lock,mode}))
     }
   }
-  const entrances=[48,0,12,24,36]
+  const entrances=preview?[6.8637,29.4237,51.9597,63.9517,81.0677]:[48,0,12,24,36]
   const requests=timeline.filter((p,i)=>p.phase==='INTRO' ||
-    (p.phase==='RUNNING' && !['TRANSITION','INTRO'].includes(timeline[i-1]?.phase)) ||
+    (p.phase==='RUNNING' && (!['TRANSITION','INTRO'].includes(timeline[i-1]?.phase) ||
+      (preview && mode==='skip'))) ||
     (p.phase==='CORRECT' && p.stage<4))
   if(musicSources.length!==requests.length)
     throw Error('Unexpected BGM count '+musicSources.length+' vs '+JSON.stringify(requests))
   const score=musicSources.map(({when,offset,end,source},i)=>{
     const req=requests[i]
     const part=req.stage+Number(req.phase==='CORRECT')
-    if(offset!==entrances[part] || Math.abs(when-req.time)>1/rate ||
+    const intro=preview && req.phase==='INTRO'
+    if(offset!==(intro?0:entrances[part]) || Math.abs(when-(intro?req.onset+3.106:req.time))>1/rate ||
         source.playbackRate.value!==1 || source.buffer!==musicSources[0].source.buffer)
       throw Error('Wrong movement, clock or recording '+JSON.stringify({req,when,offset,mode}))
+    if(preview && (source.loopStart!==[6.8637,29.4237,52.6577,69.6877,86.6747][part] ||
+        source.loopEnd!==[29.4237,51.9597,63.9517,81.0677,97.9947][part]))
+      throw Error('A question can run into its neighbour')
+    if(intro && mode==='skip' && !(end<when && end===requests[1].time))
+      throw Error('A skipped drop survived its cancellation')
     const hold=timeline.find(p=>p.phase==='SUSPENSE' && p.stage===part && p.time>when)
     const verdict=hold && hold.onset+tuning.suspense+(part===4?tuning.crossing:0)
     const gap=hold && verdict-end
-    if(hold) {
+    let hit
+    if(hold && preview) {
+      const roll=rollShots[i]
+      const seek=[5.82,5.12,4.42,3.71,.17][part]-.095
+      if(!roll || Math.abs(roll.offset-seek)>1/rate || end!==roll.end)
+        throw Error('Incorrect build-up '+JSON.stringify({roll,part,mode,end}))
+      hit=roll.when+8.68-roll.offset
+      const anchor=when-offset+source.loopStart+.074
+      const length=source.loopEnd-source.loopStart
+      const beat=length/Math.round(length/.353)
+      const pulse=(roll.when+.095-anchor)/beat
+      if(!(gap>=.149 && gap<=.341 && end-hit>.44 && end-hit<.64) ||
+         Math.abs(pulse-Math.round(pulse))>.00001)
+        throw Error('Missed pulse, tail or silence '+JSON.stringify({roll,part,when,end,hit,pulse,gap,mode}))
+    } else if(hold) {
       const roll=rollShots[i]
       const pulse=(end-when-.022-.22)/.1875
       if(!(gap>=.159 && gap<=.348) || Math.abs(pulse-Math.round(pulse))>.00001)
@@ -460,7 +508,7 @@ mix = '''async ({mode,route}) => {
       if(!roll || roll.offset!==0 || roll.end!==end || Math.abs(end-roll.when-3.245)>1/rate)
         throw Error('Drums out of sync '+JSON.stringify({part,when,end,roll,mode}))
     }
-    return {part,when,offset,end,gap}
+    return {part,when,offset,end,hit,gap}
   })
   if(rollShots.length!==score.filter(s=>s.gap!=null).length)
     throw Error('Duplicate or unexpected drum roll')
@@ -504,17 +552,20 @@ mix = '''async ({mode,route}) => {
       }
       return sum/((b-a)*energy(a,b))
     }
-    for(const {part,when,end} of score){
+    for(const {part,when,end,hit:recorded} of score){
       const stamp=timeline.find(p=>p.phase==='CORRECT' && p.stage===part)
       if(!stamp || peak(when+.05,when+.9)<.04 || peak(end-.22,end-.12)<.018 ||
           peak(end+.012,stamp.time-.002)>.00001 || peak(stamp.time,stamp.time+.6)<.04)
         throw Error('Missing phrase, accent, silence or restart '+JSON.stringify({part,when,end,stamp}))
-      const hit=end-.22
+      const hit=recorded??end-.22
       const opening=energy(hit-3,hit-1.5)
       const finish=energy(hit-.75,hit+.125)
       if(!(finish>opening*1.6 && energy(hit,hit+.125)>opening*1.6))
         throw Error('Weak crescendo or accent '+JSON.stringify({part,opening,finish}))
-      if(!(brightness(hit+.055,hit+.18)<.32*brightness(hit-.75,hit-.375)))
+      if(preview) {
+        if(!(energy(hit+.32,end)<.35*energy(hit,hit+.12)))
+          throw Error('Missing room decay at '+part)
+      } else if(!(brightness(hit+.055,hit+.18)<.32*brightness(hit-.75,hit-.375)))
         throw Error('Cymbal wash was not pulled back on the last hit of part '+part)
     }
   }
@@ -843,6 +894,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path='/usr/bin/chromium',
                                  args=['--autoplay-policy=no-user-gesture-required'])
     page = browser.new_page()
+    page.add_init_script('window.preview=' + json.dumps(args.preview))
     errors = []
     page.on('pageerror', lambda err: errors.append(str(err)))
     page.on('response', lambda res: errors.append((res.status, res.url)) if res.status >= 400 else None)
@@ -852,7 +904,8 @@ with sync_playwright() as pw:
     page.wait_for_function('clips.length===8')
     result = page.evaluate(lifecycle)
     print(result)
-    for actual, expected in zip(sorted(result['clips']), (2.6, 3.5, 4.4, 6.8, 15, 24, 26, 60), strict=True):
+    lengths = (2.6, 4.4, 6.8, 10.04, 15, 24, 26, 98.15) if args.preview else (2.6, 3.5, 4.4, 6.8, 15, 24, 26, 60)
+    for actual, expected in zip(sorted(result['clips']), lengths, strict=True):
         assert abs(actual - expected) < 0.1, result
     print('Late score and cancellation', page.evaluate(late_score))
     for mode, seconds in [('win', 37), ('lose', 30), ('bridge-timeout', 35),

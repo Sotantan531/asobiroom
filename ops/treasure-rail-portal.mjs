@@ -1,6 +1,6 @@
 // Refresh only the authenticated rail preview and its DEV listing.
 export function updateRail(source, build, bytes, updated) {
-  const previous = '4b6cc0afd80d15e49194fbcc444d50aca8da8613'
+  const previous = '5ec9cf410dcc1e13b90af83928052ee62d4f16e0'
   if (
     !/^[0-9a-f]{40}$/.test(build) ||
     !Number.isSafeInteger(bytes) ||
@@ -29,9 +29,9 @@ export function updateRail(source, build, bytes, updated) {
       JSON.stringify({ 'treasure-rail': { updated: date, changes, bytes: size, revision } }),
     ).slice(2, -2)
   const old = info(
-    '2027-01-01T20:23:37.000Z',
-    '選択肢が飛び出す瞬間に音が駆け上がります。正解すると赤と金の文字が光り、鎖をかけた板に答えの解説が出ます。洞窟の石の門、密林の木々、氷壁のつらら、神殿と氷の城の回廊も作り込みました。',
-    8910679,
+    '2027-01-02T03:11:46.000Z',
+    '左右の選択肢が正面を向いたまま、奥からまっすぐゆっくり大きくなります。札が止まってから5カウントが始まります。',
+    8910599,
     previous,
   )
   for (const key of [row, cover, old]) once(source, key)
@@ -42,7 +42,7 @@ export function updateRail(source, build, bytes, updated) {
       old,
       info(
         updated,
-        '左右の選択肢が正面を向いたまま、奥からまっすぐゆっくり大きくなります。札が止まってから5カウントが始まります。',
+        '急降下から第1問へ曲がつながり、正解を重ねるごとに演奏が盛り上がります。判定の直前に最後の連打が響きます。',
         bytes,
         build,
       ),

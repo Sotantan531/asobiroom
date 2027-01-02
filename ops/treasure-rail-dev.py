@@ -1,13 +1,29 @@
 """Pack a single isolated module for the authenticated DEV portal. Writes to stdout."""
 from pathlib import Path
 from base64 import b64encode
-import gzip,json,sys,re
+import gzip,hashlib,json,sys,re
 from mimetypes import guess_type
 root=Path(__file__).resolve().parents[1]
 base=root/'treasure-rail'
 if not re.fullmatch('[0-9a-f]{40}',sys.argv[1]):raise ValueError('expected 40-character build id')
 assets={}
+# Only the authenticated preview can opt in to a supplied private take.
+# Its MP3s live outside git. The regular build always uses the original score.
+overrides={}
+if len(sys.argv)>2:
+    if len(sys.argv)!=4 or sys.argv[2]!='--preview-audio':
+        raise ValueError('expected --preview-audio PRIVATE_DIRECTORY')
+    source=Path(sys.argv[3]).resolve()
+    if source.is_relative_to(root):
+        raise ValueError('keep the private take outside the repository')
+    overrides['score.js']=root/'ops/rail-preview/score.js'
+    for name,checksum in json.loads((root/'ops/rail-preview/assets.json').read_text()).items():
+        file=source/name
+        if hashlib.sha256(file.read_bytes()).hexdigest()!=checksum:
+            raise ValueError('wrong preview edit: '+name)
+        overrides[name]=file
 def add(name,p):
+    p=overrides.get(name,p)
     data=p.read_bytes()
     if p.suffix=='.html':
         data=data.replace(b'../asobi-runtime.js',b'./asobi-runtime.js')
