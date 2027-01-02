@@ -1,0 +1,115 @@
+{
+  "game": "ore-sushi",
+  "title": "俺は回転寿司。",
+  "dateJST": "2027-01-02",
+  "phase": "pre-release",
+  "scope": "通常モードの新規公開。ボス練習は認証付きの開発環境だけに残す。公開DBの移行・手動更新・試験投稿を含まない。",
+  "revision": "b89e047d9aab796181f4c7853bbb2cb516568f78",
+  "base": "2a13665f23989de66fdaff08d6a36af3762bea01",
+  "environment": "Node 24, Playwright Chromium (Linux software WebGL), in-memory SQLite and local workerd / Miniflare. Shared deployment settings inspected without updating data.",
+  "play": "https://asobiroom.net/ore-sushi/",
+  "guide": "https://asobiroom.net/guides/ore-sushi/",
+  "commands": [
+    "node --test --test-isolation=none --test-reporter=spec ops/ore-sushi/test-*.mjs",
+    "python3 ops/ore-sushi/test-site.py",
+    "python3 scripts/generate_sitemap.py --check",
+    "python3 scripts/check_public_site.py",
+    "python3 ops/test-practices.py --browser /usr/bin/chromium",
+    "python3 ops/test-home-updates.py 4326"
+  ],
+  "checks": [
+    {
+      "item": "公開範囲",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "開発環境に先行配信し、配信中バージョンと全モジュールの内容を照合。公開版は新規の通常プレイと共通機能の差分に限定。練習の入口、相手選択、練習結果、専用画像や専用APIなし。"
+    },
+    {
+      "item": "ゲーム進行・速度・操作",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-pace、test-bosses などの8ファイル60テストが合格。全216組で入力を検証。通常プレイで赤い予告のみを使用し、4周目のボスを越えて5周完走、67回回避、11,915点。捕獲後の順位と再挑戦を確認。"
+    },
+    {
+      "item": "長時間の進行・限定品",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "同じゲーム処理を時間制御下のChromiumで50周、ボス12回突破、限定品7種、各種の捕獲・再挑戦・結果画像・Xの下書きを確認。公開側の記録試験でも全216組で計2,584周と646体のボスを確認。"
+    },
+    {
+      "item": "3Dと音声",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "寿司、皿、手の関節、人物、動物、レーンの継ぎ目をモデル試験と実際の画面で確認。端末内の動画・結果画像、共通音量とミュート、効果音のオフライン出力を検査。効果音と全体音量が各50%ならピークが25%、ミュートは0。"
+    },
+    {
+      "item": "共通UI・入力",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "test-site.py を実行。320×568、390×844、844×390、1280×720。お気に入り・シャリと皿の変更・共通ポーズ直後のEsc・タッチ同時押し・キー同時押し・リトライ・非公開の結果を検証。共通メニューを閉じてすぐのキー入力を取りこぼす問題を修正し再試験。"
+    },
+    {
+      "item": "プロフィール・スコア・不正抑止",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "初回開始と終了をサイト共通のユーザーでローカルの統計Workerへ送信。試験DBへの登録・総合・週間表示・ネタ別・同点・自己ベスト・非公開・改変・早過ぎる送信・二重投稿・別ユーザー・セッション取消・週の境界・途中失敗時の原子性を検証。"
+    },
+    {
+      "item": "D1互換性と負荷",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "既存の表・索引を読取専用で照合。マイグレーション不要。Workerの既存モジュールと設定を事前照合。workerdで本番と同じ配置を検査。試験データ2万人の順位集計で単純方式の16,301行から203行に減少。プレイ中に順位の定期送信なし。"
+    },
+    {
+      "item": "集計・管理画面・速報",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "ローカルで3プロフィール、開始4回、公開2回、クリア1回、合計45XPを確認。履歴・速報・期間別の集計と既存の集計短縮処理、キャッシュと公開設定を検証。"
+    },
+    {
+      "item": "一覧・メタデータ",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "ホームのおすすめ、履歴、検索、並べ替え、遊び方を4画面で確認。新しい縦横のカバーとサムネイル、静止画、WebM・MP4のプレビューを実画面から用意。55ページ、サイトマップ51件、20ゲームのサイト検査、PWAのキャッシュ更新とAPI除外を確認。"
+    },
+    {
+      "item": "共通機能・既存作",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "共通機能の回帰試験44件合格。既存練習8作を390×844と1366×768で検査。統計Workerの共有ルートと既存のスポーツ順位・集計の回帰も確認。"
+    },
+    {
+      "item": "権利と配布物",
+      "status": "PASS",
+      "relevance": "blocking",
+      "evidence": "オリジナルのモデル、店内、キャラクター、ロゴ、ゲーム専用の音源。フォントとThree.jsの帰属とライセンスを確認。credits.html、ore-sushi/credits.txt、プライバシー表示を更新。"
+    },
+    {
+      "item": "端末差とプレイ感",
+      "status": "NOT VERIFIED",
+      "relevance": "non-blocking",
+      "evidence": "画面・操作模擬とソフトウェアGPUで検証。",
+      "risk": "実機の30/60fps、発熱、端末固有の共有機能と初見の到達率は未測定。自動画質と低画質を用意。"
+    },
+    {
+      "item": "公開ホストの稼働確認",
+      "status": "NOT VERIFIED",
+      "relevance": "non-blocking",
+      "evidence": "配信後の確認で実施予定。",
+      "risk": "事前に実行できないため、配信時にPagesとWorkerの版・実URLの到達性を別途記録する。"
+    },
+    {
+      "item": "本番への試験投稿とSNS投稿",
+      "status": "N/A",
+      "relevance": "out of scope",
+      "evidence": "公開記録にテストを混在させない。SNS送信はユーザーによる操作に限定。"
+    },
+    {
+      "item": "対人同期・観戦",
+      "status": "N/A",
+      "relevance": "out of scope",
+      "evidence": "1人用ゲーム。"
+    }
+  ],
+  "rollback": "当該公開差分だけを取り消しPagesを再配信。共有Workerは変更直前の安定バージョンを控えてから切り替える。後続変更がある場合は当該ゲームの差分のみを取り除く。データは削除しない。"
+}

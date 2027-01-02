@@ -4,6 +4,7 @@ const fmt=v=>v==null?'—':Number(v).toLocaleString('ja-JP');
 const pct=(n,d)=>d>0?(100*n/d).toFixed(2)+'%':'—';
 const DAY=86400000;
 const games={
+  'ore-sushi':'俺は回転寿司。',
   yacht:'ヨット',
   '':'ホーム','otoshidama-gacha':'お年玉ガチャ','new-year-jump':'年越しジャンプ 2027',
   'gravity-crash':'GRAVITY CRASH',shogi:'3D将棋',reversi:'3Dリバーシ',

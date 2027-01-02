@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#27150e" />
+    <title>俺は回転寿司。｜寿司になって逃げる無料3Dアクションゲーム｜asobiroom</title>
+    <meta
+      name="description"
+      content="逃げろ、食われるな。片側は横へ、両側はジャンプ！4周ごとに現れる大物客をかわし、限定のネタや器で自分だけの一皿を作ろう。"
+    />
+    <link rel="canonical" href="https://asobiroom.net/ore-sushi/" />
+    <meta property="og:url" content="https://asobiroom.net/ore-sushi/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="asobiroom" />
+    <meta property="og:title" content="俺は回転寿司。｜逃げろ、食われるな。" />
+    <meta property="og:description" content="寿司になって客の手から逃げよう。4周ごとにボス登場！自慢の一皿で何周生き残れる？" />
+    <meta property="og:image" content="https://asobiroom.net/assets/home/ore-sushi.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"VideoGame","name":"俺は回転寿司。","url":"https://asobiroom.net/ore-sushi/","image":"https://asobiroom.net/assets/home/ore-sushi.webp","description":"回転寿司の皿に乗って客や大物ボスから逃げ続ける3Dアクションゲーム。","inLanguage":"ja","gamePlatform":"Web browser","genre":"アクションゲーム","isAccessibleForFree":true,"playMode":"SinglePlayer"}
+    </script>
+    <link rel="icon" href="/icon-192.png" />
+    <link rel="help" href="/guides/ore-sushi/#signals" title="赤い波の見分け方" />
+    <link rel="stylesheet" href="/asobi-brand.css?v=sushi20270102" />
+    <link rel="stylesheet" href="/asobi-stage.css?v=sushi20270102" />
+    <script data-check-entry src="/asobi-runtime.js?v=recover1" data-game="ore-sushi"></script>
+    <script defer src="/asobi-guides.js?v=sushi20270102"></script>
+    <script defer src="/asobi-controls.js?v=read1"></script>
+    <script defer src="/asobi-brand.js?v=sushi20270102"></script>
+    <script defer src="/asobi-next-game.js?v=sushi20270102" data-game="ore-sushi"></script>
+    <script defer src="/asobi-config.js?v=a87cac02b74a"></script>
+    <script defer src="/asobi-player.js?v=sushi20270102"></script>
+    <script defer src="/asobi-activity.js?v=sushi20270102"></script>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="modulepreload" href="../billiards/vendor/three.module.min.js" />
+    <link rel="modulepreload" href="../billiards/vendor/three.core.min.js" />
+    <link rel="modulepreload" href="./main.js" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="reflection.png" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="food-color.webp" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="food-normal.webp" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="coats.webp" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="dining.webp" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="indirect.webp" />
+    <link rel="preload" as="image" crossorigin="anonymous" href="fabric.webp" />
+    <script src="../asobi-theme.js" defer></script>
+  </head>
+  <body>
+    <noscript>
+      <p>『俺は回転寿司。』は客にお皿を取られないように逃げる3Dゲームです。JavaScriptとWebGL 2を有効にしてください。</p>
+      <a href="/guides/ore-sushi/">遊び方とコツ</a>
+    </noscript>
+    <canvas id="stage" tabindex="-1" aria-label="回転寿司のレーン"></canvas>
+    <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="fish" viewBox="0 0 32 32">
+        <path
+          d="M2 23Q16 30 30 23M7 20Q6 14 13 13L21 12Q26 11 26 18Q20 23 7 20ZM4 16Q5 5 22 6Q29 6 28 13Q18 10 4 16ZM14 8L10 13M21 7L17 12"
+        />
+      </symbol>
+      <symbol id="cup" viewBox="0 0 32 32">
+        <path d="M9 5H23V13C23 22 9 22 9 13ZM9 8H4Q4 16 10 16M23 8H28Q28 16 22 16M16 21V26M10 27H22" />
+      </symbol>
+      <symbol id="help" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="12" />
+        <path d="M12 12C12 6 23 7 20 13Q19 15 16 16V18M16 23V22" />
+      </symbol>
+      <symbol id="gear" viewBox="0 0 32 32">
+        <path
+          d="M13 3H19L20 7 24 6 27 9 25 13 29 14V19L25 20 27 24 23 27 20 25 18 29H14L12 25 8 27 5 24 7 20 3 18V14L7 12 5 9 9 6 12 7Z"
+        />
+        <circle cx="16" cy="16" r="4.5" />
+      </symbol>
+      <symbol id="padlock" viewBox="0 0 20 22">
+        <path d="M5 10V7a5 5 0 0 1 10 0v3" stroke="currentColor" fill="none" stroke-width="2.6" />
+        <path fill="currentColor" fill-rule="evenodd" d="M2 9h16v12H2z M9 18h2v-2a2 2 0 1 0-2 0z" />
+      </symbol>
+      <symbol id="compass" viewBox="0 0 32 32">
+        <path d="M16 0Q18 14 32 16Q18 18 16 32Q14 18 0 16Q14 14 16 0" fill="currentColor" />
+      </symbol>
+    </svg>
+    <main>
+      <section id="loading">
+        <img src="logo.webp" alt="俺は回転寿司。" />
+        <p>ただいま仕込み中…</p>
+        <progress aria-label="仕込み中" max="1"></progress>
+      </section>
+      <section id="title" hidden>
+        <header>
+          <a class="brand" href="/" aria-label="Asobiroomホームへ戻る"
+            ><img src="../icon-192.png" alt="" />asobiroom</a
+          ><button id="favorite" aria-label="お気に入り">♡</button>
+        </header>
+        <div id="sign">
+          <h1><img src="logo.webp" alt="俺は回転寿司。" /></h1>
+          <p>逃げろ、食われるな。</p>
+        </div>
+        <nav>
+          <button id="start" class="primary">プレイ</button>
+          <div class="icons">
+            <button id="choose">
+              <svg><use href="#fish" /></svg>カスタム
+            </button>
+            <button id="open-ranking" data-open="ranking">
+              <svg><use href="#cup" /></svg>ランキング
+            </button>
+            <button id="open-guide" data-open="guide">
+              <svg><use href="#help" /></svg>遊び方
+            </button>
+            <button id="open-settings" data-open="settings">
+              <svg><use href="#gear" /></svg>設定
+            </button>
+          </div>
+        </nav>
+      </section>
+      <section id="selection" hidden aria-labelledby="order-title">
+        <div id="counter">
+          <div class="worktop">
+            <button id="cancel-order" aria-label="保存せずに戻る">
+              <svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7" /></svg>
+            </button>
+            <h2 id="order-title">一皿カスタム</h2>
+            <button id="shuffle">
+              <svg viewBox="0 0 24 24">
+                <path d="M2 6h3q3 0 7 6t7 6h3m-3-3 3 3-3 3M2 18h3q2 0 4-3M15 9q2-3 4-3h3m-3-3 3 3-3 3" /></svg
+              >おまかせ
+            </button>
+          </div>
+          <div id="picker">
+            <button id="prev" aria-label="前のネタ">‹</button>
+            <div id="turntable" role="img" aria-label="一皿のプレビュー"></div>
+            <button id="next" aria-label="次のネタ">›</button>
+          </div>
+          <div id="recipe" aria-live="polite"></div>
+        </div>
+        <div class="choices">
+          <div id="trays">
+            <div id="parts" role="group" aria-label="変えるパーツ">
+              <button id="topping-tab">ネタ<small></small></button>
+              <button id="rice-tab">シャリ<small></small></button>
+              <button id="plate-tab">皿<small></small></button>
+            </div>
+            <button id="collection" aria-controls="cases">
+              <svg aria-hidden="true"><use href="#compass" /></svg>限定<small></small>
+            </button>
+          </div>
+          <div id="names" role="group" aria-label="ネタ"></div>
+          <div id="cases" role="group" aria-label="周回で手に入る限定品" hidden>
+            <div id="high-water"><span>最高記録</span><strong></strong><span>周クリア</span></div>
+          </div>
+          <div id="flavor" aria-live="polite"></div>
+          <div id="ratings" aria-label="この一皿の性能"></div>
+          <div id="serve">
+            <button id="standard">初期に戻す</button>
+            <button id="decide">決定</button>
+            <button id="race" class="primary">プレイ</button>
+          </div>
+        </div>
+      </section>
+      <section id="game" hidden>
+        <div id="top">
+          <div id="score"><small>スコア</small><strong>0</strong><span id="chain" hidden></span></div>
+          <div id="lap"><b>1</b> 周目</div>
+          <div class="right">
+            <button id="pause" aria-label="一時停止"><i></i><i></i></button>
+            <div id="best"><small>最高</small><b>0</b></div>
+          </div>
+          <div id="gauge">
+            <div><i></i></div>
+            <span>次の周まで あと <b></b> m</span>
+          </div>
+        </div>
+        <div id="alert" hidden>
+          <span id="hand-now"></span><span id="hand-next" hidden>次 <b></b></span>
+        </div>
+        <div id="lesson"></div>
+        <div id="headline" hidden>
+          <b></b><i aria-hidden="true"></i><strong></strong>
+          <div id="attempts" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div id="festive" hidden aria-hidden="true"></div>
+        <div id="message"></div>
+        <div id="bonus"></div>
+        <div id="reaction" hidden></div>
+        <div id="flash" hidden></div>
+        <span id="meter" hidden></span>
+        <div id="controls">
+          <button id="left" aria-label="左移動"></button>
+          <button id="right" aria-label="右移動"></button>
+          <button id="jump"><i aria-hidden="true"></i>ジャンプ</button>
+        </div>
+      </section>
+      <section id="cinema" hidden><b></b><button id="skip">スキップ ▸▸</button></section>
+      <dialog id="guide" aria-labelledby="instructions" autofocus>
+        <h2 id="instructions">遊び方</h2>
+        <p>あなたはレーンを流れる寿司。皿を取られたら、いただきます！</p>
+        <dl class="escapes">
+          <dt>赤い波が片側</dt>
+          <dd>反対側を長押し</dd>
+          <dt>赤い波が両側</dt>
+          <dd>二重になったらジャンプ</dd>
+        </dl>
+        <p>
+          1周目だけ、逃げ方のヒントが出てボタンが光るよ。2周目からは手の動きと皿の赤い波を見よう。奥の小さな光は次の客。皿の横の波が切り替わってから動こう！
+        </p>
+        <p>左右のボタンは指を離さずにスライドしても切り替わるよ。片側の手は空中まで届くから、跳んでしまったら着地を待たずに横へ！</p>
+        <p>
+          順番や間隔は毎回変わるよ。猫と宇宙人は1回、柴犬は同じ側から2回。ほかの皿に当たると減速してコンボが切れます。
+        </p>
+        <dl class="values">
+          <dt>回避</dt>
+          <dd>50点</dd>
+          <dt>ギリギリ</dt>
+          <dd>150点</dd>
+          <dt>両手同時</dt>
+          <dd>200点</dd>
+          <dt>超ギリギリ</dt>
+          <dd>300点</dd>
+        </dl>
+        <p>1mで10点、1周で500点。連続回避でさらに最大50点。直前にかわすと一瞬スローに！</p>
+        <p>
+          3周目からは「猫の日」や「半額セール」などで店内が大騒ぎ。4周ごとにボスが登場！
+          最後の手まで逃げ切ると1,000点。ボスの手も赤い波を見てかわそう。
+        </p>
+        <p>結果画面で画像を保存。対応端末では最後の逃走と捕まる瞬間を縦型動画にできます。</p>
+        <p>
+          「カスタム」でネタ・シャリ・皿を選ぼう。寿司をドラッグすると回せるよ。▲と▼は保存中の一皿と比べた性能の変化。復帰力が高いほど、ぶつかった後に早く加速できます。
+        </p>
+        <p>
+          1プレイで3周すると金箔シャリを獲得！「限定」から全7品を試せます。限定品は定番と同じ性能で、ネタ別の順位も元のネタと共通です。最高周回と獲得した品はこの端末に保存されます。
+        </p>
+        <p>「決定」か「プレイ」で一皿を保存。ネタ別の順位はどのシャリ・皿でも共通です。</p>
+        <small>PC　A / D・← → で移動、Space でジャンプ、Esc で一時停止</small>
+        <a class="credits" href="/guides/ore-sushi/">遊び方とスコアのコツを読む</a>
+        <button data-close>戻る</button>
+      </dialog>
+      <dialog id="settings">
+        <h2>設定</h2>
+        <label
+          >画質<select id="quality">
+            <option value="auto">自動</option>
+            <option value="low">低</option>
+            <option value="medium">中</option>
+            <option value="high">高</option>
+          </select></label
+        >
+        <label>BGM<input type="range" id="music" min="0" max="1" step=".05" /></label>
+        <label>効果音・店内音<input type="range" id="fx" min="0" max="1" step=".05" /></label>
+        <label>ミュート<input type="checkbox" id="mute" /></label>
+        <label>FPSを表示<input type="checkbox" id="measure" /></label>
+        <label>全国ランキングへ登録<input type="checkbox" id="publish" /></label>
+        <small id="participant"></small>
+        <a class="credits" href="credits.txt" target="_blank" rel="noopener noreferrer">クレジット</a>
+        <button data-close>戻る</button>
+      </dialog>
+      <dialog id="paused">
+        <h2>一時停止</h2>
+        <div id="situation"></div>
+        <p id="goal"></p>
+        <small>片側の赤い波は反対へ。両側の波は二重になったらジャンプ！</small>
+        <button class="primary" id="resume">つづける</button>
+        <button data-open="settings">設定</button><button data-home>タイトルへ</button>
+      </dialog>
+      <dialog id="ranking">
+        <h2>ランキング</h2>
+        <div class="row">
+          <select id="period" aria-label="期間">
+            <option value="all">全国総合</option>
+            <option value="week">週間</option></select
+          ><select id="board" aria-label="寿司別">
+            <option value="-1">すべての寿司</option>
+          </select>
+        </div>
+        <small>自己ベストで競う上位20名</small>
+        <ol></ol>
+        <p id="pb"></p>
+        <details>
+          <summary>獲得した称号</summary>
+          <p id="titles"></p>
+        </details>
+        <button data-close>戻る</button>
+      </dialog>
+      <dialog id="result">
+        <div id="slip">
+          <small id="dish"></small>
+          <h2 id="epithet"></h2>
+          <div id="total"></div>
+          <p id="last"></p>
+          <p id="tip" hidden></p>
+          <dl id="stats"></dl>
+        </div>
+        <button id="retry" class="primary">リトライ</button>
+        <button id="reward">
+          <i aria-hidden="true"></i><span><small></small><strong></strong></span><b aria-hidden="true">›</b>
+        </button>
+        <div class="row" id="share-actions">
+          <button id="share">𝕏 で共有</button><button id="save">画像を保存</button>
+          <button id="clip" hidden>動画を作成</button>
+        </div>
+        <div class="row">
+          <button data-open="ranking">ランキング</button><button id="remix">カスタム</button
+          ><button data-home>タイトルへ</button>
+        </div>
+        <a href="/">Asobiroom ホームへ戻る</a>
+      </dialog>
+      <dialog id="movie" aria-labelledby="movie-title">
+        <div id="movie-frame">
+          <canvas id="film" width="720" height="1280" aria-label="最後の逃走"></canvas>
+          <video id="preview" controls playsinline preload="metadata" hidden></video>
+        </div>
+        <div id="movie-info">
+          <h2 id="movie-title">逃走リプレイ</h2>
+          <small id="movie-note" role="status"></small>
+          <progress id="movie-progress" max="1" value="0" aria-label="動画の作成状況"></progress>
+          <div id="movie-files">
+            <a id="download" hidden>動画を保存</a>
+            <button id="send-clip" hidden>動画を共有</button>
+          </div>
+          <button id="cancel-clip" data-close>中止</button>
+        </div>
+      </dialog>
+    </main>
+    <script type="module" data-asobi-required src="boot.js"></script>
+  </body>
+</html>

@@ -1,6 +1,20 @@
 /* One guide per playable entry. Each action reuses a game's own handler.
  * Title, three first moves, optional [button id, label] shortcuts and in-game help. */
 window.AsobiGuides = {
+  'ore-sushi': [
+    '俺は回転寿司。',
+    [
+      '皿は自動で進みます。皿の片側に赤い波が出たら、反対側の矢印を長押しして逃げよう。',
+      '両側の波が二重になったらジャンプ！ 片側の手は空中まで届きます。',
+      '2周目からは手と赤い波を頼りに。4周ごとのボスを振り切ると1,000点です。',
+    ],
+    [
+      ['choose', 'カスタム'],
+      ['open-ranking', 'ランキング'],
+      ['open-settings', '設定'],
+    ],
+    'open-guide',
+  ],
   yacht: [
     'ヨット',
     [

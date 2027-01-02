@@ -176,3 +176,34 @@ test('Yacht counts, online players, live feed and history resolve the same game'
   assert.equal(list.match(/<span class="record-game">ヨット<\/span>/g).length,2);
   assert.equal(list.match(/class="record-game"/g).length,2);
 });
+
+test('俺は回転寿司。 uses its own count, presence, news and history without a second event scan', async t => {
+  const {event,usage,report,DB,sql,calls}=fixture(t);
+  event('before',{ore_sushi_play:7},midnight-1);
+  event('current',{ore_sushi_play:3,yacht_play:5,choice_ten_play:2},midnight);
+  usage('visit','visitor','visit','');
+  for(const id of ['play','retry'])usage(id,'visitor','play','ore-sushi');
+  sql.prepare("INSERT INTO dev_presence VALUES('visitor','ore-sushi',1,?)").run(now);
+  for(const [id,game,action] of [['1','ore-sushi','start'],['2','ore-sushi','clear'],['3','yacht','start']]){
+    sql.prepare("INSERT INTO community_events VALUES(?,'visitor','試験','🐣',?,?,?,?)")
+      .run(id,game,action,action==='start'?10:25,midnight);
+  }
+  const html=await report('period=today&grain=day&chartGame=ore-sushi');
+  assert.match(html,/<option value="ore-sushi" selected>俺は回転寿司。<\/option>/);
+  assert.match(html,/2026-12-26<\/span><b>0<\/b><b>3<\/b>/);
+  assert.match(html,/俺は回転寿司。<\/b><div class="value">3 /);
+  assert.match(html,/ヨット<\/b><div class="value">5 /);
+  assert.match(html,/2択ラッシュ<\/b><div class="value">2 /);
+  assert.equal(calls.filter(({q})=>q.includes('json_each')).length,1);
+  assert.match(await report('metric=unique&grain=day&chartGame=ore-sushi'),/2026-12-26<\/span><b>1<\/b><b>1<\/b>/);
+  const {html:feed}=await (await live(request('live'),{DB})).json();
+  assert.match(feed,/俺は回転寿司。<\/b><div class="value">1 /);
+  assert.equal(feed.match(/<small>俺は回転寿司。<\/small>/g).length,2);
+  const page=await history(request('history/?period=today&game=ore-sushi&action=clear'),{DB});
+  assert.equal(page.status,200);
+  const list=await page.text();
+  assert.match(list,/<option value="ore-sushi" selected>俺は回転寿司。<\/option>/);
+  assert.match(list,/<span class="record-game">俺は回転寿司。<\/span>/);
+  assert.match(list,/<span class="xp">\+25 XP<\/span>/);
+  assert.equal(list.match(/class="record-game"/g).length,1);
+});

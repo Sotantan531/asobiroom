@@ -15,7 +15,7 @@ from playwright.sync_api import expect, sync_playwright
 ORIGIN = "http://localhost"
 LESSONS = {"bowling", "crystal-pop", "new-year-jump", "sector-02", "darts", "reversi", "kyudo", "zero-dive"}
 LOCAL = {"yacht", "gunman", "reversi", "shogi", "bowling", "darts", "billiards", "gravity-crash"}
-ONLINE = (LOCAL - {"shogi", "bowling"}) | {"kyudo"}
+ONLINE = (LOCAL - {"shogi", "bowling"}) | {"kyudo", "homerun-impact"}
 
 
 def visit(browser, root, width, height, touch):
@@ -63,10 +63,19 @@ def visit(browser, root, width, height, touch):
     try:
         page.goto(ORIGIN + "/games.html")
         expect(locate(".game-entry:visible")).to_have_count(20)
+        press('#ore-sushi a[href="/guides/ore-sushi/"]')
+        expect(page).to_have_url(ORIGIN + "/guides/ore-sushi/")
+        expect(locate('main a[href="/ore-sushi/"]').first).to_be_visible()
+        expect(locate("#boss li")).to_have_count(5)
+        expect(locate("#practice")).to_have_count(0)
+        check()
+        page.go_back()
         mode("local", LOCAL)
         expect(locate(".start-pair p.local:visible")).to_have_count(len(LOCAL))
         mode("online", ONLINE)
-        expect(locate(".start-pair p.online:visible")).to_have_count(len(ONLINE))
+        # Home Run Impact lists the instructions directly. The others use details.
+        expect(locate(".start-pair p.online:visible")).to_have_count(len(ONLINE - {"homerun-impact"}))
+        expect(locate("#homerun-impact p.online")).to_be_visible()
         press('.guide-index a[href="#quiz"]')
         expect(locate(".game-entry:visible")).to_have_count(20)
         mode("practice", LESSONS)

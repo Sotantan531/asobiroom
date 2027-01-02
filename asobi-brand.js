@@ -1,7 +1,7 @@
 /* asobiroom common game brand. Include in every future game's HTML. */
 (() => {
   'use strict';
-  const titles={'yacht':'ヨット','zero-dive':'深海ゼロダイブ','darts':'FLIGHTLINE DARTS','dobon-quiz':'ドボンクイズ','sector-01':'隔離区画 01 · 石像の庭園','billiards':'BILLIARDS CLUB','bowling':'ポケット・ボウリング','crystal-pop':'クリスタル・ポップ','sector-03':'隔離区画 03 · 無音倉庫','sector-02':'隔離区画02','kyudo.html':'弓道 — 一射の間','gunman.html':'早撃ちガンマン','homerun-impact.html':'ホームラン・インパクト'};
+  const titles={'ore-sushi':'俺は回転寿司。','yacht':'ヨット','zero-dive':'深海ゼロダイブ','darts':'FLIGHTLINE DARTS','dobon-quiz':'ドボンクイズ','sector-01':'隔離区画 01 · 石像の庭園','billiards':'BILLIARDS CLUB','bowling':'ポケット・ボウリング','crystal-pop':'クリスタル・ポップ','sector-03':'隔離区画 03 · 無音倉庫','sector-02':'隔離区画02','kyudo.html':'弓道 — 一射の間','gunman.html':'早撃ちガンマン','homerun-impact.html':'ホームラン・インパクト'};
   const gameTitle=titles[location.pathname.split('/')[1]]||'PLAY SOMETHING GOOD.';
   const artwork = '/icon-192.png';
   const markup = `<img src="${artwork}" alt="" width="34" height="34" decoding="async"><span class="asobi-brand-copy"><strong class="asobi-brand-name">asobiroom</strong><small class="asobi-brand-tagline">${gameTitle}</small></span>`;

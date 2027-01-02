@@ -1,6 +1,6 @@
 import { historyView } from './play-history.mjs';
 
-const GAMES={yacht:'ヨット','otoshidama-gacha':'お年玉ガチャ','kyudo':'弓道','zero-dive':'深海ゼロダイブ',darts:'FLIGHTLINE DARTS','dobon-quiz':'ドボンクイズ','sector-09':'隔離区画 01','sector-02':'隔離区画 02','sector-03':'隔離区画03｜無音倉庫',billiards:'ビリヤード',bowling:'ボウリング','crystal-pop':'クリスタルポップ','homerun-impact':'ホームランインパクト',gunman:'ガンマン','choice-ten':'2択ラッシュ'};
+const GAMES={'ore-sushi':'俺は回転寿司。',yacht:'ヨット','otoshidama-gacha':'お年玉ガチャ','kyudo':'弓道','zero-dive':'深海ゼロダイブ',darts:'FLIGHTLINE DARTS','dobon-quiz':'ドボンクイズ','sector-09':'隔離区画 01','sector-02':'隔離区画 02','sector-03':'隔離区画03｜無音倉庫',billiards:'ビリヤード',bowling:'ボウリング','crystal-pop':'クリスタルポップ','homerun-impact':'ホームランインパクト',gunman:'ガンマン','choice-ten':'2択ラッシュ'};
 const H={'Cache-Control':'private, no-store, max-age=0','X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString('ja-JP');
@@ -154,7 +154,7 @@ export async function overview(req,env){
  const period=['today','week','month','all','yesterday','custom'].includes(q.get('period'))?q.get('period'):'today';
  const now=Date.now(),j=new Date(now+32400000),today=Math.floor((now+32400000)/86400000)*86400000-32400000;
  const since=period==='yesterday'?today-86400000:period==='today'?today:period==='week'?today-((j.getUTCDay()+6)%7)*86400000:period==='month'?Date.UTC(j.getUTCFullYear(),j.getUTCMonth(),1)-32400000:0;
- const keyMap={yacht_play:'yacht',otoshidama_gacha_play:'otoshidama-gacha',plays:'zero-dive',kyudo_play:'kyudo',darts_play:'darts',dobon_play:'dobon-quiz',sector_play:'sector-09',sector02_play:'sector-02',sector03_play:'sector-03',billiards_play:'billiards',bowling_play:'bowling',crystal_pop_play:'crystal-pop',homerun_impact_play:'homerun-impact',gunman_play:'gunman',choice_ten_play:'choice-ten'};
+ const keyMap={ore_sushi_play:'ore-sushi',yacht_play:'yacht',otoshidama_gacha_play:'otoshidama-gacha',plays:'zero-dive',kyudo_play:'kyudo',darts_play:'darts',dobon_play:'dobon-quiz',sector_play:'sector-09',sector02_play:'sector-02',sector03_play:'sector-03',billiards_play:'billiards',bowling_play:'bowling',crystal_pop_play:'crystal-pop',homerun_impact_play:'homerun-impact',gunman_play:'gunman',choice_ten_play:'choice-ten'};
  const lo=Math.max(since,Number.isFinite(day(from))?day(from):0),hi=Math.min(period==='yesterday'?today:now+1,Number.isFinite(day(to))?day(to)+86400000:Infinity);
  if(req.method==='HEAD')return new Response(null,{headers:{...H,'Content-Type':'text/html; charset=utf-8'}});
  const cfg=graphConfig(q,period,lo,hi);

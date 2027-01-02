@@ -3,6 +3,7 @@
 (() => {
   'use strict';
   const manifest = {
+    'ore-sushi': ['aaaba1619850','3f9a873bf756'],
     'yacht': ['18d044bde8f7','fa8b303916be'],
     'otoshidama-gacha': ['ffe1208e1acc','95a811bfa891'],
     'new-year-jump': ['d3e60a72b2e7','abdde553cccc'],

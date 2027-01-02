@@ -3,6 +3,7 @@
   'use strict';
   const game = document.currentScript?.dataset.game;
   const titles = {
+    'ore-sushi': {name:'俺は回転寿司。', short:'俺は回転寿司。', tip:'皿ごと手をかわす', href:'/ore-sushi/'},
     'yacht': {name:'ヨット', short:'ヨット', tip:'5つの出目で役を作る', href:'/yacht/'},
     'otoshidama-gacha': {name:'お年玉ガチャ', short:'お年玉ガチャ', tip:'ポチ袋で図鑑を埋める', href:'/otoshidama-gacha/'},
     'new-year-jump': {name:'年越しジャンプ 2027', short:'年越しジャンプ', tip:'0時の瞬間に空中へ', href:'/new-year-jump/'},
@@ -25,6 +26,7 @@
   };
   if (!Object.prototype.hasOwnProperty.call(titles,game) || !window.HTMLDialogElement?.prototype.showModal || !Element.prototype.attachShadow) return;
   const related = {
+    'ore-sushi': 'new-year-jump gunman hanger-toss',
     'yacht': 'reversi shogi billiards',
     'otoshidama-gacha': 'new-year-jump crystal-pop dobon-quiz',
     'new-year-jump': 'gunman otoshidama-gacha homerun-impact',
@@ -45,7 +47,7 @@
     'bowling': 'billiards darts hanger-toss',
     'crystal-pop': 'reversi zero-dive dobon-quiz',
   };
-  const fast = 'new-year-jump otoshidama-gacha dobon-quiz gunman crystal-pop hanger-toss homerun-impact'.split(' ');
+  const fast = 'ore-sushi new-year-jump otoshidama-gacha dobon-quiz gunman crystal-pop hanger-toss homerun-impact'.split(' ');
   // All of these support two people on one device (home-catalog.js shared).
   const pair = 'gunman reversi darts billiards gravity-crash shogi bowling yacht'.split(' ');
   function choose(recent, sequence = 0, previous = []) {
@@ -325,6 +327,24 @@ footer .again{background:#ffd740;color:#11234b}
     document.head.append(style);
   }
   switch(game){
+  case 'ore-sushi':
+    // The dialog starts its fade-in at opacity 0. Use its native open state
+    // so the menu is already in the layout when the score becomes visible.
+    resultStyle(`
+      @media (orientation: landscape) and (max-height:700px) {
+        #result:has(> [data-afterplay]) #slip {grid-row:1/7}
+      }
+      @media (orientation: portrait) and (max-height:700px) {
+        #result[open]:has(> [data-afterplay]) {display:grid;grid-template-columns:134px minmax(0,1fr);gap:0 6px}
+        #result:has(> [data-afterplay]) > :not([data-afterplay],a) {grid-column:1/-1}
+        #result > [data-afterplay] + a {align-self:center;text-wrap:balance}
+      }`);
+    watch('#result','open');
+    readResult=()=>{
+      const host=q('#result[open]'),retry=q('#retry');
+      if(host && retry && !retry.disabled)return {host,retry,before:q('#result > a'),compact:true};
+    };
+    break;
   case 'yacht':
     watch('#dialog','open',true);
     readResult=()=>pick(q('#dialog[open] .win')?.parentElement,q('#dialog #again'),null,true);

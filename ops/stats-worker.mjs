@@ -1,6 +1,7 @@
 import {readStats,readRecords,activityQuery,popularityQuery,leaderboardQuery} from './stats-rollup-queries.mjs';
 import {ensureIdentity,authenticateIdentity,identityEndpoint,decorateAvatar,SECRET_AVATARS,SECRET_FRAMES} from './player-identity.mjs';
 import {sportsRanks} from './sports-ranks.mjs';
+import {sushiRanks} from './ore-sushi/ranks.mjs';
 // asobiroom.net の共有ゲーム記録 API (Cloudflare Workers + D1)
 // ブラウザのプロフィール名でゲーム記録を自動集計。クリアはXPに残し、速報は開始のみ。
 const SITE_ORIGINS = new Set(['https://asobiroom.net', 'https://www.asobiroom.net']);
@@ -9,7 +10,7 @@ const NUMERIC = '(?:301|501|701|901|1101|1501)';
 const BOARD = new RegExp('^(?:' + NUMERIC + '-(?:open|double|master)-(?:fat|split)|(?:cu|multi|jack|ladder)-(?:fat|split)|eagle|center|cr|cut|cc)$');
 const DELTA_KEY = /^(?:plays|finished|wins|answered|correct|best|s[0-9]|q(?:[1-9]|[1-9][0-9]{1,2})\.(?:tries|right))$/;
 const QUESTION_COUNT = 246;
-const ACTIVITY_KEYS = Object.freeze({ yacht: 'yacht_play', 'otoshidama-gacha': 'otoshidama_gacha_play', 'new-year-jump': 'new_year_jump_play', 'gravity-crash': 'gravity_crash_play', shogi: 'shogi_play', reversi: 'reversi_play', 'hanger-toss': 'hanger_toss_play', 'choice-ten': 'choice_ten_play', kyudo: 'kyudo_play', visit: 'site_visit', darts: 'darts_play', 'dobon-quiz': 'dobon_play', 'sector-09': 'sector_play', 'sector-02': 'sector02_play', 'sector-03': 'sector03_play', billiards: 'billiards_play', bowling: 'bowling_play', 'crystal-pop': 'crystal_pop_play', 'homerun-impact': 'homerun_impact_play', gunman: 'gunman_play' });
+const ACTIVITY_KEYS = Object.freeze({ 'ore-sushi': 'ore_sushi_play', yacht: 'yacht_play', 'otoshidama-gacha': 'otoshidama_gacha_play', 'new-year-jump': 'new_year_jump_play', 'gravity-crash': 'gravity_crash_play', shogi: 'shogi_play', reversi: 'reversi_play', 'hanger-toss': 'hanger_toss_play', 'choice-ten': 'choice_ten_play', kyudo: 'kyudo_play', visit: 'site_visit', darts: 'darts_play', 'dobon-quiz': 'dobon_play', 'sector-09': 'sector_play', 'sector-02': 'sector02_play', 'sector-03': 'sector03_play', billiards: 'billiards_play', bowling: 'bowling_play', 'crystal-pop': 'crystal_pop_play', 'homerun-impact': 'homerun_impact_play', gunman: 'gunman_play' });
 // Shared game keys for validation and both rollups. Zero Dive submits its
 // play count through /records. Sector 01 retains the legacy sector-09 wire ID.
 const { visit: VISIT_METRIC, ...playKeys } = ACTIVITY_KEYS;
@@ -231,6 +232,7 @@ export default {
     const url = new URL(request.url);
     try {
       const response = url.pathname === '/api/player' ? await identityEndpoint(request,env,{json,payload,idOK,nameOK,normalizeName,avatarOK})
+        : url.pathname === '/api/ore-sushi' || url.pathname === '/api/ore-sushi/start' ? await sushiRanks(request,env,url,{json,idOK,nameOK,visibleName,authenticateIdentity})
         : url.pathname === '/api/sports-ranks' ? await sportsRanks(request,env,url,{json,payload,idOK,nameOK,visibleName,normalizeName,ensureIdentity:authenticateIdentity})
         : url.pathname === '/api/ranks' ? await darts(request, env, url)
         : url.pathname === '/api/stats' ? await dobon(request, env)

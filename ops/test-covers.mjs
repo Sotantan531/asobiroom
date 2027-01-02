@@ -56,14 +56,19 @@ for (const [, id, title, path] of registry) {
       const legacy = id + '/cover.svg',
         og = 'assets/home/' + id + '.webp';
       if (existsSync(url(legacy))) assert.equal(read(legacy) === svg, true, legacy);
-      if (existsSync(url(og))) assert.ok(file(og).equals(bytes), og);
+      if (existsSync(url(og)) || read('guides/' + id + '/index.html').includes('/' + og)) {
+        assert.ok(file(og).equals(bytes), og);
+      }
     }
   }
 }
-for (const [, id] of read('home-play.js')
-  .split('const features = [')[1]
-  .split('];')[0]
-  .matchAll(/\['([^']+)',/g)) {
+// The current release and the fallback carousel also have text-free hero images.
+const featureIds = new Set();
+for (const script of ['home-play.js', 'home-theater.js']) {
+  const list = read(script).split('const features = [')[1].split('\n  ]')[0];
+  for (const [, id] of list.matchAll(/(?:\[|id: )'([^']+)',/g)) featureIds.add(id);
+}
+for (const id of featureIds) {
   checkWebP(file('assets/home/play/' + id + '.webp'), 1344, 756, id + ' feature');
 }
 console.log('Verified', registry.length, 'games and', shots.size, 'distinct images. Tile bytes', cardBytes);

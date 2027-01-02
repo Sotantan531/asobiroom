@@ -7,6 +7,7 @@
   // A stalled connection must not permanently lock identity or community delivery.
   async function boundedFetch(url,options={},ms=8000){const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),ms);try{return await fetch(url,{...options,signal:ctl.signal});}finally{clearTimeout(timer);}}
   const GAMES = Object.freeze({
+    'ore-sushi': { name: '俺は回転寿司。', icon: '🍣', href: '/ore-sushi/' },
     yacht: { name: 'ヨット', icon: '🎲', href: '/yacht/' },
     'otoshidama-gacha': { name: 'お年玉ガチャ', icon: '🧧', href: '/otoshidama-gacha/' },
     'new-year-jump': { name: '年越しジャンプ 2027', icon: '🎉', href: '/new-year-jump/' },
